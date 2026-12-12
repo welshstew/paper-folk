@@ -1,0 +1,445 @@
+"""Card decks: storage, photo choice, previews and print exports.
+
+One JSON file per deck in /config/decks/<id>.json:
+
+    {"id", "kind": "playing", "name", "created",
+     "options": {"size", "face_style", "show_names", "back_style", "back_colour",
+                 "back_title", "back_photo", "seed"},
+     "people":  [person ids used to auto-fill, in order],
+     "rules":   {"rank": {"5": [pid, ...]}, "suit": {"H": [pid, ...]}},
+     "cards":   {card id: {"person", "asset", "chosen", "pinned", "crop": {x, y, zoom}}},
+     "snapshot": {person id: {"name", "updated"}},
+     "generated_at"}
+
+"chosen" marks a card whose person the user picked; "pinned" keeps its photo
+through regenerating.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import os
+import random
+import re
+import tempfile
+import threading
+import uuid
+
+from ..builder import data_uri, fetch_print_photo
+from ..cache import ImageCache
+from ..cards import deck as D
+from ..cards.impose import MODES, home_print_html, printer_html
+from ..cards.render import card_css, render_back, render_face
+from ..cards.sizes import CARD_SIZES, PAPERS, PRINTER_BLEED_MM, card_size
+from ..pdf import to_pdf
+from .config import read_json, write_json
+
+DECK_RE = re.compile(r"^[0-9a-f]{12}$")
+COLOUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+DECK_EXPORT_RE = re.compile(r"^cards-([0-9a-f]{12})-([a-z0-9-]+)-\d{8}-\d{6}\.pdf$")
+PRINT_PHOTO_PX = 1600  # longest side of card photos in exports (~ 450 DPI on a poker card)
+POOL_SIZE = 200
+
+
+def default_deck(deck_id, name, kind="playing"):
+    return {
+        "id": deck_id, "kind": kind, "name": name,
+        "created": dt.datetime.now().isoformat(timespec="seconds"),
+        "options": {"size": "poker", "face_style": "photo", "show_names": False,
+                    "back_style": "pattern", "back_colour": "#1f3a5f", "back_title": name,
+                    "back_photo": None, "seed": random.randrange(1 << 30)},
+        "people": [], "rules": {"rank": {}, "suit": {}}, "cards": {}, "snapshot": {},
+        "generated_at": None,
+    }
+
+
+class DeckStore:
+    def __init__(self, paths):
+        self.paths = paths
+        self.lock = threading.RLock()
+
+    def _path(self, deck_id):
+        if not DECK_RE.match(deck_id or ""):
+            raise KeyError("No such deck")
+        return os.path.join(self.paths.decks, f"{deck_id}.json")
+
+    def load(self, deck_id):
+        d = read_json(self._path(deck_id), None)
+        if d is None:
+            raise KeyError("No such deck")
+        return d
+
+    def save(self, d):
+        with self.lock:
+            write_json(self._path(d["id"]), d)
+
+    def create(self, name, kind="playing"):
+        name = (name or "").strip()
+        if not name:
+            raise ValueError("Give the deck a name")
+        if kind != "playing":
+            raise ValueError("Only playing-card decks can be made so far")
+        d = default_deck(uuid.uuid4().hex[:12], name, kind)
+        self.save(d)
+        return d
+
+    def delete(self, deck_id):
+        path = self._path(deck_id)
+        if not os.path.exists(path):
+            raise KeyError("No such deck")
+        os.remove(path)
+
+    def all(self):
+        try:
+            names = os.listdir(self.paths.decks)
+        except FileNotFoundError:
+            return []
+        out = []
+        for n in sorted(names):
+            if n.endswith(".json") and DECK_RE.match(n[:-5]):
+                d = read_json(os.path.join(self.paths.decks, n), None)
+                if d:
+                    out.append(d)
+        return sorted(out, key=lambda d: d.get("created", ""), reverse=True)
+
+
+def _check_uuid(value, what="person id"):
+    from .service import check_id
+    return check_id(value, what)
+
+
+def _people_list(v):
+    if v is None:
+        return []
+    items = [v] if isinstance(v, str) else list(v)
+    return [_check_uuid(p) for p in items if p]
+
+
+class DeckMixin:
+    """Deck methods for Service (needs self.decks, self.api(), self.cache, self.jobs, fonts)."""
+
+    # -------------------------------------------------------------- read
+    def list_decks(self):
+        return [{"id": d["id"], "kind": d["kind"], "name": d["name"], "created": d["created"],
+                 "generated": bool(d.get("generated_at")), "size": d["options"]["size"],
+                 "cards": len(d.get("cards", {}))} for d in self.decks.all()]
+
+    def deck_view(self, deck_id):
+        d = self.decks.load(deck_id)
+        names = {pid: p["name"] for pid, p in d["snapshot"].items()}
+        cards = []
+        for cid in D.card_ids():
+            c = d["cards"].get(cid, {})
+            cards.append({"id": cid, "name": D.card_name(cid),
+                          "photo": D.has_photo(cid, d["options"]["face_style"]),
+                          "person": c.get("person"), "person_name": names.get(c.get("person")),
+                          "asset": c.get("asset"), "chosen": bool(c.get("chosen")),
+                          "pinned": bool(c.get("pinned")), "crop": c.get("crop"),
+                          "preview_url": f"/decks/{deck_id}/card/{cid}"})
+        return {**{k: d[k] for k in ("id", "kind", "name", "created", "options", "people",
+                                     "rules", "generated_at")},
+                "cards": cards, "back_url": f"/decks/{deck_id}/card/BACK",
+                "sizes": {k: s.label for k, s in CARD_SIZES.items() if k != "trump"},
+                "face_styles": D.FACE_STYLES, "papers": {k: v[0] for k, v in PAPERS.items()},
+                "exports": self.deck_exports(deck_id)}
+
+    # -------------------------------------------------------------- edit
+    def _deck_locked(self, deck_id):
+        return self._lock(f"deck:{deck_id}")
+
+    def rename_deck(self, deck_id, name):
+        name = (name or "").strip()
+        if not name:
+            raise ValueError("Give the deck a name")
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            if d["options"].get("back_title") == d["name"]:
+                d["options"]["back_title"] = name
+            d["name"] = name
+            self.decks.save(d)
+            return self.deck_view(deck_id)
+
+    def update_deck_options(self, deck_id, values):
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            o = d["options"]
+            for k, v in values.items():
+                if v is None:
+                    continue
+                if k == "size":
+                    if v not in CARD_SIZES or v == "trump":
+                        raise ValueError("Size must be poker or bridge")
+                elif k == "face_style":
+                    if v not in D.FACE_STYLES:
+                        raise ValueError("Face style must be photo or classic")
+                elif k == "back_style":
+                    if v not in ("pattern", "photo"):
+                        raise ValueError("Back must be pattern or photo")
+                elif k == "back_colour":
+                    if not COLOUR_RE.match(v):
+                        raise ValueError("Colour must look like #1f3a5f")
+                elif k == "back_photo":
+                    v = _check_uuid(v, "photo id") if v else None
+                elif k == "back_title":
+                    v = str(v).strip()[:60]
+                elif k == "show_names":
+                    v = bool(v)
+                elif k == "seed":
+                    v = int(v)
+                else:
+                    raise ValueError(f"Unknown option: {k}")
+                o[k] = v
+            self.decks.save(d)
+            return self.deck_view(deck_id)
+
+    def set_deck_people(self, deck_id, people):
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            d["people"] = list(dict.fromkeys(_people_list(people)))
+            self.decks.save(d)
+            return self.deck_view(deck_id)
+
+    def set_deck_rules(self, deck_id, rank=None, suit=None):
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            if rank is not None:
+                bad = [r for r in rank if r not in D.RANKS]
+                if bad:
+                    raise ValueError(f"Unknown rank: {', '.join(bad)}")
+                d["rules"]["rank"] = {r: _people_list(v) for r, v in rank.items() if v}
+            if suit is not None:
+                bad = [s for s in suit if s not in D.SUITS]
+                if bad:
+                    raise ValueError(f"Unknown suit: {', '.join(bad)}")
+                d["rules"]["suit"] = {s: _people_list(v) for s, v in suit.items() if v}
+            self.decks.save(d)
+            return self.deck_view(deck_id)
+
+    def set_deck_card(self, deck_id, cid, values):
+        """Pick the person and/or photo for one card, pin it, or frame its photo.
+
+        cid "BACK" with an asset sets the photo back."""
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            if cid == "BACK":
+                aid = values.get("asset")
+                d["options"]["back_photo"] = _check_uuid(aid, "photo id") if aid else None
+                if aid:
+                    d["options"]["back_style"] = "photo"
+                self.decks.save(d)
+                return self.deck_view(deck_id)
+            D.parse(cid)
+            c = d["cards"].setdefault(cid, {})
+            if "person" in values:
+                pid = values["person"]
+                if pid:
+                    self._choose_person(d, cid, _check_uuid(pid), pick_photo="asset" not in values)
+                else:
+                    c.update(chosen=False)
+            if values.get("asset"):
+                c["asset"] = _check_uuid(values["asset"], "photo id")
+                c["pinned"] = True
+            if values.get("pinned") is not None:
+                c["pinned"] = bool(values["pinned"])
+            if values.get("crop") is not None:
+                cr = values["crop"]
+                c["crop"] = {"x": min(100.0, max(0.0, float(cr.get("x", 50)))),
+                             "y": min(100.0, max(0.0, float(cr.get("y", 35)))),
+                             "zoom": min(3.0, max(1.0, float(cr.get("zoom", 1))))}
+            self.decks.save(d)
+            return self.deck_view(deck_id)
+
+    def _choose_person(self, d, cid, pid, pick_photo=True):
+        """Put a person on one card; pick a photo of them not already on another card."""
+        c = d["cards"].setdefault(cid, {})
+        c.update(person=pid, chosen=True, pinned=False)
+        c.pop("crop", None)
+        if pid not in d["snapshot"] or pick_photo:
+            api = self.api()
+            if pid not in d["snapshot"]:
+                p = next((p for p in api.people() if p["id"] == pid), None)
+                if not p or not (p.get("name") or "").strip():
+                    raise KeyError("No such person in Immich")
+                d["snapshot"][pid] = {"name": p["name"].strip(), "updated": p.get("updatedAt")}
+            if pick_photo:
+                pool = self._person_pool(api, pid, random.Random(d["options"]["seed"]))
+                used = {x.get("asset") for k, x in d["cards"].items() if k != cid}
+                c["asset"] = next((a for a in pool if a not in used), pool[0] if pool else None)
+
+    def delete_deck(self, deck_id):
+        with self._deck_locked(deck_id):
+            self.decks.delete(deck_id)
+
+    # -------------------------------------------------------------- generate
+    def start_deck_generate(self, deck_id, fresh=False):
+        self.decks.load(deck_id)  # 404 before queueing
+        return self.jobs.submit("deck", f"deck:{deck_id}",
+                                lambda job: self._deck_generate(job, deck_id, fresh))
+
+    def _person_pool(self, api, pid, rng):
+        """A person's photos, best first: favourites, then the rest; solo photos first in each."""
+        def solo_first(items):
+            items = list(items)
+            rng.shuffle(items)
+            return sorted(items, key=lambda a: len(a.get("people") or []) > 1)
+        favs = api.search(size=POOL_SIZE, personIds=[pid], isFavorite=True, withPeople=True)
+        rest = api.search(size=POOL_SIZE, personIds=[pid], withPeople=True)
+        seen = {a["id"] for a in favs}
+        return [a["id"] for a in solo_first(favs) + solo_first(a for a in rest
+                                                               if a["id"] not in seen)]
+
+    def _deck_generate(self, job, deck_id, fresh):
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            api = self.api()
+            o = d["options"]
+            if fresh:
+                o["seed"] = random.randrange(1 << 30)
+                for c in d["cards"].values():
+                    if not c.get("chosen"):
+                        c["pinned"] = False
+            job.update("Reading people from Immich…")
+            known = {p["id"]: p for p in api.people() if (p.get("name") or "").strip()}
+            wanted = [p for p in d["people"] if p in known]
+            rules = d["rules"]
+            chosen = {cid: c["person"] for cid, c in d["cards"].items()
+                      if c.get("chosen") and c.get("person") in known}
+            rank_rules = {r: [p for p in v if p in known] for r, v in rules["rank"].items()}
+            suit_rules = {s: [p for p in v if p in known] for s, v in rules["suit"].items()}
+            if not (wanted or chosen or any(rank_rules.values()) or any(suit_rules.values())):
+                raise ValueError("Choose some people for the deck first")
+            assignment = D.assign_people(o["face_style"], wanted, rank_rules, suit_rules,
+                                         chosen, seed=o["seed"])
+            people = sorted({p for p in assignment.values() if p})
+            rng = random.Random(o["seed"])
+            pools = {}
+            for i, pid in enumerate(people, 1):
+                job.update(f"Finding photos of {known[pid]['name']}… {i}/{len(people)}",
+                           i, len(people))
+                pools[pid] = self._person_pool(api, pid, rng)
+            keep = {cid: c["asset"] for cid, c in d["cards"].items()
+                    if c.get("pinned") and c.get("asset") and assignment.get(cid) == c.get("person")}
+            photos = D.assign_photos(assignment, pools, keep)
+            cards = {}
+            for cid, pid in assignment.items():
+                old = d["cards"].get(cid, {})
+                cards[cid] = {"person": pid, "asset": photos.get(cid),
+                              "chosen": bool(old.get("chosen")) and old.get("person") == pid,
+                              "pinned": cid in keep,
+                              **({"crop": old["crop"]} if cid in keep and old.get("crop") else {})}
+            d["cards"] = cards
+            d["snapshot"] = {pid: {"name": known[pid]["name"].strip(),
+                                   "updated": known[pid].get("updatedAt")} for pid in people}
+            d["generated_at"] = dt.datetime.now().isoformat(timespec="seconds")
+            self.decks.save(d)
+            missing = sorted(known[p]["name"] for p in people if not pools.get(p))
+            return {"deck": deck_id, "cards": len(cards), "no_photos": missing}
+
+    # -------------------------------------------------------------- render
+    def _deck_photo(self, d, aid, crop, embed):
+        if not aid:
+            return None
+        if embed:
+            blob = self._cached_or_fetch(f"print{PRINT_PHOTO_PX}", ImageCache.key(aid),
+                                         self._print_fetch(aid))
+            src = data_uri(blob) if blob else None
+        else:
+            src = f"/img/preview/{aid}"
+        return (src, crop) if src else None
+
+    def _print_fetch(self, aid):
+        api = self._api_or_none()
+        if api is None:
+            return None
+        return lambda: fetch_print_photo(api, aid, PRINT_PHOTO_PX)
+
+    def _deck_cards(self, d, embed=False, bleed=0.0):
+        """(faces [html], back html) in deck order."""
+        o = d["options"]
+        size = card_size(o["size"])
+        names = {pid: p["name"] for pid, p in d["snapshot"].items()}
+        faces = []
+        for cid in D.card_ids():
+            c = d["cards"].get(cid, {})
+            photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed) \
+                if D.has_photo(cid, o["face_style"]) else None
+            name = names.get(c.get("person")) if o.get("show_names") else None
+            faces.append(render_face(cid, size, o["face_style"], photo, name, bleed))
+        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed) \
+            if o.get("back_style") == "photo" else None
+        back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
+                           o.get("back_title", ""), back_photo, bleed)
+        return faces, back
+
+    def deck_card_html(self, deck_id, cid):
+        """One card (or "BACK") as a small HTML page, for previews in the web UI."""
+        d = self.decks.load(deck_id)
+        size = card_size(d["options"]["size"])
+        faces, back = self._deck_cards(d)
+        if cid == "BACK":
+            html = back
+        else:
+            D.parse(cid)
+            html = faces[D.card_ids().index(cid)]
+        css = card_css(size) + (f"html,body{{margin:0;background:transparent}}"
+                                f".card{{border-radius:{size.radius}mm}}")
+        return ("<!doctype html><html><head><meta charset='utf-8'>"
+                f"<style>{self.preview_font_css or ''}{css}</style></head><body>{html}</body></html>")
+
+    # -------------------------------------------------------------- export
+    def start_deck_export(self, deck_id, layout="home", paper="a4", mode="duplex",
+                          offset=(0.0, 0.0), test_page=True):
+        d = self.decks.load(deck_id)
+        if not d.get("generated_at"):
+            raise ValueError("Make the deck first")
+        if layout not in ("home", "printer"):
+            raise ValueError("Layout must be home or printer")
+        if layout == "home":
+            if paper not in PAPERS:
+                raise ValueError("Paper must be a4 or letter")
+            if mode not in MODES:
+                raise ValueError(f"Mode must be one of: {', '.join(MODES)}")
+        return self.jobs.submit("deck-export", f"deck:{deck_id}", lambda job: self._deck_export(
+            job, deck_id, layout, paper, mode, offset, test_page))
+
+    def _deck_export(self, job, deck_id, layout, paper, mode, offset, test_page):
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            size = card_size(d["options"]["size"])
+            job.update("Getting print-quality photos…")
+            bleed = PRINTER_BLEED_MM if layout == "printer" else 0.0
+            faces, back = self._deck_cards(d, embed=True, bleed=bleed)
+            css = card_css(size)
+            if layout == "printer":
+                cards = [x for f in faces for x in (f, back)]  # front 1, back 1, front 2…
+                doc = printer_html(cards, size, bleed, css, self.font_css, d["name"])
+                kind = f"printer-{size.key}"
+            else:
+                doc = home_print_html(faces, back, size, paper, mode, offset, test_page, css,
+                                      self.font_css, d["name"])
+                kind = f"home-{paper}-{mode}"
+            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+            path = os.path.join(self.paths.output, f"cards-{deck_id}-{kind}-{stamp}.pdf")
+            job.update("Printing the PDF with Chromium…", 0, 0)
+            with tempfile.TemporaryDirectory() as work:
+                html_path = os.path.join(work, "deck.html")
+                with open(html_path, "w", encoding="utf-8") as f:
+                    f.write(doc)
+                errors = []
+                if not to_pdf(html_path, path, log=errors.append):
+                    raise RuntimeError("PDF export failed. " + " ".join(errors).strip())
+            return {"files": [os.path.basename(path)]}
+
+    def deck_exports(self, deck_id=None):
+        try:
+            names = os.listdir(self.paths.output)
+        except FileNotFoundError:
+            return []
+        out = []
+        for n in sorted(names, key=lambda n: n[-19:-4], reverse=True):
+            m = DECK_EXPORT_RE.match(n)
+            if m and (deck_id is None or m.group(1) == deck_id):
+                out.append({"name": n, "deck": m.group(1), "kind": m.group(2),
+                            "size": os.path.getsize(os.path.join(self.paths.output, n)),
+                            "url": f"/exports/{n}"})
+        return out

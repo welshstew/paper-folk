@@ -128,6 +128,50 @@ class VistaprintIn(BaseModel):
     format: str = "a4-double"
 
 
+class DeckIn(BaseModel):
+    name: str
+    kind: str = "playing"
+
+
+class DeckNameIn(BaseModel):
+    name: str
+
+
+class DeckOptionsIn(BaseModel):
+    size: str | None = None
+    face_style: str | None = None
+    show_names: bool | None = None
+    back_style: str | None = None
+    back_colour: str | None = None
+    back_title: str | None = None
+    back_photo: str | None = None
+
+
+class DeckPeopleIn(BaseModel):
+    people: list[str]
+
+
+class DeckRulesIn(BaseModel):
+    rank: dict[str, list[str] | str] | None = None
+    suit: dict[str, list[str] | str] | None = None
+
+
+class DeckCardIn(BaseModel):
+    person: str | None = None
+    asset: str | None = None
+    pinned: bool | None = None
+    crop: dict[str, float] | None = None
+
+
+class DeckExportIn(BaseModel):
+    layout: str = "home"        # "home" (sheets) | "printer" (one card per page, 3 mm bleed)
+    paper: str = "a4"           # home: "a4" | "letter"
+    mode: str = "duplex"        # home: "duplex" | "fronts" | "fold"
+    offset_x: float = 0.0       # home duplex: move the backs right (mm)
+    offset_y: float = 0.0       # ... and down (mm)
+    test_page: bool = True      # home duplex: start with an alignment test sheet
+
+
 def default_year():
     return dt.date.today().year + 1
 
@@ -299,6 +343,61 @@ def create_app(service: Service | None = None) -> FastAPI:
     @app.post("/api/calendars/{year}/finalize")
     def finalize(year: int, body: FinalizeIn | None = None):
         return svc.finalize(year, (body or FinalizeIn()).finalized)
+
+    # -- card decks -------------------------------------------------------- #
+    @app.get("/api/decks")
+    def decks():
+        return svc.list_decks()
+
+    @app.post("/api/decks")
+    def create_deck(body: DeckIn):
+        d = svc.decks.create(body.name, body.kind)
+        return JSONResponse(svc.deck_view(d["id"]), status_code=201)
+
+    @app.get("/api/decks/{deck_id}")
+    def deck(deck_id: str):
+        return svc.deck_view(deck_id)
+
+    @app.put("/api/decks/{deck_id}/name")
+    def rename_deck(deck_id: str, body: DeckNameIn):
+        return svc.rename_deck(deck_id, body.name)
+
+    @app.delete("/api/decks/{deck_id}")
+    def delete_deck(deck_id: str):
+        svc.delete_deck(deck_id)
+        return {"ok": True}
+
+    @app.put("/api/decks/{deck_id}/options")
+    def deck_options(deck_id: str, body: DeckOptionsIn):
+        return svc.update_deck_options(deck_id, body.model_dump(exclude_unset=True))
+
+    @app.put("/api/decks/{deck_id}/people")
+    def deck_people(deck_id: str, body: DeckPeopleIn):
+        return svc.set_deck_people(deck_id, body.people)
+
+    @app.put("/api/decks/{deck_id}/rules")
+    def deck_rules(deck_id: str, body: DeckRulesIn):
+        return svc.set_deck_rules(deck_id, body.rank, body.suit)
+
+    @app.put("/api/decks/{deck_id}/cards/{cid}")
+    def deck_card(deck_id: str, cid: str, body: DeckCardIn):
+        return svc.set_deck_card(deck_id, cid, body.model_dump(exclude_unset=True))
+
+    @app.post("/api/decks/{deck_id}/generate")
+    def deck_generate(deck_id: str, body: GenerateIn | None = None):
+        job, started = svc.start_deck_generate(deck_id, fresh=bool(body and body.fresh))
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.post("/api/decks/{deck_id}/export")
+    def deck_export(deck_id: str, body: DeckExportIn | None = None):
+        b = body or DeckExportIn()
+        job, started = svc.start_deck_export(deck_id, b.layout, b.paper, b.mode,
+                                             (b.offset_x, b.offset_y), b.test_page)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.get("/decks/{deck_id}/card/{cid}", response_class=HTMLResponse)
+    def deck_card_page(deck_id: str, cid: str):
+        return svc.deck_card_html(deck_id, cid)
 
     # -- AI enhancements --------------------------------------------------- #
     @app.get("/api/ai/providers")

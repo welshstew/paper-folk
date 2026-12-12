@@ -30,11 +30,16 @@ class Paths:
     def cache(self):
         return os.path.join(self.config, "cache")
 
+    @property
+    def decks(self):
+        return os.path.join(self.config, "decks")
+
     def calendar(self, year):
         return os.path.join(self.config, "calendars", f"{int(year)}.json")
 
     def ensure(self):
-        for d in (self.config, self.output, self.cache, os.path.join(self.config, "calendars")):
+        for d in (self.config, self.output, self.cache, os.path.join(self.config, "calendars"),
+                  self.decks):
             os.makedirs(d, exist_ok=True)
 
 
