@@ -16,13 +16,29 @@ from ..dates import MONTHS
 from ..ai.providers import CATALOGUE
 from ..render import ACCENTS
 from ..builder import FILLERS
+from ..cards import deck as D
+from ..cards.impose import MODES
+from ..cards.sizes import CARD_SIZES, PAPERS
 from ..render_double import FORMATS
 from .jobs import friendly_error
 from .service import NotConfigured, check_month, check_year
 
 HERE = os.path.dirname(__file__)
+SUIT_SYMBOLS = {"S": "♠", "H": "♥", "D": "♦", "C": "♣"}
 FORMAT_CHOICES = {"a4": "A4 portrait (one page per month)",
                   **{k: f"{v[0]} – Vistaprint-style" for k, v in FORMATS.items()}}
+
+DECK_MODES = {"duplex": "double-sided", "fronts": "fronts only", "fold": "fold and glue"}
+
+
+def deck_export_label(kind):
+    """'home-a4-duplex' -> 'Home print, A4, double-sided'; 'printer-poker' -> 'Printer PDF, poker'."""
+    parts = kind.split("-")
+    if parts[0] == "home" and len(parts) == 3:
+        return f"Home print, {PAPERS.get(parts[1], (parts[1],))[0]}, {DECK_MODES.get(parts[2], parts[2])}"
+    if parts[0] == "printer" and len(parts) == 2:
+        return f"Printer PDF, {parts[1]}"
+    return kind
 
 
 def register_pages(app, svc):
@@ -121,6 +137,37 @@ def register_pages(app, svc):
     @app.get("/help/ai", response_class=HTMLResponse, include_in_schema=False)
     def ai_help(request: Request):
         return page(request, "help_ai.html", "settings", catalogue=CATALOGUE)
+
+    # -- card decks -------------------------------------------------------- #
+    @app.get("/cards", response_class=HTMLResponse, include_in_schema=False)
+    def cards_page(request: Request):
+        return page(request, "cards.html", "cards", decks=svc.list_decks(),
+                    sizes={k: v.label for k, v in CARD_SIZES.items() if k != "trump"})
+
+    @app.get("/cards/{deck_id}", response_class=HTMLResponse, include_in_schema=False)
+    def deck_page(request: Request, deck_id: str):
+        try:
+            v = svc.deck_view(deck_id)
+        except KeyError:
+            return RedirectResponse("/cards", status_code=303)
+        choices, error = {"people": [], "groups": []}, None
+        try:
+            choices = svc.deck_people_choices()
+        except (ImmichError, NotConfigured) as e:
+            error = immich_error(e)
+        size = CARD_SIZES[v["options"]["size"]]
+        px = 96 / 25.4
+        in_deck = set(v["people"])
+        return page(request, "deck.html", "cards", v=v, error=error,
+                    people=choices["people"], groups=choices["groups"],
+                    picked=[p for p in choices["people"] if p["id"] in in_deck],
+                    suits=[(s, D.SUIT_NAMES[s], v["cards"][i * 13:(i + 1) * 13])
+                           for i, s in enumerate(D.SUITS)],
+                    jokers=v["cards"][52:], ranks=D.RANKS, rank_names=D.RANK_NAMES,
+                    suit_names=D.SUIT_NAMES, symbols=SUIT_SYMBOLS,
+                    card_w=round(size.w * px), card_h=round(size.h * px),
+                    papers={k: p[0] for k, p in PAPERS.items()}, modes=MODES,
+                    export_label=deck_export_label)
 
     @app.get("/exports", response_class=HTMLResponse, include_in_schema=False)
     def exports_page(request: Request, year: int | None = None):
