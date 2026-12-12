@@ -9,6 +9,7 @@
   - **Print:** six cards to an A4 or Letter page at home (double-sided, fold-and-glue or fronts only), a printer PDF with 3 mm bleed, a title card with everyone's faces, a rules card, and a one-page **rules leaflet** with variants and the list of cards.
 - **AI looks for cards:** give one card, or every card in a deck, a new style with the same AI services as the calendar: Comic-book action, Trading-card shine, Superhero, Sports star or Film poster for Family Trumps; Royal portrait, Jester or Vintage engraving for playing cards; or your own prompt. Make 1–3 versions, pick one or go back to the original photo. The card back can get a look too, such as an art-deco pattern made from a photo of the dog.
 - **Card images for online printers:** a ZIP with a 300 DPI PNG of every card (1/8" bleed, so poker cards are exactly 825 × 1125 px), the back, and a README listing which file is which. For MakePlayingCards, PrinterStudio, Printfromyoursofa and The Game Crafter. Family Trumps decks can also save their **stats as a CSV**.
+- **Pairs** (Cards → New deck → Pairs): the turn-two-over matching game. A pair is **then and now** (each person's earliest photo and their latest, with the year taken), **two photos**, or a photo and a **name card**. 6 to 30 pairs, square 2.5" or poker cards, a rules card, and the same home print, printer PDF and card images as the other decks.
 - **Docs:** new [cards guide](docs/cards-guide.md), with screenshots of the test family's decks.
 
 ## 1.4.0
