@@ -274,3 +274,62 @@ def test_home_and_printer_pdfs(app):
     assert float(box.height) / 72 * 25.4 == pytest.approx(94.9, abs=0.3)
     assert [e["kind"] for e in client.get(f"/api/decks/{did}").json()["exports"]] == \
         ["printer-poker", "home-a4-duplex"]
+
+
+# --------------------------------------------------------------------------- web UI
+def test_next_photo_candidates_and_framing_pin_the_card(app):
+    client, svc = app
+    did = make_deck(client, svc)
+    cards = {c["id"]: c for c in client.get(f"/api/decks/{did}").json()["cards"]}
+    before = cards["QH"]
+    r = client.post(f"/api/decks/{did}/cards/QH/cycle")
+    assert r.status_code == 200, r.text
+    qh = next(c for c in r.json()["cards"] if c["id"] == "QH")
+    assert qh["asset"] != before["asset"] and qh["person"] == before["person"] and qh["pinned"]
+
+    cands = client.get(f"/api/decks/{did}/cards/QH/candidates").json()
+    assert cands["person_id"] == qh["person"] and cands["candidates"]
+    assert [c["id"] for c in cands["candidates"] if c["current"]] == [qh["asset"]]
+    others = [c for c in r.json()["cards"] if c["id"] != "QH" and c["asset"]]
+    for c in cands["candidates"]:
+        names = {o["name"] for o in others if o["asset"] == c["id"]}
+        assert (c["used_on"] in names) if names else c["used_on"] is None
+    # Another person's photos, and the back's photos (any deck person).
+    frank = client.get(f"/api/decks/{did}/cards/QH/candidates", params={"person_id": FRANK}).json()
+    assert frank["person_id"] == FRANK and frank["candidates"]
+    assert client.get(f"/api/decks/{did}/cards/BACK/candidates").json()["person_id"] == ALICE
+    assert client.get(f"/api/decks/{did}/cards/ZZ/candidates").status_code == 400
+
+    r = client.put(f"/api/decks/{did}/cards/2C", json={"pinned": False})
+    r = client.put(f"/api/decks/{did}/cards/2C", json={"crop": {"x": 10, "y": 90, "zoom": 2}})
+    assert next(c for c in r.json()["cards"] if c["id"] == "2C")["pinned"]
+
+    empty = client.post("/api/decks", json={"name": "Empty"}).json()["id"]
+    assert client.post(f"/api/decks/{empty}/cards/QH/cycle").status_code == 400
+
+
+def test_cards_pages_render(app):
+    client, svc = app
+    r = client.get("/cards")
+    assert r.status_code == 200 and "No decks yet" in r.text and 'href="/cards" class="on"' in r.text
+    assert 'class="yearpick"' not in r.text
+    did = client.post("/api/decks", json={"name": "Smith <deck>"}).json()["id"]
+    r = client.get(f"/cards/{did}")
+    assert r.status_code == 200
+    assert "Smith &lt;deck&gt;" in r.text and "Make deck" in r.text and "Alice Smith" in r.text
+    assert 'id="grid"' not in r.text  # no cards until the deck is made
+    did = make_deck(client, svc)
+    run(client, svc, f"/api/decks/{did}/generate")
+    r = client.get(f"/cards/{did}")
+    assert r.text.count('class="ctile') == 55 and "Update deck" in r.text
+    assert f'/decks/{did}/card/5H' in r.text and 'data-cid="BACK"' in r.text
+    assert "Smith deck" in client.get("/cards").text
+    assert client.get("/cards/0123456789ab", follow_redirects=False).status_code == 303
+
+
+def test_deck_export_labels():
+    from immichcal.web.pages import deck_export_label
+    assert deck_export_label("home-a4-duplex") == "Home print, A4, double-sided"
+    assert deck_export_label("home-letter-fold") == "Home print, US Letter, fold and glue"
+    assert deck_export_label("printer-bridge") == "Printer PDF, bridge"
+    assert deck_export_label("odd") == "odd"

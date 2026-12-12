@@ -1,6 +1,6 @@
 # Proposal: photo playing cards and a family Top Trumps game
 
-Status: draft for review, 2026-12-12. Nothing here is built yet.
+Status: agreed 2026-12-12. Stage 1 (decks, renderer, print layouts) and stage 2 (Cards pages) are built; stages 3–5 follow.
 
 The app today makes one product, the birthday calendar. This proposal adds two more products
 that reuse the same people, groups, photo cache, move-and-zoom framing, AI enhancement and
@@ -143,6 +143,35 @@ user picks 5 or 6 from a pack, mixes and matches, or adds their own.
 | Nap Power | Fastest to fall asleep on the sofa | ▼ | 1–60 min |
 | Gadget Skills | Can fix the Wi-Fi | ▲ | 1–100 |
 | Getting Lost | Wrong turns per trip | ▼ | 0–15 |
+
+**Pack: Office legends** (for a deck of work colleagues; the deck title is free text, so
+call it "Office Trumps")
+
+| Category | Meaning | Wins | Range / unit |
+|---|---|---|---|
+| Tardiness | Minutes late to the 9 o'clock meeting | ▼ | 0–90 min |
+| Professionalism | Could present to the board right now | ▲ | 1–100 % |
+| Personal Hygiene | Freshness after the lunchtime run | ▲ | 1–10 |
+| Reply-All Rage | Reply-all emails sent a month | ▼ | 0–50 |
+| You're On Mute | Times a month they talk to nobody | ▼ | 0–30 |
+| Tea Round Generosity | Rounds made a week | ▲ | 0–20 |
+| Biscuit Theft | Biscuits taken from the shared tin a week | ▼ | 0–60 |
+| Jargon Density | "Let's circle back"s per meeting | ▼ | 0–40 |
+| Inbox Zero | Unread emails | ▼ | 0–20,000 |
+| Desk Tidiness | | ▲ | 1–100 % |
+| Printer Whispering | Can unjam the printer | ▲ | 1–100 |
+| Meeting Stamina | Hours of meetings before checking the phone | ▲ | 0–8 h |
+| Holiday Tetris | Days off gained by booking round bank holidays | ▲ | 0–30 days |
+| Fridge Crimes | Lunches "borrowed" from the office fridge | ▼ | 0–12 |
+| Microwave Fish Incidents | | ▼ | 0–10 |
+| Excuse Creativity | Quality of the reason the report is late | ▲ | 1–10 |
+| Caffeine Dependency | Coffees before 11 a.m. | ▲ | 0–12 cups |
+| Deadline Panic | Calmness as the deadline hits | ▼ | 1–10 |
+
+Balancing keeps it friendly: every card wins about half its duels, so the deck never
+crowns a "worst colleague", and a low Personal Hygiene score comes with a high score
+somewhere else. "Years of Wisdom" works for colleagues whose date of birth is in Immich;
+"Years of Service" can be added as a typed-in category.
 
 **Real-data categories (from Immich).** These are not balanced; the app keeps the real
 value and balances the others around it (see below):
