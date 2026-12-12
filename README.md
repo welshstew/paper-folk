@@ -2,7 +2,7 @@
 
 # Paper Folk
 
-Paper Folk turns the people in your [Immich](https://immich.app) library into things you can print: a family birthday calendar, photo playing cards and more. It's a small web app you run on Unraid (or anywhere with Docker).
+Paper Folk turns the people in your [Immich](https://immich.app) library into things you can print: a family birthday calendar, photo playing cards, a Family Trumps card game and more. It's a small web app you run on Unraid (or anywhere with Docker).
 
 **The birthday calendar:**
 

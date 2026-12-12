@@ -8,21 +8,28 @@
     {% if decks %}
     <ul class="decks">
       {% for d in decks %}
+      {% set fw, fh = frames[d.size] %}
+      {% set trumps = d.kind == 'trumps' %}
       <li><a class="thumb" href="/cards/{{ d.id }}">
-        <span class="frame card-frame" data-w="{{ 240 if d.size == 'poker' else 216 }}" style="aspect-ratio: {{ '63.5 / 88.9' if d.size == 'poker' else '57.15 / 88.9' }}">
-          <iframe src="/decks/{{ d.id }}/card/{{ 'AS' if d.generated else 'BACK' }}" style="width: {{ 240 if d.size == 'poker' else 216 }}px; height: 336px" title="{{ d.name }}" loading="lazy" tabindex="-1"></iframe>
+        <span class="frame card-frame" data-w="{{ fw }}" style="aspect-ratio: {{ fw }} / {{ fh }}">
+          <iframe src="/decks/{{ d.id }}/card/{{ ('TITLE' if trumps else 'AS') if d.generated else 'BACK' }}" style="width: {{ fw }}px; height: {{ fh }}px" title="{{ d.name }}" loading="lazy" tabindex="-1"></iframe>
         </span>
-        <span class="label">{{ d.name }}<small>{{ sizes[d.size] }} · {{ 'ready' if d.generated else 'not made yet' }}</small></span>
+        <span class="label">{{ d.name }}<small>{% if trumps %}Family Trumps · {{ d.cards }} cards{% else %}{{ sizes[d.size] }}{% endif %} · {{ 'ready' if d.generated else 'not made yet' }}</small></span>
       </a></li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted">No decks yet. Make one to put your family on a 52-card pack with two jokers.</p>
+    <p class="muted">No decks yet. Make a 52-card pack with your family on it, or a Family Trumps game.</p>
     {% endif %}
   </div>
   <aside class="cal-side">
     <form class="card" id="new-deck">
-      <h2>New playing-card deck</h2>
+      <h2>New deck</h2>
+      <fieldset class="modes">
+        <legend>Kind</legend>
+        <label class="check"><input type="radio" name="kind" value="playing" checked> <span>Playing cards <small>52 cards and two jokers, a photo on each.</small></span></label>
+        <label class="check"><input type="radio" name="kind" value="trumps"> <span>Family Trumps <small>A card game of stats: whose Snack Radar is best? 12 to 60 cards.</small></span></label>
+      </fieldset>
       <label>Name <input name="name" maxlength="60" required placeholder="e.g. The Smith Family"></label>
       <p class="muted small">The name goes on the card backs. You choose the people and photos next.</p>
       <button class="btn primary">Create deck</button>

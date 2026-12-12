@@ -100,6 +100,19 @@ class Immich:
         res = self._req("POST", "/search/metadata", body=body)
         return (res.get("assets") or {}).get("items", [])
 
+    def count(self, cap=5000, **filters):
+        """How many images match (stops counting at cap). Pages through /search/metadata,
+        so it needs no permission beyond asset.read."""
+        n, page = 0, 1
+        while n < cap:
+            body = {"size": 1000, "page": page, "type": "IMAGE", **filters}
+            res = (self._req("POST", "/search/metadata", body=body).get("assets") or {})
+            n += len(res.get("items", []))
+            if not res.get("nextPage"):
+                break
+            page += 1
+        return min(n, cap)
+
     def random(self, size=20, **filters):
         body = {"size": size, "type": "IMAGE", **filters}
         try:

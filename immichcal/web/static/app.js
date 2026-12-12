@@ -34,7 +34,7 @@
   }
 
   async function busy(btn, fn) {
-    const old = btn.textContent;
+    const old = btn.innerHTML;  // keeps any icon
     btn.disabled = true;
     btn.classList.add("busy");
     try {
@@ -44,7 +44,7 @@
     } finally {
       btn.disabled = false;
       btn.classList.remove("busy");
-      btn.textContent = old;
+      btn.innerHTML = old;
     }
   }
 
@@ -347,7 +347,7 @@
   Pages.calendar = function (activeJob) {
     const form = $("#options"), box = $("#progress");
     const optionValues = () => ({
-      title: form.title.value.trim(),
+      title: form.elements.title.value.trim(),
       photos: parseInt(form.photos.value, 10),
       monday_first: form.monday_first.value === "true",
       show_ages: form.show_ages.checked,
@@ -762,34 +762,16 @@
     $("#new-deck").addEventListener("submit", (e) => {
       e.preventDefault();
       busy($("button", e.target), async () => {
-        const { data } = await api("POST", "/api/decks", { name: e.target.name.value.trim() });
+        const { data } = await api("POST", "/api/decks",
+          { name: e.target.name.value.trim(), kind: e.target.kind.value });
         location.href = `/cards/${data.id}`;
       });
     });
   };
 
-  Pages.deck = function (V) {
-    const base = `/api/decks/${V.id}`;
-    const SYM = { S: "♠", H: "♥", D: "♦", C: "♣" };
-    const short = (cid) => cid.startsWith("JK") ? `Joker ${cid.slice(2)}` : cid.slice(0, -1) + SYM[cid.slice(-1)];
-    const card = (cid) => V.cards.find((c) => c.id === cid);
-    const bust = (url) => `${url}?t=${Date.now()}`;
-    const saved = (msg) => toast(msg || "Saved. Update the deck to use it.");
-
-    /* ---- the card grid ---- */
-    function refreshTile(cid) {
-      const t = $(`.ctile[data-cid="${cid}"]`);
-      if (!t) return;
-      $("iframe", t).src = bust(cid === "BACK" ? V.back_url : card(cid).preview_url);
-      if (cid === "BACK") return;
-      const c = card(cid);
-      t.classList.toggle("pinned", c.pinned);
-      t.classList.toggle("chosen", c.chosen);
-      t.title = c.name + (c.photo && c.person_name ? `: ${c.person_name}` : "");
-      $(".who", t).textContent = c.photo ? (c.person_name || "—").split(" ")[0] : " ";
-    }
-    $$(".ctile").forEach((t) => t.addEventListener("click", () => openCard(t.dataset.cid)));
-
+  /* Shared by both deck pages: people, make/update, rename/delete, print. */
+  function deckCommon(getV, base, saved) {
+    let V = getV();
     /* ---- people ---- */
     let people = V.people.slice();
     const plist = $("#deck-people");
@@ -823,33 +805,6 @@
       $$(".person", plist).forEach((li) => { li.hidden = q && !li.dataset.name.includes(q); });
     });
 
-    /* ---- ranks and suits ---- */
-    const rules = $("#rules");
-    rules.addEventListener("change", async () => {
-      const rank = {}, suit = {};
-      $$("select", rules).forEach((s) => {
-        const [kind, key] = s.name.split("-");
-        if (s.value) (kind === "rank" ? rank : suit)[key] = [s.value];
-      });
-      try {
-        await api("PUT", `${base}/rules`, { rank, suit });
-        saved(V.generated_at ? null : "Saved.");
-      } catch (err) { toast(err.message, "error"); }
-    });
-
-    /* ---- options ---- */
-    const opts = $("#options");
-    opts.addEventListener("submit", (e) => {
-      e.preventDefault();
-      busy($("button", opts), async () => {
-        await api("PUT", `${base}/options`, {
-          size: opts.size.value, face_style: opts.face_style.value, show_names: opts.show_names.checked,
-          back_style: opts.back_style.value, back_colour: opts.back_colour.value, back_title: opts.back_title.value.trim(),
-        });
-        location.reload();
-      });
-    });
-
     /* ---- make / update ---- */
     const box = $("#progress");
     const run = (btn, fresh) => busy(btn, async () => {
@@ -863,7 +818,9 @@
     $("#generate").addEventListener("click", (e) => run(e.currentTarget, false));
     const fresh = $("#fresh");
     if (fresh) fresh.addEventListener("click", (e) => {
-      if (window.confirm("Pick new photos for every card? Pinned cards keep theirs.")) run(e.currentTarget, true);
+      const q = V.kind === "trumps" ? "New photos and new stats for every card? Pinned photos and values you typed stay."
+        : "Pick new photos for every card? Pinned cards keep theirs.";
+      if (window.confirm(q)) run(e.currentTarget, true);
     });
     if (V.job && V.job.kind === "deck") busy($("#generate"), async () => { await follow(V.job, box); location.reload(); });
 
@@ -899,9 +856,65 @@
         }, "Making PDF…");
       });
       $("#printer-pdf").addEventListener("click", (e) => exportJob(e.currentTarget, { layout: "printer" }, "Making PDF…"));
+      const leaflet = $("#leaflet-pdf");
+      if (leaflet) leaflet.addEventListener("click", (e) => exportJob(e.currentTarget, { layout: "leaflet" }, "Making PDF…"));
     }
     if (V.job && V.job.kind === "deck-export" && $("#ex-progress"))
       follow(V.job, $("#ex-progress")).then(() => location.reload()).catch((err) => toast(err.message, "error"));
+
+    return { people: () => people };
+  }
+
+  Pages.deck = function (V) {
+    const base = `/api/decks/${V.id}`;
+    const SYM = { S: "♠", H: "♥", D: "♦", C: "♣" };
+    const short = (cid) => cid.startsWith("JK") ? `Joker ${cid.slice(2)}` : cid.slice(0, -1) + SYM[cid.slice(-1)];
+    const card = (cid) => V.cards.find((c) => c.id === cid);
+    const bust = (url) => `${url}?t=${Date.now()}`;
+    const saved = (msg) => toast(msg || "Saved. Update the deck to use it.");
+
+    /* ---- the card grid ---- */
+    function refreshTile(cid) {
+      const t = $(`.ctile[data-cid="${cid}"]`);
+      if (!t) return;
+      $("iframe", t).src = bust(cid === "BACK" ? V.back_url : card(cid).preview_url);
+      if (cid === "BACK") return;
+      const c = card(cid);
+      t.classList.toggle("pinned", c.pinned);
+      t.classList.toggle("chosen", c.chosen);
+      t.title = c.name + (c.photo && c.person_name ? `: ${c.person_name}` : "");
+      $(".who", t).textContent = c.photo ? (c.person_name || "—").split(" ")[0] : " ";
+    }
+    $$(".ctile").forEach((t) => t.addEventListener("click", () => openCard(t.dataset.cid)));
+
+    const common = deckCommon(() => V, base, saved);
+
+    /* ---- ranks and suits ---- */
+    const rules = $("#rules");
+    rules.addEventListener("change", async () => {
+      const rank = {}, suit = {};
+      $$("select", rules).forEach((s) => {
+        const [kind, key] = s.name.split("-");
+        if (s.value) (kind === "rank" ? rank : suit)[key] = [s.value];
+      });
+      try {
+        await api("PUT", `${base}/rules`, { rank, suit });
+        saved(V.generated_at ? null : "Saved.");
+      } catch (err) { toast(err.message, "error"); }
+    });
+
+    /* ---- options ---- */
+    const opts = $("#options");
+    opts.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", opts), async () => {
+        await api("PUT", `${base}/options`, {
+          size: opts.size.value, face_style: opts.face_style.value, show_names: opts.show_names.checked,
+          back_style: opts.back_style.value, back_colour: opts.back_colour.value, back_title: opts.back_title.value.trim(),
+        });
+        location.reload();
+      });
+    });
 
     /* ---- one card: person, photo, pin, move & zoom ---- */
     const dlg = $("#card-dlg"), sel = $(".cd-person", dlg), cands = $(".cands", dlg);
@@ -960,7 +973,7 @@
       }
       $(".cd-who", dlg).textContent = names[data.person_id] || "…";
       if (cur === "BACK") {
-        const ids = [...new Set([...people, ...V.cards.map((c) => c.person).filter(Boolean)])];
+        const ids = [...new Set([...common.people(), ...V.cards.map((c) => c.person).filter(Boolean)])];
         ids.filter((id) => names[id]).forEach((id) => {
           const b = document.createElement("button");
           b.type = "button";
@@ -1024,6 +1037,300 @@
         if (r.width && r.height) ratio = r.width / r.height;
       }
       adjust.open({ id: c.asset, label: c.name, ratio, crop: c.crop || { x: 50, y: 35, zoom: 1 },
+                    reset: { x: 50, y: 35, zoom: 1 } });
+    });
+  };
+
+  /* ---------------------------------------------------------------- Family Trumps */
+  Pages.trumps = function (V) {
+    const base = `/api/decks/${V.id}`;
+    const bust = (url) => `${url}?t=${Date.now()}`;
+    const saved = (msg) => toast(msg || "Saved. Update the deck to use it.");
+    const card = (cid) => V.cards.find((c) => c.id === cid);
+    const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const pct = (x) => Math.round((x || 0) * 100);
+    const common = deckCommon(() => V, base, saved);
+
+    /* ---- the card grid ---- */
+    function refreshTiles(old) {
+      const before = Object.fromEntries((old || []).map((c) => [c.id, JSON.stringify(c)]));
+      V.cards.forEach((c) => {
+        const t = $(`.ttile[data-cid="${c.id}"]`);
+        if (!t) return;
+        if (before[c.id] !== JSON.stringify(c)) $("iframe", t).src = bust(c.preview_url);
+        t.classList.toggle("pinned", c.pinned);
+        $(".who", t).textContent = `${c.code} · ${c.title}`;
+        const m = $(".meter", t);
+        m.title = `Wins about ${pct(c.strength)}% of rounds`;
+        $("i", m).style.width = `${pct(c.strength)}%`;
+      });
+    }
+    $$(".ttile.ctile").forEach((t) => t.addEventListener("click", () => openCard(t.dataset.cid)));
+    async function update(method, url, body, msg) {
+      const old = V.cards;
+      V = (await api(method, url, body)).data;
+      refreshTiles(old);
+      renderStats();
+      if (msg) toast(msg);
+    }
+
+    /* ---- categories ---- */
+    let cats = V.categories.map((c) => ({ ...c }));
+    const catForm = $("#cats"), catBody = $("tbody", catForm), pick = $("#cat-pick");
+    const lib = Object.fromEntries(Object.values(V.packs).flatMap((p) => p.categories).map((c) => [c.key, c]));
+    function renderCats() {
+      catBody.innerHTML = cats.map((c, i) => `<tr data-i="${i}">
+        <td><input name="name" value="${esc(c.name)}" maxlength="28" required aria-label="Name"></td>
+        <td>${c.real ? `<span class="muted small">Real data from Immich</span>` : `<input name="meaning" value="${esc(c.meaning)}" maxlength="90" aria-label="What it means">`}</td>
+        <td><select name="higher" aria-label="Which wins" ${c.real ? "disabled" : ""}>
+          <option value="1" ${c.higher ? "selected" : ""}>▲ High</option>
+          <option value="0" ${c.higher ? "" : "selected"}>▼ Low</option></select></td>
+        <td><input name="lo" type="number" step="any" value="${c.lo}" aria-label="From" ${c.real ? "disabled" : ""}></td>
+        <td><input name="hi" type="number" step="any" value="${c.hi}" aria-label="To" ${c.real ? "disabled" : ""}></td>
+        <td><input name="unit" value="${esc(c.unit)}" maxlength="12" aria-label="Unit"></td>
+        <td><button type="button" class="mini" data-remove title="Remove">✕</button></td></tr>`).join("");
+      const [lo, hi] = V.limits.categories;
+      $("#cat-count").textContent = `${cats.length} chosen (${lo} to ${hi})`;
+    }
+    function readCats() {
+      $$("tr", catBody).forEach((tr) => {
+        const c = cats[parseInt(tr.dataset.i, 10)], f = (n) => $(`[name=${n}]`, tr);
+        c.name = f("name").value.trim();
+        c.unit = f("unit").value.trim();
+        if (c.real) return;
+        c.meaning = f("meaning").value.trim();
+        c.higher = f("higher").value === "1";
+        c.lo = parseFloat(f("lo").value);
+        c.hi = parseFloat(f("hi").value);
+      });
+    }
+    catBody.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-remove]");
+      if (!b) return;
+      readCats();
+      cats.splice(parseInt(b.closest("tr").dataset.i, 10), 1);
+      renderCats();
+    });
+    pick.addEventListener("change", () => {
+      const key = pick.value;
+      pick.value = "";
+      if (!key) return;
+      readCats();
+      if (cats.length >= V.limits.categories[1]) return toast(`A deck can have at most ${V.limits.categories[1]} categories.`, "error");
+      if (key === "_own") {
+        cats.push({ key: `own-${Math.random().toString(36).slice(2, 8)}`, name: "New category", meaning: "",
+                    higher: true, lo: 1, hi: 100, unit: "", real: null });
+      } else if (cats.some((c) => c.key === key)) {
+        return toast("That category is already in the deck.");
+      } else cats.push({ ...lib[key] });
+      renderCats();
+      const last = $("tr:last-child [name=name]", catBody);
+      if (last) last.focus();
+    });
+    $$("[data-pack]").forEach((b) => b.addEventListener("click", () => {
+      const pack = V.packs[b.dataset.pack];
+      if (!window.confirm(`Use the first ${V.limits.categories[1]} categories of "${pack.label}"? You can swap them afterwards.`)) return;
+      cats = pack.categories.slice(0, V.limits.categories[1]).map((c) => ({ ...c }));
+      renderCats();
+    }));
+    catForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      readCats();
+      busy($("button.primary", catForm), async () => {
+        await api("PUT", `${base}/categories`, { categories: cats });
+        location.reload();
+      });
+    });
+    renderCats();
+
+    /* ---- stats table ---- */
+    const stats = $("#stats");
+    function renderStats() {
+      if (!stats) return;
+      $("tbody", stats).innerHTML = V.cards.map((c) => `<tr data-cid="${c.id}">
+        <th><b>${esc(c.code)}</b> ${esc(c.title)}${c.super ? " <small class='super-tag'>SUPER</small>" : ""}</th>
+        ${V.categories.map((k) => {
+          const v = c.stats[k.key], locked = c.locked.includes(k.key), good = c.good_at.includes(k.key);
+          if (k.real || c.super) return `<td class="ro">${esc(c.shown[k.key])}</td>`;
+          return `<td class="${locked ? "locked" : ""}${good ? " good" : ""}"><input type="number" step="any" min="${k.lo}" max="${k.hi}"
+            data-key="${k.key}" value="${v == null ? "" : v}" aria-label="${esc(c.title)}: ${esc(k.name)}"
+            title="${locked ? "Fixed by you. Clear to let the app choose." : good ? "Good at this" : "Chosen by the app"}"></td>`;
+        }).join("")}
+        <td><span class="meter" title="Wins about ${pct(c.strength)}% of rounds"><i style="width:${pct(c.strength)}%"></i></span></td></tr>`).join("");
+    }
+    if (stats) {
+      stats.addEventListener("change", async (e) => {
+        const inp = e.target.closest("input[data-key]");
+        if (!inp) return;
+        const cid = inp.closest("tr").dataset.cid, raw = inp.value.trim();
+        try {
+          await update("PUT", `${base}/cards/${cid}`, { stats: { [inp.dataset.key]: raw === "" ? null : parseFloat(raw) } });
+        } catch (err) { toast(err.message, "error"); renderStats(); }
+      });
+      $("#rebalance").addEventListener("click", (e) => busy(e.currentTarget, () =>
+        update("POST", `${base}/rebalance`, {}, "Rebalanced. Values you typed stayed put.")));
+      renderStats();
+    }
+
+    /* ---- options ---- */
+    const opts = $("#options");
+    opts.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", opts), async () => {
+        await api("PUT", `${base}/options`, {
+          colour: opts.colour.value, title_card: opts.title_card.checked, rules_card: opts.rules_card.checked,
+          codes: opts.codes.checked, back_style: opts.back_style.value, back_colour: opts.back_colour.value,
+          back_title: opts.back_title.value.trim(),
+        });
+        location.reload();
+      });
+    });
+
+    /* ---- one card ---- */
+    const dlg = $("#card-dlg"), form = $(".cd-text", dlg), sel = $(".cd-person", dlg), cands = $(".cands", dlg);
+    const names = Object.fromEntries($$("option", sel).map((o) => [o.value, o.textContent]));
+    let cur = null, working = false;
+    const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+
+    async function change(body, method = "PUT", url = null) {
+      if (working) return;
+      working = true;
+      dlg.classList.add("busy");
+      try {
+        await update(method, url || `${base}/cards/${cur}`, body);
+        if (cur === "BACK") $("iframe", $('.ttile[data-cid="BACK"]')).src = bust(V.back_url);
+        showCard(false);
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        working = false;
+        dlg.classList.remove("busy");
+      }
+    }
+
+    function showCard(fill = true) {
+      const back = cur === "BACK", c = back ? null : card(cur);
+      $(".cd-title", dlg).textContent = back ? "Card back" : `${c.code} · ${c.title}`;
+      $("iframe", dlg).src = bust(back ? V.back_url : c.preview_url);
+      $(".cd-back", dlg).hidden = !back;
+      form.hidden = back;
+      const now = back ? V.options.back_photo : c.asset;
+      $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === now));
+      if (back) return;
+      if (fill) {
+        form.elements.title.value = c.title;
+        form.fact.value = c.fact;
+        form.super.checked = c.super;
+        $(".chips", form).innerHTML = V.categories.filter((k) => !k.real).map((k) =>
+          `<label class="chip check"><input type="checkbox" value="${k.key}" ${c.good_at.includes(k.key) ? "checked" : ""}> ${esc(k.name)}</label>`).join("");
+        form.kryptonite.innerHTML = `<option value="">None</option>` + V.cards.filter((x) => x.id !== c.id)
+          .map((x) => `<option value="${x.id}" ${V.kryptonite === x.id ? "selected" : ""}>${esc(x.code)} ${esc(x.title)}</option>`).join("");
+      }
+      sel.value = c.person;
+      $(".kryptonite", form).hidden = !form.super.checked;
+      const pin = $("[data-pin]", dlg);
+      pin.classList.toggle("on", c.pinned);
+      $("span", pin).textContent = c.pinned ? "Pinned" : "Pin";
+      pin.title = c.pinned ? "Unpin: let the photo change when the deck is updated" : "Keep this photo when the deck is updated";
+      $("[data-adjust]", dlg).disabled = $("[data-cycle]", dlg).disabled = !c.asset;
+    }
+
+    async function loadPhotos(personId) {
+      cands.innerHTML = "<li class='muted'>Loading photos from Immich…</li>";
+      const tabs = $(".tabs", dlg);
+      tabs.innerHTML = "";
+      let data;
+      try {
+        const q = personId ? `?person_id=${encodeURIComponent(personId)}` : "";
+        data = (await api("GET", `${base}/cards/${cur}/candidates${q}`)).data;
+      } catch (err) {
+        cands.innerHTML = "";
+        return toast(err.message, "error");
+      }
+      $(".cd-who", dlg).textContent = names[data.person_id] || "…";
+      if (cur === "BACK") {
+        [...new Set([...common.people(), ...V.cards.map((c) => c.person)])].filter((id) => names[id]).forEach((id) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip" + (id === data.person_id ? " on" : "");
+          b.textContent = names[id];
+          b.onclick = () => loadPhotos(id);
+          tabs.append(b);
+        });
+      }
+      cands.innerHTML = data.candidates.length ? "" : "<li class='muted'>No photos found.</li>";
+      data.candidates.forEach((c) => {
+        const li = document.createElement("li"), b = document.createElement("button");
+        b.type = "button";
+        b.className = c.current ? "current" : "";
+        b.dataset.id = c.id;
+        b.title = c.used_on ? `Already on ${c.used_on}` : c.current ? "On this card now" : "Use this photo";
+        b.innerHTML = `<img src="${c.thumb_url}" alt="" loading="lazy">${c.favourite ? "<span>★</span>" : ""}` +
+          (c.used_on ? `<em>${esc(c.used_on)}</em>` : "");
+        b.onclick = async () => {
+          await change({ asset: c.id });
+          if (cur === "BACK") {
+            const o = $("option[value=photo]", opts.back_style);
+            o.disabled = !V.options.back_photo;
+            opts.back_style.value = V.options.back_style;
+          }
+        };
+        li.append(b);
+        cands.append(li);
+      });
+    }
+
+    function openCard(cid) {
+      cur = cid;
+      showCard();
+      loadPhotos(cid === "BACK" ? null : card(cid).person);
+      if (!dlg.open) dlg.showModal();
+    }
+
+    form.super.addEventListener("change", () => { $(".kryptonite", form).hidden = !form.super.checked; });
+    $(".chips", form).addEventListener("change", (e) => {
+      if ($$("input:checked", form.querySelector(".chips")).length > 2) {
+        e.target.checked = false;
+        toast("Choose at most two.");
+      }
+    });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const c = card(cur);
+      const good = $$(".chips input:checked", form).map((x) => x.value);
+      await change({ title: form.elements.title.value.trim(), fact: form.fact.value.trim(), good_at: good, super: form.super.checked });
+      const k = form.super.checked ? form.kryptonite.value || null : V.kryptonite === c.id ? null : V.kryptonite;
+      if (form.super.checked && k !== V.kryptonite) await change({ card: k }, "PUT", `${base}/kryptonite`);
+      showCard();
+      toast("Saved.");
+    });
+    sel.addEventListener("change", async () => {
+      await change({ person: sel.value });
+      loadPhotos(sel.value);
+    });
+    $("[data-cycle]", dlg).addEventListener("click", () => change(undefined, "POST", `${base}/cards/${cur}/cycle`));
+    $("[data-pin]", dlg).addEventListener("click", () => change({ pinned: !card(cur).pinned }));
+    $("[data-pattern]", dlg).addEventListener("click", async () => {
+      await change({ back_style: "pattern" }, "PUT", `${base}/options`);
+      opts.back_style.value = "pattern";
+    });
+    $("[data-add-card]", dlg).addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      await api("POST", `${base}/cards`, { person: card(cur).person });
+      location.reload();
+    }));
+    $("[data-delete-card]", dlg).addEventListener("click", (e) => {
+      if (!window.confirm(`Remove ${card(cur).title}'s card from the deck?`)) return;
+      busy(e.currentTarget, async () => { await api("DELETE", `${base}/cards/${cur}`); location.reload(); });
+    });
+    $("[data-adjust]", dlg).addEventListener("click", () => {
+      const c = card(cur);
+      const doc = $("iframe", dlg).contentDocument, art = doc && doc.querySelector(".art");
+      let ratio = 58.8 / 43;
+      if (art) {
+        const r = art.getBoundingClientRect();
+        if (r.width && r.height) ratio = r.width / r.height;
+      }
+      adjust.open({ id: c.asset, label: c.title, ratio, crop: c.crop || { x: 50, y: 35, zoom: 1 },
                     reset: { x: 50, y: 35, zoom: 1 } });
     });
   };

@@ -31,6 +31,7 @@ from ..cards import deck as D
 from ..cards.impose import MODES, home_print_html, printer_html
 from ..cards.render import card_css, render_back, render_face
 from ..cards.sizes import CARD_SIZES, PAPERS, PRINTER_BLEED_MM, card_size
+from ..cards.trumps_render import trump_css
 from ..pdf import to_pdf
 from .config import read_json, write_json
 
@@ -77,9 +78,14 @@ class DeckStore:
         name = (name or "").strip()
         if not name:
             raise ValueError("Give the deck a name")
-        if kind != "playing":
-            raise ValueError("Only playing-card decks can be made so far")
-        d = default_deck(uuid.uuid4().hex[:12], name, kind)
+        if kind not in ("playing", "trumps"):
+            raise ValueError("A deck is playing cards or Family Trumps")
+        deck_id = uuid.uuid4().hex[:12]
+        if kind == "trumps":
+            from .trumps import default_trumps
+            d = default_trumps(deck_id, name)
+        else:
+            d = default_deck(deck_id, name, kind)
         self.save(d)
         return d
 
@@ -122,10 +128,13 @@ class DeckMixin:
     def list_decks(self):
         return [{"id": d["id"], "kind": d["kind"], "name": d["name"], "created": d["created"],
                  "generated": bool(d.get("generated_at")), "size": d["options"]["size"],
-                 "cards": len(d.get("cards", {}))} for d in self.decks.all()]
+                 "cards": len(d.get("tcards" if d["kind"] == "trumps" else "cards", {}))}
+                for d in self.decks.all()]
 
     def deck_view(self, deck_id):
         d = self.decks.load(deck_id)
+        if d["kind"] == "trumps":
+            return self.trumps_view(d)
         names = {pid: p["name"] for pid, p in d["snapshot"].items()}
         cards = []
         for cid in D.card_ids():
@@ -177,9 +186,14 @@ class DeckMixin:
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
             o = d["options"]
+            trumps = d["kind"] == "trumps"
             for k, v in values.items():
                 if v is None:
                     continue
+                if trumps and k in ("size", "face_style", "show_names"):
+                    raise ValueError(f"Unknown option: {k}")
+                if not trumps and k in ("colour", "title_card", "rules_card", "codes"):
+                    raise ValueError(f"Unknown option: {k}")
                 if k == "size":
                     if v not in CARD_SIZES or v == "trump":
                         raise ValueError("Size must be poker or bridge")
@@ -196,7 +210,10 @@ class DeckMixin:
                     v = _check_uuid(v, "photo id") if v else None
                 elif k == "back_title":
                     v = str(v).strip()[:60]
-                elif k == "show_names":
+                elif k == "colour":
+                    if not COLOUR_RE.match(v):
+                        raise ValueError("Colour must look like #1f3a5f")
+                elif k in ("show_names", "title_card", "rules_card", "codes"):
                     v = bool(v)
                 elif k == "seed":
                     v = int(v)
@@ -216,6 +233,8 @@ class DeckMixin:
     def set_deck_rules(self, deck_id, rank=None, suit=None):
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
+            if d["kind"] != "playing":
+                raise ValueError("Only playing-card decks have rank and suit rules")
             if rank is not None:
                 bad = [r for r in rank if r not in D.RANKS]
                 if bad:
@@ -242,6 +261,10 @@ class DeckMixin:
                     d["options"]["back_style"] = "photo"
                 self.decks.save(d)
                 return self.deck_view(deck_id)
+        if self.decks.load(deck_id)["kind"] == "trumps":
+            return self.set_trumps_card(deck_id, cid, values)
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
             D.parse(cid)
             c = d["cards"].setdefault(cid, {})
             if "person" in values:
@@ -266,6 +289,8 @@ class DeckMixin:
 
     def cycle_deck_card(self, deck_id, cid):
         """Next photo of the card's person that no other card uses; pins the card."""
+        if self.decks.load(deck_id)["kind"] == "trumps":
+            return self.cycle_trumps_card(deck_id, cid)
         D.parse(cid)
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
@@ -288,6 +313,8 @@ class DeckMixin:
     def deck_candidates(self, deck_id, cid, person_id=None, limit=60):
         """Photos of a person to choose from for one card (or the back), favourites first."""
         d = self.decks.load(deck_id)
+        if d["kind"] == "trumps":
+            return self.trumps_candidates(d, cid, person_id, limit)
         if cid != "BACK":
             D.parse(cid)
         c = d["cards"].get(cid, {})
@@ -333,8 +360,9 @@ class DeckMixin:
     # -------------------------------------------------------------- generate
     def start_deck_generate(self, deck_id, fresh=False):
         self.decks.load(deck_id)  # 404 before queueing
-        return self.jobs.submit("deck", f"deck:{deck_id}",
-                                lambda job: self._deck_generate(job, deck_id, fresh))
+        gen = self._trumps_generate if self.decks.load(deck_id)["kind"] == "trumps" \
+            else self._deck_generate
+        return self.jobs.submit("deck", f"deck:{deck_id}", lambda job: gen(job, deck_id, fresh))
 
     def _person_pool(self, api, pid, rng):
         """A person's photos, best first: favourites, then the rest; solo photos first in each."""
@@ -434,6 +462,8 @@ class DeckMixin:
     def deck_card_html(self, deck_id, cid):
         """One card (or "BACK") as a small HTML page, for previews in the web UI."""
         d = self.decks.load(deck_id)
+        if d["kind"] == "trumps":
+            return self.trumps_card_html(d, cid)
         size = card_size(d["options"]["size"])
         faces, back = self._deck_cards(d)
         if cid == "BACK":
@@ -452,8 +482,10 @@ class DeckMixin:
         d = self.decks.load(deck_id)
         if not d.get("generated_at"):
             raise ValueError("Make the deck first")
-        if layout not in ("home", "printer"):
+        if layout not in ("home", "printer", "leaflet"):
             raise ValueError("Layout must be home or printer")
+        if layout == "leaflet" and d["kind"] != "trumps":
+            raise ValueError("Only Family Trumps decks have a rules leaflet")
         if layout == "home":
             if paper not in PAPERS:
                 raise ValueError("Paper must be a4 or letter")
@@ -466,11 +498,20 @@ class DeckMixin:
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
             size = card_size(d["options"]["size"])
-            job.update("Getting print-quality photos…")
             bleed = PRINTER_BLEED_MM if layout == "printer" else 0.0
-            faces, back = self._deck_cards(d, embed=True, bleed=bleed)
-            css = card_css(size)
-            if layout == "printer":
+            if layout != "leaflet":
+                job.update("Getting print-quality photos…")
+            if layout == "leaflet":
+                doc, kind = self.trumps_leaflet_html(d), "leaflet-a4"
+            elif d["kind"] == "trumps":
+                faces, back = self._trumps_faces(d, embed=True, bleed=bleed)
+                css = card_css(size) + trump_css(size, d["options"].get("colour") or "#1f3a5f")
+            else:
+                faces, back = self._deck_cards(d, embed=True, bleed=bleed)
+                css = card_css(size)
+            if layout == "leaflet":
+                pass  # doc and kind set above
+            elif layout == "printer":
                 cards = [x for f in faces for x in (f, back)]  # front 1, back 1, front 2…
                 doc = printer_html(cards, size, bleed, css, self.font_css, d["name"])
                 kind = f"printer-{size.key}"
