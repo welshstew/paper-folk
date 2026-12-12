@@ -78,7 +78,8 @@ def test_then_and_now(app):
     assert sorted({p["person"] for p in v["pairs"]}) == sorted({ALICE, BOB, CAROL, DAN, EVE})
     a = assets(v)
     assert len(a) == 12 and len(set(a)) == 12  # no photo twice
-    first = next(p for p in v["pairs"] if p["person"] == CAROL)
+    # Carol may have a second pair (with later and earlier photos); take her first.
+    first = min((p for p in v["pairs"] if p["person"] == CAROL), key=lambda p: p["cards"][0]["year"])
     then, now = first["cards"]
     assert then["year"] < now["year"] and then["year"] == 2010 and now["year"] == 2024
     page = client.get(then["preview_url"]).text
