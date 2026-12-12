@@ -1,4 +1,4 @@
-/* Immich Family Calendar: small plain-JS layer over the JSON API. */
+/* Paper Folk: small plain-JS layer over the JSON API. */
 (function () {
   "use strict";
   const $ = (sel, root = document) => root.querySelector(sel);

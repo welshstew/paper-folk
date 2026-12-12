@@ -182,7 +182,7 @@ def default_year():
 def create_app(service: Service | None = None) -> FastAPI:
     svc = service or Service(Paths.from_env(), font_css=load_bundled_fonts(embed=True),
                              preview_font_css=load_bundled_fonts(embed=False))
-    app = FastAPI(title="Immich Family Calendar", version=__version__,
+    app = FastAPI(title="Paper Folk", version=__version__,
                   docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.service = svc
 

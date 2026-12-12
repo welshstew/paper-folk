@@ -1,1 +1,1 @@
-"""Web front end for the Immich family calendar."""
+"""Web front end for Paper Folk (calendars, cards and games from Immich people)."""
