@@ -7,6 +7,9 @@ Uses headless Chrome/Chromium (light theme, 2x scale) and writes PNGs to
 docs/images/. Run it against the demo Immich (tools/testdata/seed_immich.py)
 after generating the calendar, so the pictures show the fictional test family.
 Screens that need a click (swap picker, move & zoom editor) are captured by hand.
+
+The card pages need a playing-card deck and a Family Trumps deck made from the same
+family: pass their ids with --deck and --trumps.
 """
 
 import argparse
@@ -26,6 +29,9 @@ SHOTS = {
     "review": ("/calendar/{year}/month/3", 1280, 960),
     "exports": ("/exports?year={year}", 1280, 1180),
     "page-a4": ("/calendars/{year}/page/3?bare=1", 794, 1123),
+    "cards": ("/cards", 1280, 640),
+    "deck": ("/cards/{deck}", 1280, 1100),
+    "trumps": ("/cards/{trumps}", 1280, 1000),
 }
 
 
@@ -34,6 +40,8 @@ def main():
     ap.add_argument("--base", default="http://localhost:8099")
     ap.add_argument("--year", default="2027")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "images"))
+    ap.add_argument("--deck", help="id of a playing-card deck")
+    ap.add_argument("--trumps", help="id of a Family Trumps deck")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--scale", type=float, default=1.5)
     a = ap.parse_args()
@@ -41,7 +49,10 @@ def main():
     for name, (path, w, h) in SHOTS.items():
         if a.only and name not in a.only:
             continue
-        url = a.base.rstrip("/") + path.format(year=a.year)
+        if ("{deck}" in path and not a.deck) or ("{trumps}" in path and not a.trumps):
+            print(f"skipped {name}: needs --deck / --trumps")
+            continue
+        url = a.base.rstrip("/") + path.format(year=a.year, deck=a.deck, trumps=a.trumps)
         out = os.path.join(a.out, f"{name}.png")
         ok = screenshot(url, out, w, h, a.scale)
         print(("saved " if ok else "FAILED ") + os.path.relpath(out, ROOT))

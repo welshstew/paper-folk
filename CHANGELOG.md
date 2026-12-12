@@ -8,6 +8,8 @@
   - **Balanced stats:** the app spreads the values so no card is a sure winner (in a 30-card deck, every card wins 43–57 % of rounds, against 24–79 % for random values). Each card shows a bar for how often it wins. Type a value to fix it, tick up to two categories a card is **good at**, or make one card the **Super Trump** with a Kryptonite; **Rebalance** reshuffles everything else.
   - **Print:** six cards to an A4 or Letter page at home (double-sided, fold-and-glue or fronts only), a printer PDF with 3 mm bleed, a title card with everyone's faces, a rules card, and a one-page **rules leaflet** with variants and the list of cards.
 - **AI looks for cards:** give one card, or every card in a deck, a new style with the same AI services as the calendar: Comic-book action, Trading-card shine, Superhero, Sports star or Film poster for Family Trumps; Royal portrait, Jester or Vintage engraving for playing cards; or your own prompt. Make 1–3 versions, pick one or go back to the original photo. The card back can get a look too, such as an art-deco pattern made from a photo of the dog.
+- **Card images for online printers:** a ZIP with a 300 DPI PNG of every card (1/8" bleed, so poker cards are exactly 825 × 1125 px), the back, and a README listing which file is which. For MakePlayingCards, PrinterStudio, Printfromyoursofa and The Game Crafter. Family Trumps decks can also save their **stats as a CSV**.
+- **Docs:** new [cards guide](docs/cards-guide.md), with screenshots of the test family's decks.
 
 ## 1.4.0
 

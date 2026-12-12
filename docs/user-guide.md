@@ -92,3 +92,7 @@ Printing tips:
 - Online printers: check their proof before you pay.
 
 Changed your mind after finalising? Edit any month; the calendar is un-finalised until you approve and finalise again.
+
+## Next: cards
+
+The same people can go on a deck of photo playing cards, or into a Family Trumps card game. See the [cards guide](cards-guide.md).

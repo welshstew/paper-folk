@@ -40,6 +40,10 @@ def deck_export_label(kind):
         return f"Printer PDF, {'Trumps 62 × 100 mm' if parts[1] == 'trump' else parts[1]}"
     if parts[0] == "leaflet":
         return "Rules leaflet, A4"
+    if parts[0] == "images" and len(parts) == 2:
+        return f"Card images (ZIP), {'Trumps 62 × 100 mm' if parts[1] == 'trump' else parts[1]}"
+    if parts[0] == "stats":
+        return "Stats (CSV)"
     return kind
 
 

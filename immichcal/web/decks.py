@@ -37,7 +37,7 @@ from .config import read_json, write_json
 
 DECK_RE = re.compile(r"^[0-9a-f]{12}$")
 COLOUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-DECK_EXPORT_RE = re.compile(r"^cards-([0-9a-f]{12})-([a-z0-9-]+)-\d{8}-\d{6}\.pdf$")
+DECK_EXPORT_RE = re.compile(r"^cards-([0-9a-f]{12})-([a-z0-9-]+)-\d{8}-\d{6}\.(pdf|zip|csv)$")
 PRINT_PHOTO_PX = 1600  # longest side of card photos in exports (~ 450 DPI on a poker card)
 POOL_SIZE = 200
 
@@ -490,10 +490,10 @@ class DeckMixin:
         d = self.decks.load(deck_id)
         if not d.get("generated_at"):
             raise ValueError("Make the deck first")
-        if layout not in ("home", "printer", "leaflet"):
-            raise ValueError("Layout must be home or printer")
-        if layout == "leaflet" and d["kind"] != "trumps":
-            raise ValueError("Only Family Trumps decks have a rules leaflet")
+        if layout not in ("home", "printer", "leaflet", "images", "csv"):
+            raise ValueError("Layout must be home, printer, images, leaflet or csv")
+        if layout in ("leaflet", "csv") and d["kind"] != "trumps":
+            raise ValueError("Only Family Trumps decks have a rules leaflet and stats")
         if layout == "home":
             if paper not in PAPERS:
                 raise ValueError("Paper must be a4 or letter")
@@ -506,6 +506,14 @@ class DeckMixin:
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
             size = card_size(d["options"]["size"])
+            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+            if layout == "images":
+                return self._deck_image_pack(job, d, size, stamp)
+            if layout == "csv":
+                path = os.path.join(self.paths.output, f"cards-{deck_id}-stats-{stamp}.csv")
+                with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                    f.write(self.trumps_csv(d))
+                return {"files": [os.path.basename(path)]}
             bleed = PRINTER_BLEED_MM if layout == "printer" else 0.0
             if layout != "leaflet":
                 job.update("Getting print-quality photos…")
@@ -527,7 +535,6 @@ class DeckMixin:
                 doc = home_print_html(faces, back, size, paper, mode, offset, test_page, css,
                                       self.font_css, d["name"])
                 kind = f"home-{paper}-{mode}"
-            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
             path = os.path.join(self.paths.output, f"cards-{deck_id}-{kind}-{stamp}.pdf")
             job.update("Printing the PDF with Chromium…", 0, 0)
             with tempfile.TemporaryDirectory() as work:
@@ -538,6 +545,35 @@ class DeckMixin:
                 if not to_pdf(html_path, path, log=errors.append):
                     raise RuntimeError("PDF export failed. " + " ".join(errors).strip())
             return {"files": [os.path.basename(path)]}
+
+    def _deck_image_pack(self, job, d, size, stamp):
+        """ZIP of one 300 DPI PNG per card face plus the back, for online card printers."""
+        from ..cards import imagepack
+        job.update("Getting print-quality photos…")
+        bleed = imagepack.IMAGE_BLEED_MM
+        if d["kind"] == "trumps":
+            faces, back = self._trumps_faces(d, embed=True, bleed=bleed)
+            labels = self.trumps_face_labels(d)
+            css = card_css(size) + trump_css(size, d["options"].get("colour") or "#1f3a5f")
+        else:
+            faces, back = self._deck_cards(d, embed=True, bleed=bleed)
+            labels = [(cid, D.card_name(cid)) for cid in D.card_ids()]
+            css = card_css(size)
+        entries, rows = [], []
+        for i, ((tag, what), html) in enumerate(zip(labels, faces), 1):
+            name = f"{i:02d}-{re.sub(r'[^A-Za-z0-9]+', '-', tag).strip('-')}-front.png"
+            entries.append((name, html))
+            rows.append((name, what))
+        entries.append(("back.png", back))
+        rows.append(("back.png", "the back of every card"))
+        path = os.path.join(self.paths.output, f"cards-{d['id']}-images-{size.key}-{stamp}.zip")
+        readme = imagepack.readme_text(d["name"], size, rows, bleed)
+
+        def progress(i, n):
+            job.update(f"Drawing card images… {i}/{n}", i, n)
+        imagepack.build(entries, size, path, css, self.font_css or "", readme, bleed,
+                        progress=progress)
+        return {"files": [os.path.basename(path)]}
 
     def deck_exports(self, deck_id=None):
         try:

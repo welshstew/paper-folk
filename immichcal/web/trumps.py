@@ -536,6 +536,33 @@ class TrumpsMixin:
         return ("<!doctype html><html><head><meta charset='utf-8'>"
                 f"<style>{self.preview_font_css or ''}{css}</style></head><body>{html}</body></html>")
 
+    def trumps_face_labels(self, d):
+        """(file tag, description) for each face _trumps_faces() returns, in order."""
+        out = [("title", "title card")] if d["options"].get("title_card", True) else []
+        for i, c in enumerate(d["tcards"]):
+            out.append((f"{T.code(i)}-{c.get('title') or ''}", f"{T.code(i)} {c.get('title') or ''}"))
+        if d["options"].get("rules_card", True):
+            out.append(("rules", "rules card"))
+        return out
+
+    def trumps_csv(self, d):
+        """Every card's stats as CSV (Ivory Graphics and others take a stats worksheet)."""
+        import csv
+        import io
+        cats = self._cats(d)
+        names = {pid: p["name"] for pid, p in d["snapshot"].items()}
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Code", "Name on card", "Person", "Fun fact"] + [
+            f"{k.name} ({'highest' if k.higher else 'lowest'} wins{', ' + k.unit if k.unit else ''})"
+            for k in cats] + ["Super Trump"])
+        for i, c in enumerate(d["tcards"]):
+            st = c.get("stats") or {}
+            w.writerow([T.code(i), c.get("title", ""), names.get(c.get("person"), ""), c.get("fact", "")]
+                       + ["" if st.get(k.key) is None else st[k.key] for k in cats]
+                       + ["yes" if c.get("super") else ""])
+        return buf.getvalue()
+
     def trumps_leaflet_html(self, d):
         cats = self._cats(d)
         cards = [(T.code(i), c.get("title") or "") for i, c in enumerate(d["tcards"])]

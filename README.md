@@ -27,6 +27,8 @@ The app is **read-only**: it never changes anything in Immich.
 
 **Photos in Google Photos, or no photo server yet?** See [Coming from Google Photos](docs/google-photos.md): copy them into Immich once and the calendar works from there.
 
+**Cards:** a 52-card photo deck or a Family Trumps game with balanced stats, printed at home or by a card printer; see the [cards guide](docs/cards-guide.md).
+
 **New here? Read the [step-by-step user guide](docs/user-guide.md)** (with screenshots), also on the docs site: **https://welshstew.github.io/paper-folk/**
 
 ![Reviewing a month: the page as it will print, with photos of the birthday people](docs/images/review.jpg)
