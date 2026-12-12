@@ -29,6 +29,8 @@ SHOTS = {
     "home": ("/", 1280, 620),
     "perpetual": ("/perpetual/{perpetual}", 1280, 760),
     "perpetual-poster": ("/perpetual/{perpetual}/poster?bare=1", 1587, 1123),
+    "years": ("/years/{years}", 1280, 720),
+    "years-poster": ("/years/{years}/poster?bare=1", 1123, 1587),
 }
 
 
@@ -38,6 +40,7 @@ def main():
     ap.add_argument("--year", default="2027")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "images"))
     ap.add_argument("--perpetual", help="id of a perpetual birthday calendar")
+    ap.add_argument("--years", help="id of a Through the years poster")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--scale", type=float, default=1.5)
     a = ap.parse_args()
@@ -45,10 +48,10 @@ def main():
     for name, (path, w, h) in SHOTS.items():
         if a.only and name not in a.only:
             continue
-        if "{perpetual}" in path and not a.perpetual:
-            print(f"skipped {name}: needs --perpetual")
+        if ("{perpetual}" in path and not a.perpetual) or ("{years}" in path and not a.years):
+            print(f"skipped {name}: needs --perpetual / --years")
             continue
-        url = a.base.rstrip("/") + path.format(year=a.year, perpetual=a.perpetual)
+        url = a.base.rstrip("/") + path.format(year=a.year, perpetual=a.perpetual, years=a.years)
         out = os.path.join(a.out, f"{name}.png")
         ok = screenshot(url, out, w, h, a.scale)
         print(("saved " if ok else "FAILED ") + os.path.relpath(out, ROOT))

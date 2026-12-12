@@ -92,6 +92,34 @@ class PerpetualExportIn(BaseModel):
     layout: str = "a4"
 
 
+class YearsIn(BaseModel):
+    name: str
+    person: str | None = None
+
+
+class YearsOptionsIn(BaseModel):
+    name: str | None = None
+    person: str | None = None
+    title: str | None = None
+    labels: str | None = None
+    missing: str | None = None
+    paper: str | None = None
+    colour: str | None = None
+    from_age: int | None = None
+    to_age: int | None = None
+
+
+class YearsTileIn(BaseModel):
+    asset: str | None = None
+    pinned: bool | None = None
+    crop: dict[str, float] | None = None
+
+
+class YearsExportIn(BaseModel):
+    layout: str = "home"
+    paper: str | None = None
+
+
 class SwapIn(BaseModel):
     index: int
     asset_id: str
@@ -422,6 +450,51 @@ def create_app(service: Service | None = None) -> FastAPI:
     @app.get("/perpetual/{pid}/poster", response_class=HTMLResponse)
     def perpetual_poster(pid: str, bare: bool = False):
         return svc.perpetual_poster_html(pid, bare=bare)
+
+    # -- through the years -------------------------------------------------- #
+    @app.post("/api/years")
+    def years_create(body: YearsIn):
+        return JSONResponse(svc.create_years(body.name, body.person), status_code=201)
+
+    @app.get("/api/years/{pid}")
+    def years(pid: str):
+        return svc.years_view(pid)
+
+    @app.put("/api/years/{pid}")
+    def years_update(pid: str, body: YearsOptionsIn):
+        return svc.update_years(pid, body.model_dump(exclude_unset=True))
+
+    @app.delete("/api/years/{pid}")
+    def years_delete(pid: str):
+        svc.delete_years(pid)
+        return {"ok": True}
+
+    @app.post("/api/years/{pid}/generate")
+    def years_generate(pid: str, body: GenerateIn | None = None):
+        job, started = svc.start_years_generate(pid, fresh=bool(body and body.fresh))
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.get("/api/years/{pid}/ages/{age}/candidates")
+    def years_candidates(pid: str, age: int):
+        return svc.years_candidates(pid, age)
+
+    @app.put("/api/years/{pid}/ages/{age}")
+    def years_tile(pid: str, age: int, body: YearsTileIn):
+        return svc.set_years_tile(pid, age, body.model_dump(exclude_unset=True))
+
+    @app.post("/api/years/{pid}/ages/{age}/cycle")
+    def years_cycle(pid: str, age: int):
+        return svc.cycle_years_tile(pid, age)
+
+    @app.post("/api/years/{pid}/export")
+    def years_export(pid: str, body: YearsExportIn | None = None):
+        b = body or YearsExportIn()
+        job, started = svc.start_years_export(pid, b.layout, b.paper)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.get("/years/{pid}/poster", response_class=HTMLResponse)
+    def years_poster(pid: str, bare: bool = False):
+        return svc.years_html(pid, bare=bare)
 
     # -- card decks -------------------------------------------------------- #
     @app.get("/api/decks")

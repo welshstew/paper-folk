@@ -15,6 +15,7 @@ Paper Folk turns the people in your [Immich](https://immich.app) library into th
 | | |
 | --- | --- |
 | [Install and set up](install.md) | Immich API key, Unraid template or Docker Compose, settings, printing, troubleshooting |
+| [Through the years](years.md) | A poster of one person with a photo for every year of their life |
 | [Perpetual birthday calendar](perpetual.md) | Every birthday on its date, no weekdays or year: A4 pages or a one-page A3 poster |
 | [User guide](user-guide.md) | Step by step with screenshots: people and groups, generating, reviewing, exporting |
 | [Coming from Google Photos](google-photos.md) | No Immich yet? Move your photos from Google Photos (or folders) into Immich, then make the calendar |

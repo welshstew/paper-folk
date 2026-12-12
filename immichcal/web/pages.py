@@ -71,8 +71,29 @@ def register_pages(app, svc):
         s = svc.settings.public()
         if not (s["immich_url"] and s["has_key"]):
             return RedirectResponse("/settings", status_code=303)
+        people = []
+        try:
+            people = svc.years_people()
+        except (ImmichError, NotConfigured):
+            pass
         return page(request, "home.html", "home", calendars=svc.recent_calendars(),
-                    decks=svc.list_decks(), perpetual=svc.list_perpetual())
+                    decks=svc.list_decks(), perpetual=svc.list_perpetual(),
+                    years=svc.list_years(), people=people)
+
+    @app.get("/years/{pid}", response_class=HTMLResponse, include_in_schema=False)
+    def years_page(request: Request, pid: str):
+        try:
+            v = svc.years_view(pid)
+        except KeyError:
+            return RedirectResponse("/", status_code=303)
+        people, error = [], None
+        try:
+            people = svc.years_people()
+        except (ImmichError, NotConfigured) as e:
+            error = immich_error(e)
+        from ..render_years import PAPER_COLOURS
+        return page(request, "years.html", "home", v=v, error=error, people=people,
+                    colours=PAPER_COLOURS)
 
     @app.get("/perpetual/{pid}", response_class=HTMLResponse, include_in_schema=False)
     def perpetual_page(request: Request, pid: str):

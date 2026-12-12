@@ -12,6 +12,10 @@
     <b>Perpetual birthday calendar</b>
     <span>Every birthday on its date, with no weekdays and no year, so it stays on the wall for good.</span>
   </a></li>
+  <li><a class="make" href="#new-years" data-new-years>
+    <b>Through the years</b>
+    <span>A poster of one person with a photo for every year of their life, for a milestone birthday.</span>
+  </a></li>
   <li><a class="make" href="/cards">
     <b>Playing cards</b>
     <span>A 52-card deck with two jokers and a photo on every card.</span>
@@ -28,8 +32,19 @@
   <button class="btn primary">Create</button>
 </form>
 
+<form class="card new-perp" id="new-years" hidden>
+  <h2>New Through the years poster</h2>
+  <label>Who is it about?
+    <select name="person" required>
+      <option value="">Choose a person…</option>
+      {% for p in people %}<option value="{{ p.id }}">{{ p.name }} (born {{ p.born[:4] }})</option>{% endfor %}
+    </select></label>
+  <label>Name for this poster <input name="name" maxlength="80" required placeholder="e.g. Grandad's 80th"></label>
+  <button class="btn primary">Create</button>
+</form>
+
 <h2>Recent</h2>
-{% if calendars or decks or perpetual %}
+{% if calendars or decks or perpetual or years %}
 <ul class="recent">
   {% for c in calendars %}
   <li><a href="/calendar/{{ c.year }}"><b>Birthday calendar {{ c.year }}</b><small>{{ c.title }}{% if c.finalized %} · finalised{% endif %}</small></a></li>
@@ -37,8 +52,11 @@
   {% for p in perpetual %}
   <li><a href="/perpetual/{{ p.id }}"><b>{{ p.name }}</b><small>Perpetual birthday calendar · {{ 'ready' if p.generated else 'not made yet' }}</small></a></li>
   {% endfor %}
+  {% for y in years %}
+  <li><a href="/years/{{ y.id }}"><b>{{ y.name }}</b><small>Through the years{% if y.person %} · {{ y.person }}{% endif %} · {{ 'ready' if y.generated else 'not made yet' }}</small></a></li>
+  {% endfor %}
   {% for d in decks %}
-  <li><a href="/cards/{{ d.id }}"><b>{{ d.name }}</b><small>{{ 'Family Trumps' if d.kind == 'trumps' else 'Playing cards' }} · {{ 'ready' if d.generated else 'not made yet' }}</small></a></li>
+  <li><a href="/cards/{{ d.id }}"><b>{{ d.name }}</b><small>{{ {'trumps': 'Family Trumps', 'pairs': 'Pairs'}.get(d.kind, 'Playing cards') }} · {{ 'ready' if d.generated else 'not made yet' }}</small></a></li>
   {% endfor %}
 </ul>
 {% else %}

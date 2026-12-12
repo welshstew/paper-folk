@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ v.name }}{% endblock %}
+{% block main %}
+<div class="head-row">
+  <h1><a class="back" href="/" aria-label="Home">{{ icon("prev") }}</a><span>{{ v.name }}</span></h1>
+  <div class="row deck-acts">
+    <button type="button" class="btn small" id="rename">{{ icon("edit") }} Rename</button>
+    <button type="button" class="btn small" id="delete">{{ icon("trash") }} Delete</button>
+  </div>
+</div>
+{% if error %}<div class="banner error">{{ error }}</div>{% endif %}
+
+<div class="cal-layout">
+  <div class="cal-main">
+    {% if v.generated_at %}
+    <p class="muted hint">{{ v.person_name }}: {{ v.found }} of {{ v.tiles|length }} years have a photo. Click a year to choose another photo from that year,
+      or to move and zoom so the faces line up.</p>
+    <ul class="years-grid" id="tiles">
+      {% for t in v.tiles %}
+      <li><button type="button" class="ytile{% if t.pinned %} pinned{% endif %}{% if not t.asset %} none{% endif %}" data-age="{{ t.age }}" title="Age {{ t.age }} ({{ t.year }}–{{ t.year + 1 }})">
+        {% if t.thumb_url %}<img src="{{ t.thumb_url }}" alt="" loading="lazy">{% endif %}
+        <span class="lab">{{ t.age }}</span>
+      </button></li>
+      {% endfor %}
+    </ul>
+
+    <section class="card" id="print">
+      <h2>Poster</h2>
+      <a class="years-preview" href="{{ v.preview_url }}" target="_blank" rel="noopener" title="Open the poster at full size">
+        {% set pw, ph = v.poster_px %}
+        <span class="frame" data-w="{{ pw }}" style="aspect-ratio: {{ pw }} / {{ ph }}">
+          <iframe src="{{ v.preview_url }}?bare=1" style="width: {{ pw }}px; height: {{ ph }}px" title="Poster preview" loading="lazy" tabindex="-1"></iframe>
+        </span>
+      </a>
+      <div class="printers">
+        <div>
+          <h3>At home</h3>
+          <p class="muted small">Print at <b>100% / actual size</b> on photo paper or heavy matt paper.</p>
+          <div class="row">
+            {% for k in v.home_papers %}<button type="button" class="btn{% if loop.first %} primary{% endif %}" data-export="home" data-paper="{{ k }}">{{ v.papers[k] }} PDF</button>{% endfor %}
+          </div>
+        </div>
+        <div>
+          <h3>Poster printers</h3>
+          <p class="muted small">With 3&nbsp;mm bleed on every side, and nothing important within 3&nbsp;mm of the edge, as UK poster printers
+            such as YouLovePrint, Mixam and Ryman ask. Check the printer's proof before you order.</p>
+          <label>Size <select id="poster-paper">{% for k, label in v.papers.items() %}<option value="{{ k }}" {% if k == v.options.paper %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <button type="button" class="btn" data-export="poster">Poster PDF</button>
+        </div>
+      </div>
+      <div id="ex-progress" class="progress" hidden><div class="bar indeterminate"><span></span></div><p class="msg"></p></div>
+    </section>
+
+    <h2>Past exports</h2>
+    {% if v.exports %}
+    <table class="exports">
+      <thead><tr><th>File</th><th>Type</th><th>Size</th><th></th></tr></thead>
+      <tbody>
+      {% for e in v.exports %}
+      <tr><td><code>{{ e.name }}</code></td><td>{{ e.label }}</td><td>{{ '%.1f'|format(e.size / 1e6) }} MB</td>
+        <td><a class="btn small" href="{{ e.url }}" download>Download</a> <a class="btn small" href="{{ e.url }}" target="_blank" rel="noopener">Open</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No exports yet.</p>{% endif %}
+    {% else %}
+    <p class="muted hint">Choose who the poster is about, then make it. The app looks for a photo from each year of their life,
+      using the dates the photos were taken. Scanned old photos carry the date they were scanned unless someone fixed it in Immich.</p>
+    {% endif %}
+  </div>
+
+  <aside class="cal-side">
+    <section class="card gen">
+      <h2>{% if v.generated_at %}Update the poster{% else %}Make the poster{% endif %}</h2>
+      <p class="muted small">{% if v.generated_at %}Fills years that have no photo yet. Photos you chose or framed stay.{% else %}Finds a photo for each year.{% endif %}</p>
+      <div class="row">
+        <button type="button" class="btn primary" id="generate">{{ 'Update' if v.generated_at else 'Make poster' }}</button>
+        {% if v.generated_at %}<button type="button" class="btn" id="fresh" title="Other photos for every year you haven't chosen">{{ icon("shuffle") }} Other photos</button>{% endif %}
+      </div>
+      <div id="progress" class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+    </section>
+    <details class="card opts" open>
+      <summary><h2>Options</h2></summary>
+      <form id="options">
+        <label>Who <select name="person">
+          <option value="">Choose a person…</option>
+          {% for p in people %}<option value="{{ p.id }}" {% if p.id == v.options.person %}selected{% endif %}>{{ p.name }} (born {{ p.born[:4] }})</option>{% endfor %}
+        </select></label>
+        <label>Title <input name="title" maxlength="80" value="{{ v.options.title }}" placeholder="{{ v.person_name or 'Their name' }}"></label>
+        <div class="row back-row">
+          <label>From age <input type="number" name="from_age" min="0" max="110" value="{{ v.options.from_age }}"></label>
+          <label>To age <input type="number" name="to_age" min="0" max="110" value="{{ v.options.to_age if v.options.to_age is not none else '' }}" placeholder="now"></label>
+        </div>
+        <label>Labels <select name="labels">
+          <option value="both" {% if v.options.labels == 'both' %}selected{% endif %}>Age and year (7 · 1992)</option>
+          <option value="age" {% if v.options.labels == 'age' %}selected{% endif %}>Age</option>
+          <option value="year" {% if v.options.labels == 'year' %}selected{% endif %}>Year</option>
+        </select></label>
+        <label>Years without a photo <select name="missing">
+          <option value="tile" {% if v.options.missing == 'tile' %}selected{% endif %}>Show a quiet tile with the label</option>
+          <option value="skip" {% if v.options.missing == 'skip' %}selected{% endif %}>Leave them out</option>
+        </select></label>
+        <label>Paper colour <select name="colour">
+          {% for k, c in colours.items() %}<option value="{{ c }}" {% if c == v.options.colour %}selected{% endif %}>{{ k|capitalize }}</option>{% endfor %}
+        </select></label>
+        <label>Preview size <select name="paper">{% for k, label in v.papers.items() %}<option value="{{ k }}" {% if k == v.options.paper %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <button class="btn">Save options</button>
+      </form>
+    </details>
+  </aside>
+</div>
+
+<dialog id="tile-dlg" class="card-dlg">
+  <form method="dialog" class="picker-head">
+    <h2 class="cd-title"></h2>
+    <button class="btn small" value="cancel">Close</button>
+  </form>
+  <div class="cd-side">
+    <div class="row cd-acts">
+      <button type="button" class="mini" data-cycle>{{ icon("cycle") }} Next photo</button>
+      <button type="button" class="mini pin" data-pin>{{ icon("pin") }} <span>Pin</span></button>
+      <button type="button" class="mini" data-adjust>{{ icon("move") }} Move &amp; zoom</button>
+      <button type="button" class="mini danger" data-clear>No photo for this year</button>
+    </div>
+    <ul class="cands"></ul>
+  </div>
+</dialog>
+
+<dialog id="adjust" class="adjust">
+  <form method="dialog" class="picker-head">
+    <h2>Adjust photo <span class="slot"></span></h2>
+    <button class="btn small" value="cancel">Cancel</button>
+  </form>
+  <p class="muted hint">Drag to move the photo in its square. Scroll or use the slider to zoom in on the face, so the faces line up year to year.</p>
+  <div class="adj-stage"><div class="adj-box"><img alt="" draggable="false"></div></div>
+  <div class="row adj-controls">
+    <label class="zoom">Zoom <input type="range" min="1" max="3" step="0.01" value="1"> <output>1.0×</output></label>
+    <button type="button" class="btn" data-reset>Reset</button>
+    <button type="button" class="btn primary" data-save>Save</button>
+  </div>
+</dialog>
+{% endblock %}
+{% block script %}<script>Pages.years({{ v|tojson }});</script>{% endblock %}
