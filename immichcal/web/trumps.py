@@ -106,7 +106,8 @@ class TrumpsMixin:
                 "packs": {k: {"label": label, "categories": [c.to_dict() for c in cs]}
                           for k, (label, cs) in T.PACKS.items()},
                 "limits": {"cards": [T.MIN_CARDS, T.MAX_CARDS], "categories": [T.MIN_CATS, T.MAX_CATS]},
-                "exports": self.deck_exports(d["id"]), "job": self._deck_job(d["id"])}
+                "exports": self.deck_exports(d["id"]), "job": self._deck_job(d["id"]),
+                "ai": self.deck_ai_view(d)}
 
     def _goodness(self, d, cats):
         """Current goodness matrix from the stored values (None where a value is missing)."""
@@ -395,6 +396,7 @@ class TrumpsMixin:
             if len(d["tcards"]) <= T.MIN_CARDS and d.get("generated_at"):
                 raise ValueError(f"A deck needs at least {T.MIN_CARDS} cards")
             d["tcards"].remove(c)
+            self.drop_card_ai(d, tid)
             if d.get("kryptonite") == tid:
                 d["kryptonite"] = None
             pid = c.get("person")
@@ -488,7 +490,7 @@ class TrumpsMixin:
             faces.append(self._trump_html(d, c, i, cats, size, colour, embed, bleed, names))
         if o.get("rules_card", True):
             faces.append(render_rules_card(size, colour, bleed))
-        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed) \
+        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed, "BACK") \
             if o.get("back_style") == "photo" else None
         back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
                            o.get("back_title", ""), back_photo, bleed)
@@ -498,7 +500,7 @@ class TrumpsMixin:
         card = dict(c)
         if c.get("super") and d.get("kryptonite") in names:
             card["fact"] = f"Beaten only by {names[d['kryptonite']]}. " + (c.get("fact") or "")
-        photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed)
+        photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed, c["id"])
         return render_trump(card, cats, size, photo, colour, bleed, len(d["tcards"]),
                             T.code(i) if d["options"].get("codes", True) else "", bool(c.get("super")))
 

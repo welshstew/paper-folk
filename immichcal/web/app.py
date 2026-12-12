@@ -187,6 +187,19 @@ class TrumpsMoveIn(BaseModel):
     to: int
 
 
+class DeckAIIn(BaseModel):
+    cards: list[str]
+    prompt: str
+    provider: str
+    variants: int = 1
+    preset: str | None = None
+
+
+class DeckAIChooseIn(BaseModel):
+    card: str
+    variant: str | None = None
+
+
 class KryptoniteIn(BaseModel):
     card: str | None = None
 
@@ -458,6 +471,25 @@ def create_app(service: Service | None = None) -> FastAPI:
         job, started = svc.start_deck_export(deck_id, b.layout, b.paper, b.mode,
                                              (b.offset_x, b.offset_y), b.test_page)
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.post("/api/decks/{deck_id}/ai")
+    def deck_ai(deck_id: str, body: DeckAIIn):
+        job, started = svc.start_deck_ai(deck_id, body.cards, body.prompt, body.provider,
+                                         body.variants, body.preset)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.put("/api/decks/{deck_id}/ai/choose")
+    def deck_ai_choose(deck_id: str, body: DeckAIChooseIn):
+        return svc.choose_deck_variant(deck_id, body.card, body.variant)
+
+    @app.delete("/api/decks/{deck_id}/ai/{vid}")
+    def deck_ai_delete(deck_id: str, vid: str):
+        return svc.delete_deck_variant(deck_id, vid)
+
+    @app.get("/img/deck-ai/{deck_id}/{vid}")
+    def deck_ai_image(deck_id: str, vid: str, size: str = "preview"):
+        blob, ctype = svc.deck_variant_image(deck_id, vid, 320 if size == "thumb" else 1440)
+        return Response(blob, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
 
     @app.get("/decks/{deck_id}/card/{cid}", response_class=HTMLResponse)
     def deck_card_page(deck_id: str, cid: str):

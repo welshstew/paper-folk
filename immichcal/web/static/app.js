@@ -769,6 +769,120 @@
     });
   };
 
+  /* AI looks for deck cards (both deck pages): versions strip, one-card and whole-deck forms. */
+  function deckAI(dlg, base, getV, setV, onChanged) {
+    const V0 = getV();
+    if (!V0.ai) return { show() {} };
+    const asset = (cid) => {
+      const V = getV();
+      return cid === "BACK" ? V.options.back_photo : ((V.cards.find((c) => c.id === cid) || {}).asset);
+    };
+    const cloudOK = (provider, n) => {
+      const m = getV().ai.catalogue[provider];
+      if (m.where !== "cloud") return true;
+      const cost = m.price ? ` (about $${(n * m.price).toFixed(2)})` : "";
+      return window.confirm(`Send ${n === 1 ? "this photo" : `${n} photos`} to ${m.label} to make ${n} new image${n === 1 ? "" : "s"}${cost}?`);
+    };
+    function fillForm(form, presets) {
+      const sel = form.preset, txt = form.prompt;
+      sel.innerHTML = presets.map((p) => `<option value="${p.key}">${p.name}</option>`).join("") +
+        `<option value="">Your own prompt</option>`;
+      const sync = () => {
+        const p = presets.find((x) => x.key === sel.value);
+        if (p) txt.value = p.prompt;
+        else if (presets.some((x) => x.prompt === txt.value)) txt.value = "";
+        estimate(form);
+      };
+      sel.onchange = sync;
+      sync();
+    }
+    function estimate(form, n) {
+      const m = getV().ai.catalogue[form.provider.value];
+      const k = (n || 1) * (form.variants ? parseInt(form.variants.value, 10) : 1);
+      $(".ai-est", form).textContent = m.price ? `≈ $${(k * m.price).toFixed(2)} for ${k} image${k === 1 ? "" : "s"}` : `${k} image${k === 1 ? "" : "s"}, free (local)`;
+    }
+    async function run(form, cards) {
+      const n = cards.length * (form.variants ? parseInt(form.variants.value, 10) : 1);
+      if (!form.prompt.value.trim()) throw new Error("Write a prompt first.");
+      if (!cloudOK(form.provider.value, n)) return null;
+      const { data } = await api("POST", `${base}/ai`, {
+        cards, prompt: form.prompt.value.trim(), provider: form.provider.value,
+        variants: form.variants ? parseInt(form.variants.value, 10) : 1, preset: form.preset.value || null });
+      const job = await follow(data, $(".progress", form));
+      const r = job.result || {};
+      toast(`Made ${r.made} AI version${r.made === 1 ? "" : "s"}` + (r.failed ? `; ${r.failed} card(s) failed: ${Object.values(r.errors)[0]}` : ""),
+            r.failed && !r.made ? "error" : "ok");
+      return job;
+    }
+
+    /* one card, inside the card dialog */
+    const panel = dlg && $(".cd-ai", dlg);
+    let cur = null;
+    async function choose(body, method = "PUT", url = `${base}/ai/choose`) {
+      try {
+        setV((await api(method, url, body)).data);
+        onChanged(cur);
+        show(cur);
+      } catch (err) { toast(err.message, "error"); }
+    }
+    function show(cid) {
+      if (!panel) return;
+      cur = cid;
+      const V = getV(), a = asset(cid);
+      panel.hidden = !a;
+      if (!a) return;
+      const list = (V.ai.variants[cid] || []).filter((v) => v.asset === a), chosen = V.ai.chosen[cid];
+      const strip = $(".ai-versions", panel);
+      strip.innerHTML = list.length ? `<button type="button" class="ai-v${list.some((v) => v.id === chosen) ? "" : " current"}" data-v="">Original</button>` +
+        list.map((v) => `<span class="ai-v-wrap"><button type="button" class="ai-v${v.id === chosen ? " current" : ""}" data-v="${v.id}" title="${v.preset || "Own prompt"} · ${v.provider}"><img src="${v.thumb_url}" alt="AI version"></button><button type="button" class="ai-x" data-del="${v.id}" aria-label="Delete this version">✕</button></span>`).join("")
+        : `<p class="muted small">No AI versions of this ${cid === "BACK" ? "back photo" : "card's photo"} yet.</p>`;
+      if (list.length) panel.open = true;
+      const form = $(".ai-form", panel);
+      if (form) fillForm(form, cid === "BACK" ? V.ai.presets.back : V.ai.presets.cards);
+    }
+    if (panel) {
+      $(".ai-versions", panel).addEventListener("click", (e) => {
+        const del = e.target.closest("[data-del]"), b = e.target.closest("[data-v]");
+        if (del) {
+          if (window.confirm("Delete this AI version?")) choose(undefined, "DELETE", `${base}/ai/${del.dataset.del}`);
+        } else if (b) choose({ card: cur, variant: b.dataset.v || null });
+      });
+      const form = $(".ai-form", panel);
+      if (form) {
+        form.provider.addEventListener("change", () => estimate(form));
+        form.variants.addEventListener("change", () => estimate(form));
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          busy($("button.btn", form), async () => {
+            const job = await run(form, [cur]);
+            if (!job) return;
+            setV((await api("GET", base)).data);
+            onChanged(cur);
+            show(cur);
+          });
+        });
+      }
+    }
+
+    /* every card */
+    const whole = $("#deck-ai .ai-form");
+    if (whole) {
+      const photoCards = () => getV().cards.filter((c) => c.asset && c.photo !== false).map((c) => c.id);
+      fillForm(whole, V0.ai.presets.cards);
+      const est = () => estimate(whole, photoCards().length);
+      whole.preset.addEventListener("change", est);
+      whole.provider.addEventListener("change", est);
+      est();
+      whole.addEventListener("submit", (e) => {
+        e.preventDefault();
+        busy($("button.btn", whole), async () => { if (await run(whole, photoCards())) location.reload(); });
+      });
+    }
+    if (V0.job && V0.job.kind === "deck-ai") follow(V0.job, $(".progress", whole || panel || document.body))
+      .then(() => location.reload()).catch((err) => toast(err.message, "error"));
+    return { show };
+  }
+
   /* Shared by both deck pages: people, make/update, rename/delete, print. */
   function deckCommon(getV, base, saved) {
     let V = getV();
@@ -921,6 +1035,7 @@
     const names = Object.fromEntries($$("option", sel).filter((o) => o.value).map((o) => [o.value, o.textContent]));
     let cur = null, working = false;
     const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+    const ai = deckAI(dlg, base, () => V, (nv) => { V = nv; }, (cid) => { refreshTile(cid); showCard(); });
 
     async function change(body, method = "PUT", url = null) {
       if (working) return;
@@ -930,6 +1045,7 @@
         V = (await api(method, url || `${base}/cards/${cur}`, body)).data;
         refreshTile(cur);
         showCard();
+        ai.show(cur);
       } catch (err) {
         toast(err.message, "error");
       } finally {
@@ -1015,6 +1131,7 @@
       showCard();
       const c = cid === "BACK" ? null : card(cid);
       if (cid === "BACK" || c.photo) loadPhotos(c ? c.person : null);
+      ai.show(cid);
       if (!dlg.open) dlg.showModal();
     }
 
@@ -1191,6 +1308,12 @@
     const names = Object.fromEntries($$("option", sel).map((o) => [o.value, o.textContent]));
     let cur = null, working = false;
     const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+    const refreshOne = (cid) => {
+      const t = $(`.ttile[data-cid="${cid}"]`);
+      if (t) $("iframe", t).src = bust(cid === "BACK" ? V.back_url : card(cid).preview_url);
+      showCard(false);
+    };
+    const ai = deckAI(dlg, base, () => V, (nv) => { V = nv; }, refreshOne);
 
     async function change(body, method = "PUT", url = null) {
       if (working) return;
@@ -1200,6 +1323,7 @@
         await update(method, url || `${base}/cards/${cur}`, body);
         if (cur === "BACK") $("iframe", $('.ttile[data-cid="BACK"]')).src = bust(V.back_url);
         showCard(false);
+        ai.show(cur);
       } catch (err) {
         toast(err.message, "error");
       } finally {
@@ -1284,6 +1408,7 @@
       cur = cid;
       showCard();
       loadPhotos(cid === "BACK" ? null : card(cid).person);
+      ai.show(cid);
       if (!dlg.open) dlg.showModal();
     }
 
