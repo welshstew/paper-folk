@@ -21,7 +21,8 @@ def test_settings_page_masks_key(client):
     c, _ = client
     html = c.get("/settings").text
     assert KEY not in html and "••••••••1234" in html
-    assert c.get("/", follow_redirects=False).headers["location"].startswith("/calendar/")
+    home = c.get("/", follow_redirects=False)
+    assert home.status_code == 200 and "What would you like to print?" in home.text
 
 
 def test_people_page_flags_missing_dob(client, mock):  # noqa: F811

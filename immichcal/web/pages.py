@@ -65,12 +65,27 @@ def register_pages(app, svc):
             return str(e)
         return friendly_error(e)
 
-    @app.get("/", include_in_schema=False)
-    def home():
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def home(request: Request):
+        """"What would you like to print?": a tile for each printable and recent projects."""
         s = svc.settings.public()
         if not (s["immich_url"] and s["has_key"]):
             return RedirectResponse("/settings", status_code=303)
-        return RedirectResponse(f"/calendar/{next_year()}", status_code=303)
+        return page(request, "home.html", "home", calendars=svc.recent_calendars(),
+                    decks=svc.list_decks(), perpetual=svc.list_perpetual())
+
+    @app.get("/perpetual/{pid}", response_class=HTMLResponse, include_in_schema=False)
+    def perpetual_page(request: Request, pid: str):
+        try:
+            v = svc.perpetual_view(pid)
+        except KeyError:
+            return RedirectResponse("/", status_code=303)
+        choices, error = {"people": [], "groups": [], "missing": 0}, None
+        try:
+            choices = svc.perpetual_choices(pid)
+        except (ImmichError, NotConfigured) as e:
+            error = immich_error(e)
+        return page(request, "perpetual.html", "home", v=v, error=error, **choices)
 
     @app.get("/settings", response_class=HTMLResponse, include_in_schema=False)
     def settings_page(request: Request):

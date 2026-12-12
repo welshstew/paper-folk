@@ -1,6 +1,6 @@
 # Proposal: more printables for Paper Folk
 
-Status: agreed 2026-12-12 (what to build). Details below are proposals to review before each
+Status: agreed 2026-12-12 (what to build). Stage 6 built (home page + perpetual calendar). Details below are proposals to review before each
 stage starts.
 
 The four printables in this plan:

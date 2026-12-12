@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Home page:** "What would you like to print?" with a tile for each printable and your recent calendars, decks and projects. **Home** is now first in the menu; the calendar is one click away.
+- **Perpetual birthday calendar:** every birthday on its date, with no weekdays and no year, so it hangs on the wall for good. Choose who goes on it (or one group), show or hide birth years, and a cover. Each month gets photos of its birthday people (pin the ones you like, new photos for the rest). Print A4 pages, or all twelve months on a one-page A3 poster. See the [guide](docs/perpetual.md).
+
 ## 1.4.0
 
 - **New name: Paper Folk.** The app now makes more than calendars. The image is now `ghcr.io/welshstew/paper-folk`, the project is at github.com/welshstew/paper-folk and the docs at welshstew.github.io/paper-folk.

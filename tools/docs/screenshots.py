@@ -26,6 +26,9 @@ SHOTS = {
     "review": ("/calendar/{year}/month/3", 1280, 960),
     "exports": ("/exports?year={year}", 1280, 1180),
     "page-a4": ("/calendars/{year}/page/3?bare=1", 794, 1123),
+    "home": ("/", 1280, 620),
+    "perpetual": ("/perpetual/{perpetual}", 1280, 760),
+    "perpetual-poster": ("/perpetual/{perpetual}/poster?bare=1", 1587, 1123),
 }
 
 
@@ -34,6 +37,7 @@ def main():
     ap.add_argument("--base", default="http://localhost:8099")
     ap.add_argument("--year", default="2027")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "images"))
+    ap.add_argument("--perpetual", help="id of a perpetual birthday calendar")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--scale", type=float, default=1.5)
     a = ap.parse_args()
@@ -41,7 +45,10 @@ def main():
     for name, (path, w, h) in SHOTS.items():
         if a.only and name not in a.only:
             continue
-        url = a.base.rstrip("/") + path.format(year=a.year)
+        if "{perpetual}" in path and not a.perpetual:
+            print(f"skipped {name}: needs --perpetual")
+            continue
+        url = a.base.rstrip("/") + path.format(year=a.year, perpetual=a.perpetual)
         out = os.path.join(a.out, f"{name}.png")
         ok = screenshot(url, out, w, h, a.scale)
         print(("saved " if ok else "FAILED ") + os.path.relpath(out, ROOT))

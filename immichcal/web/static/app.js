@@ -1028,5 +1028,108 @@
     });
   };
 
+  /* ---------------------------------------------------------------- home */
+  Pages.home = function () {
+    const form = $("#new-perpetual");
+    $("[data-new-perpetual]").addEventListener("click", (e) => {
+      e.preventDefault();
+      form.hidden = false;
+      form.name.focus();
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", form), async () => {
+        const { data } = await api("POST", "/api/perpetual", { name: form.name.value.trim() });
+        location.href = `/perpetual/${data.id}`;
+      });
+    });
+  };
+
+  /* ---------------------------------------------------------------- perpetual calendar */
+  Pages.perpetual = function (V) {
+    const base = `/api/perpetual/${V.id}`;
+    const list = $("#perp-people");
+    let excluded = V.excluded.slice();
+    const count = () => {
+      const shown = $$(".person", list).filter((li) => !li.hidden);
+      const on = shown.filter((li) => !excluded.includes(li.dataset.id)).length;
+      $("#people-count").textContent = `${on} of ${shown.length}`;
+    };
+    const showGroup = () => {
+      const g = $("#group").value;
+      $$(".person", list).forEach((li) => { li.hidden = !!g && !li.dataset.groups.split(" ").includes(g); });
+      count();
+    };
+    const save = async (body, msg) => {
+      try {
+        V = (await api("PUT", base, body)).data;
+        toast(msg || (V.generated_at ? "Saved. Update the calendar to use it." : "Saved."));
+      } catch (err) { toast(err.message, "error"); }
+    };
+    list.addEventListener("change", (e) => {
+      const id = e.target.value, li = e.target.closest(".person");
+      excluded = e.target.checked ? excluded.filter((x) => x !== id) : [...excluded, id];
+      li.classList.toggle("off", !e.target.checked);
+      count();
+      save({ excluded });
+    });
+    $("#group").addEventListener("change", (e) => { showGroup(); save({ group: e.target.value || null }); });
+    showGroup();
+
+    const opts = $("#options");
+    opts.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", opts), async () => {
+        await api("PUT", base, { show_years: opts.show_years.checked, cover: opts.cover.checked });
+        location.reload();
+      });
+    });
+
+    const box = $("#progress");
+    const run = (btn, fresh) => busy(btn, async () => {
+      btn.textContent = "Working…";
+      const { data } = await api("POST", `${base}/generate`, { fresh });
+      await follow(data, box);
+      location.reload();
+    });
+    $("#generate").addEventListener("click", (e) => run(e.currentTarget, false));
+    const fresh = $("#fresh");
+    if (fresh) fresh.addEventListener("click", (e) => {
+      if (window.confirm("New photos for every month? Pinned photos stay.")) run(e.currentTarget, true);
+    });
+    if (V.job && V.job.kind === "perpetual") busy($("#generate"), async () => { await follow(V.job, box); location.reload(); });
+
+    $$("[data-shuffle]").forEach((b) => b.addEventListener("click", () => busy(b, async () => {
+      await api("POST", `${base}/months/${b.dataset.shuffle}/shuffle`);
+      location.reload();
+    })));
+    $$("[data-pin]").forEach((b) => b.addEventListener("click", () => busy(b, async () => {
+      const m = b.closest("[data-month]").dataset.month, on = !b.classList.contains("on");
+      await api("PUT", `${base}/months/${m}/pin`, { asset: b.dataset.pin, pinned: on });
+      b.classList.toggle("on", on);
+      b.closest("li").classList.toggle("pinned", on);
+      b.title = on ? "Unpin" : "Keep this photo";
+    })));
+    $$("[data-export]").forEach((b) => b.addEventListener("click", () => busy(b, async () => {
+      b.textContent = "Making PDF…";
+      const { data } = await api("POST", `${base}/export`, { layout: b.dataset.export });
+      const job = await follow(data, $("#ex-progress"));
+      toast(`Saved ${job.result.files.join(" and ")}`);
+      location.reload();
+    })));
+    if (V.job && V.job.kind === "perpetual-export")
+      follow(V.job, $("#ex-progress")).then(() => location.reload()).catch((err) => toast(err.message, "error"));
+
+    $("#rename").addEventListener("click", (e) => {
+      const name = window.prompt("Rename", V.name);
+      if (!name || name.trim() === V.name) return;
+      busy(e.currentTarget, async () => { await api("PUT", base, { name: name.trim() }); location.reload(); });
+    });
+    $("#delete").addEventListener("click", (e) => {
+      if (!window.confirm(`Delete "${V.name}"? Its exported PDFs stay in /output.`)) return;
+      busy(e.currentTarget, async () => { await api("DELETE", base); location.href = "/"; });
+    });
+  };
+
   window.Pages = Pages;
 })();
