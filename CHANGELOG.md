@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - **New name: Paper Folk.** The app now makes more than calendars. The image is now `ghcr.io/welshstew/paper-folk`, the project is at github.com/welshstew/paper-folk and the docs at welshstew.github.io/paper-folk.
   - **Existing installs keep working:** the image is still published as `immich-family-calendar` for now. To switch, change the container's Repository to `ghcr.io/welshstew/paper-folk:latest` and keep your Config and Exports paths, so settings and calendars carry over (see the README).
