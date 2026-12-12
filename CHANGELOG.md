@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- **New name: Paper Folk.** The app now makes more than calendars, so the name in the app, the docs and the Unraid listing has changed. Nothing else changes yet: the image, container and folder names stay the same, and your settings and calendars carry on as before.
+- **New name: Paper Folk.** The app now makes more than calendars. The image is now `ghcr.io/welshstew/paper-folk`, the project is at github.com/welshstew/paper-folk and the docs at welshstew.github.io/paper-folk.
+  - **Existing installs keep working:** the image is still published as `immich-family-calendar` for now. To switch, change the container's Repository to `ghcr.io/welshstew/paper-folk:latest` and keep your Config and Exports paths, so settings and calendars carry over (see the README).
+  - New Unraid template `my-paper-folk.xml`; the old one stays for existing installs.
 - **Photo playing cards (API only so far, screens come next):** make a 52-card deck with 2 jokers from people in Immich. Put a photo on every card, or only on the aces, picture cards and jokers with the usual suit symbols on 2–10. Choose people for single cards, a whole rank (e.g. Grandma on every 5) or a whole suit; everyone else is shared out evenly, with a different photo on each card. Poker or bridge size, a patterned or photo back.
 - **Print cards at home:** A4 or US Letter PDF at actual size with crop marks. Double-sided with an alignment test page and a "move backs" adjustment, fronts only, or fold-and-glue for printers without double-sided printing.
 - **Printer PDF:** one card per page with 3 mm bleed, front then back, for UK card printers such as Doxzoo.

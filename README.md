@@ -27,7 +27,7 @@ The app is **read-only**: it never changes anything in Immich.
 
 **Photos in Google Photos, or no photo server yet?** See [Coming from Google Photos](docs/google-photos.md): copy them into Immich once and the calendar works from there.
 
-**New here? Read the [step-by-step user guide](docs/user-guide.md)** (with screenshots), also on the docs site: **https://welshstew.github.io/immich-calendar-generator/**
+**New here? Read the [step-by-step user guide](docs/user-guide.md)** (with screenshots), also on the docs site: **https://welshstew.github.io/paper-folk/**
 
 ![Reviewing a month: the page as it will print, with photos of the birthday people](docs/images/review.jpg)
 
@@ -74,16 +74,25 @@ While you're in Immich, open **People**, click each person and set their **name*
 
 Once the app is listed in Community Applications, search the **Apps** tab for **Paper Folk**, click **Install**, fill in the fields below and **Apply**. Until then, use option A or B.
 
+### Already installed as `immich-family-calendar`?
+
+The app was renamed to Paper Folk in 1.4.0. Your install keeps working and updating: the image is still published under its old name, `ghcr.io/welshstew/immich-family-calendar`, for now. To switch to the new name:
+
+1. **Docker** tab → click the container → **Edit**.
+2. Change **Repository** to `ghcr.io/welshstew/paper-folk:latest`. Change **Name** to `paper-folk` too if you like.
+3. Leave the **Config** and **Exports** paths as they are, so your settings, calendars and decks carry over.
+4. **Apply**.
+
 ### Option A: from the template
 
-1. Download [`my-immich-family-calendar.xml`](my-immich-family-calendar.xml) to your flash drive at
-   `/boot/config/plugins/dockerMan/templates-user/my-immich-family-calendar.xml`.
+1. Download [`my-paper-folk.xml`](my-paper-folk.xml) to your flash drive at
+   `/boot/config/plugins/dockerMan/templates-user/my-paper-folk.xml`.
    You can do this from the Unraid terminal:
    ```sh
-   wget -O /boot/config/plugins/dockerMan/templates-user/my-immich-family-calendar.xml \
-     https://raw.githubusercontent.com/welshstew/immich-calendar-generator/main/my-immich-family-calendar.xml
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-paper-folk.xml \
+     https://raw.githubusercontent.com/welshstew/paper-folk/main/my-paper-folk.xml
    ```
-2. **Docker → Add Container**, then pick **immich-family-calendar** from the *Template* drop-down.
+2. **Docker → Add Container**, then pick **paper-folk** from the *Template* drop-down.
 3. Check the port (default **8080**; change the host port if 8080 is taken) and the two paths.
 4. Optionally fill in **Immich URL** and **Immich API key** (otherwise enter them in the web UI).
 5. **Apply**, then click the container icon → **WebUI**.
@@ -94,19 +103,19 @@ Once the app is listed in Community Applications, search the **Apps** tab for **
 
 | Field | Value |
 |---|---|
-| Name | `immich-family-calendar` |
-| Repository | `ghcr.io/welshstew/immich-family-calendar:latest` |
+| Name | `paper-folk` |
+| Repository | `ghcr.io/welshstew/paper-folk:latest` |
 | Network Type | `bridge` (or the same custom network as Immich, see below) |
 | WebUI | `http://[IP]:[PORT:8080]/` |
-| Icon URL | `https://raw.githubusercontent.com/welshstew/immich-calendar-generator/main/docs/icon.png` |
+| Icon URL | `https://raw.githubusercontent.com/welshstew/paper-folk/main/docs/icon.png` |
 
 Then **Add another Path, Port, Variable…** for each of these:
 
 | Type | Name | Container | Host / Value |
 |---|---|---|---|
 | Port | Web UI | `8080` | `8080` |
-| Path | Config | `/config` | `/mnt/user/appdata/immich-family-calendar` |
-| Path | Exports | `/output` | `/mnt/user/appdata/immich-family-calendar/output` |
+| Path | Config | `/config` | `/mnt/user/appdata/paper-folk` |
+| Path | Exports | `/output` | `/mnt/user/appdata/paper-folk/output` |
 | Variable | PUID | `PUID` | `99` |
 | Variable | PGID | `PGID` | `100` |
 | Variable | TZ | `TZ` | `Europe/London` |
@@ -122,8 +131,8 @@ Then **Add another Path, Port, Variable…** for each of these:
 ## 3. Install with Docker Compose / Podman
 
 ```sh
-git clone https://github.com/welshstew/immich-calendar-generator.git
-cd immich-calendar-generator
+git clone https://github.com/welshstew/paper-folk.git
+cd paper-folk
 mkdir -p config output          # podman needs these to exist; Docker creates them
 docker compose up -d            # or: podman compose up -d
 ```
@@ -132,10 +141,10 @@ Open <http://localhost:8080>. Edit [`docker-compose.yml`](docker-compose.yml) to
 
 Run it without Compose:
 ```sh
-docker run -d --name immich-family-calendar -p 8080:8080 \
+docker run -d --name paper-folk -p 8080:8080 \
   -e PUID=99 -e PGID=100 -e TZ=Europe/London \
   -v "$PWD/config:/config" -v "$PWD/output:/output" \
-  ghcr.io/welshstew/immich-family-calendar:latest
+  ghcr.io/welshstew/paper-folk:latest
 ```
 
 ## 4. Using the app
@@ -232,8 +241,8 @@ PDF and image tests run when Chrome or Chromium is installed and are skipped oth
 **Container:**
 ```sh
 docker build --target test .                                   # full test suite inside the image
-docker build --platform linux/amd64 -t immich-family-calendar:dev .
-python tests/e2e_container.py --image immich-family-calendar:dev   # image vs. the mock Immich
+docker build --platform linux/amd64 -t paper-folk:dev .
+python tests/e2e_container.py --image paper-folk:dev   # image vs. the mock Immich
 ```
 With Podman add `--format docker` (otherwise the `HEALTHCHECK` is dropped) and always pass `--platform`. After an amd64 cross-build, Podman's cached base image is amd64 and later builds silently follow it.
 
@@ -253,7 +262,7 @@ The end-to-end script starts the mock, runs the image, generates and exports, an
 
 **Test family and demo Immich:** `tools/testdata/generate_family.py` makes the fictional family's photos with Gemini (key `GEMINI_API_KEY` in `.env`; the photos are already committed, so you only need it to change them). `podman compose -f demo/immich/compose.yml up -d` then `python tools/testdata/seed_immich.py` gives a real Immich v3.3.5 on `http://localhost:2284` full of them, with faces found by Immich itself and names and birthdays set. `python tools/docs/screenshots.py` refreshes the guide's screenshots from a running app.
 
-**CI:** `.gitea/workflows/ci.yml` runs the tests and builds the image on every push to the Gitea repo; pushes to `main` are then **deployed on tower** ([`deploy/tower.sh`](deploy/tower.sh)): it replaces the `immich-family-calendar` container (port 8095, `/mnt/user/appdata/immich-family-calendar`), finds the running Immich server container and connects to it (by name on its custom network, or through its published port on the default bridge), waits for the healthcheck and runs the app's Immich connection test. The Immich key comes from the repository secret `IMMICH_API_KEY` (*Settings → Actions → Secrets*). `.github/workflows/publish.yml` publishes the multi-arch image to GHCR when a `v*.*.*` tag is pushed (`:1.2.3`, `:1.2`, `:1`, `:latest`), or `:edge` when run by hand.
+**CI:** `.gitea/workflows/ci.yml` runs the tests and builds the image on every push to the Gitea repo; pushes to `main` are then **deployed on tower** ([`deploy/tower.sh`](deploy/tower.sh)): it replaces the `paper-folk` container (port 8095, `/mnt/user/appdata/paper-folk`), finds the running Immich server container and connects to it (by name on its custom network, or through its published port on the default bridge), waits for the healthcheck and runs the app's Immich connection test. The Immich key comes from the repository secret `IMMICH_API_KEY` (*Settings → Actions → Secrets*). `.github/workflows/publish.yml` publishes the multi-arch image to GHCR when a `v*.*.*` tag is pushed (`:1.2.3`, `:1.2`, `:1`, `:latest`), or `:edge` when run by hand.
 
 ## 9. Troubleshooting
 

@@ -29,12 +29,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Full test suite inside the image
-        run: docker build --target test -t immich-family-calendar:ci-test .
+        run: docker build --target test -t paper-folk:ci-test .
       - name: Build runtime image
-        run: docker build -t immich-family-calendar:ci .
+        run: docker build -t paper-folk:ci .
       - name: Smoke test
         run: |
-          docker run --rm --entrypoint python immich-family-calendar:ci -c \
+          docker run --rm --entrypoint python paper-folk:ci -c \
             "import immichcal.web.app, immichcal.pdf as p; assert p.find_browser(), 'no browser'; print('ok', p.find_browser())"
 
   # Runs the image just built on tower (the runner's Docker host), pointed at the
@@ -47,9 +47,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Deploy to tower
         env:
-          DEPLOY_IMAGE: immich-family-calendar:ci
+          DEPLOY_IMAGE: paper-folk:ci
           DEPLOY_PORT: "8095"  # 8080 is taken on tower
-          DEPLOY_APPDATA: /mnt/user/appdata/immich-family-calendar
+          DEPLOY_APPDATA: /mnt/user/appdata/immich-family-calendar  # kept from before the rename
           DEPLOY_ICON: ${{ github.server_url }}/${{ github.repository }}/raw/commit/${{ github.sha }}/docs/icon.png
           DEPLOY_SOURCE: ${{ github.server_url }}/${{ github.repository }}/src/commit/${{ github.sha }}
           IMMICH_API_KEY: ${{ secrets.IMMICH_API_KEY }}

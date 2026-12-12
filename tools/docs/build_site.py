@@ -13,7 +13,7 @@ import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-REPO = "https://github.com/welshstew/immich-calendar-generator"
+REPO = "https://github.com/welshstew/paper-folk"
 
 
 def fix_link(target):
