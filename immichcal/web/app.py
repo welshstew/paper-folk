@@ -389,6 +389,14 @@ def create_app(service: Service | None = None) -> FastAPI:
     def deck_card(deck_id: str, cid: str, body: DeckCardIn):
         return svc.set_deck_card(deck_id, cid, body.model_dump(exclude_unset=True))
 
+    @app.post("/api/decks/{deck_id}/cards/{cid}/cycle")
+    def deck_card_cycle(deck_id: str, cid: str):
+        return svc.cycle_deck_card(deck_id, cid)
+
+    @app.get("/api/decks/{deck_id}/cards/{cid}/candidates")
+    def deck_card_candidates(deck_id: str, cid: str, person_id: str | None = None):
+        return svc.deck_candidates(deck_id, cid, person_id)
+
     @app.post("/api/decks/{deck_id}/generate")
     def deck_generate(deck_id: str, body: GenerateIn | None = None):
         job, started = svc.start_deck_generate(deck_id, fresh=bool(body and body.fresh))

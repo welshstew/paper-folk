@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Card decks{% endblock %}
+{% block main %}
+<h1>Card decks</h1>
+<div class="cal-layout">
+  <div class="cal-main">
+    {% if decks %}
+    <ul class="decks">
+      {% for d in decks %}
+      <li><a class="thumb" href="/cards/{{ d.id }}">
+        <span class="frame card-frame" data-w="{{ 240 if d.size == 'poker' else 216 }}" style="aspect-ratio: {{ '63.5 / 88.9' if d.size == 'poker' else '57.15 / 88.9' }}">
+          <iframe src="/decks/{{ d.id }}/card/{{ 'AS' if d.generated else 'BACK' }}" style="width: {{ 240 if d.size == 'poker' else 216 }}px; height: 336px" title="{{ d.name }}" loading="lazy" tabindex="-1"></iframe>
+        </span>
+        <span class="label">{{ d.name }}<small>{{ sizes[d.size] }} · {{ 'ready' if d.generated else 'not made yet' }}</small></span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No decks yet. Make one to put your family on a 52-card pack with two jokers.</p>
+    {% endif %}
+  </div>
+  <aside class="cal-side">
+    <form class="card" id="new-deck">
+      <h2>New playing-card deck</h2>
+      <label>Name <input name="name" maxlength="60" required placeholder="e.g. The Smith Family"></label>
+      <p class="muted small">The name goes on the card backs. You choose the people and photos next.</p>
+      <button class="btn primary">Create deck</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}
+{% block script %}<script>Pages.cards();</script>{% endblock %}
