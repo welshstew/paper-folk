@@ -24,6 +24,7 @@ from ..selection import find_album_for_month
 from .ai import AIMixin
 from .decks import DECK_EXPORT_RE, DeckMixin, DeckStore
 from .perpetual import PERPETUAL_EXPORT_RE, PerpetualMixin
+from .bday import BDAY_EXPORT_RE, BdayMixin
 from .years import YEARS_EXPORT_RE, YearsMixin
 from .config import Paths, SettingsStore
 from .jobs import JobManager
@@ -92,7 +93,7 @@ def keep_pin_positions(old_ids, pinned, new_ids):
     return out[:target]
 
 
-class Service(AIMixin, DeckMixin, PerpetualMixin, YearsMixin):
+class Service(AIMixin, DeckMixin, PerpetualMixin, YearsMixin, BdayMixin):
     def __init__(self, paths: Paths, environ=None, font_css=None, preview_font_css=None,
                  timeout=30):
         self.paths = paths
@@ -821,7 +822,8 @@ class Service(AIMixin, DeckMixin, PerpetualMixin, YearsMixin):
 
     def export_path(self, name):
         if not (EXPORT_RE.match(name or "") or DECK_EXPORT_RE.match(name or "")
-                or PERPETUAL_EXPORT_RE.match(name or "") or YEARS_EXPORT_RE.match(name or "")):
+                or PERPETUAL_EXPORT_RE.match(name or "") or YEARS_EXPORT_RE.match(name or "")
+                or BDAY_EXPORT_RE.match(name or "")):
             raise NotFound("No such export")
         p = os.path.join(self.paths.output, name)
         if not os.path.exists(p):

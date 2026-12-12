@@ -1047,6 +1047,18 @@
         location.href = `/years/${data.id}`;
       });
     });
+    const bf = $("#new-bday");
+    const newCard = (person, btn) => busy(btn, async () => {
+      const { data } = await api("POST", "/api/bday", { person });
+      location.href = `/bday/${data.id}`;
+    });
+    $("[data-new-bday]").addEventListener("click", (e) => {
+      e.preventDefault();
+      bf.hidden = false;
+      bf.person.focus();
+    });
+    bf.addEventListener("submit", (e) => { e.preventDefault(); newCard(bf.person.value, $("button", bf)); });
+    $$("[data-card-for]").forEach((b) => b.addEventListener("click", () => newCard(b.dataset.cardFor, b)));
     const form = $("#new-perpetual");
     $("[data-new-perpetual]").addEventListener("click", (e) => {
       e.preventDefault();
@@ -1251,6 +1263,110 @@
       const t = tile(cur);
       adjust.open({ id: t.asset, label: `age ${t.age}`, ratio: 1, crop: t.crop || { x: 50, y: 35, zoom: 1 },
                     reset: { x: 50, y: 35, zoom: 1 } });
+    });
+
+    $("#rename").addEventListener("click", (e) => {
+      const name = window.prompt("Rename", V.name);
+      if (!name || name.trim() === V.name) return;
+      busy(e.currentTarget, async () => { await api("PUT", base, { name: name.trim() }); location.reload(); });
+    });
+    $("#delete").addEventListener("click", (e) => {
+      if (!window.confirm(`Delete "${V.name}"? Its exported PDFs stay in /output.`)) return;
+      busy(e.currentTarget, async () => { await api("DELETE", base); location.href = "/"; });
+    });
+  };
+
+  /* ---------------------------------------------------------------- birthday cards */
+  Pages.bday = function (V) {
+    const base = `/api/bday/${V.id}`;
+    const opts = $("#options");
+    opts.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const body = {
+        person: opts.person.value, design: opts.design.value, inside_photo: opts.inside_photo.checked,
+        credit: opts.credit.checked, size: opts.size.value, colour: opts.colour.value,
+        age: opts.age.value ? parseInt(opts.age.value, 10) : null,
+      };
+      if (opts.message.value !== V.message) body.message = opts.message.value;
+      if (opts.copies) body.copies = parseInt(opts.copies.value, 10);
+      if (opts.colour.value === V.colour && !V.options.colour) delete body.colour;
+      busy($("button", opts), async () => { await api("PUT", base, body); location.reload(); });
+    });
+
+    const box = $("#progress");
+    const run = (btn, fresh) => busy(btn, async () => {
+      btn.textContent = "Working…";
+      const { data } = await api("POST", `${base}/generate`, { fresh });
+      await follow(data, box);
+      location.reload();
+    });
+    $("#generate").addEventListener("click", (e) => run(e.currentTarget, false));
+    const fresh = $("#fresh");
+    if (fresh) fresh.addEventListener("click", (e) => run(e.currentTarget, true));
+    if (V.job && V.job.kind === "bday") busy($("#generate"), async () => { await follow(V.job, box); location.reload(); });
+
+    const exp = $("#export");
+    if (exp) exp.addEventListener("click", () => busy(exp, async () => {
+      exp.textContent = "Making PDF…";
+      const ox = $("#offset_x"), oy = $("#offset_y");
+      const { data } = await api("POST", `${base}/export`, {
+        offset_x: ox ? parseFloat(ox.value) || 0 : 0, offset_y: oy ? parseFloat(oy.value) || 0 : 0 });
+      const job = await follow(data, $("#ex-progress"));
+      toast(`Saved ${job.result.files.join(" and ")}`);
+      location.reload();
+    }));
+
+    /* ---- one photo ---- */
+    const dlg = $("#tile-dlg"), cands = $(".cands", dlg), label = $("input[name=label]", dlg);
+    let cur = null, dirty = false;
+    const slot = () => (cur === "inside" ? V.inside || {} : V.slots[cur]);
+    const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+    dlg.addEventListener("close", () => { if (dirty) location.reload(); });
+    async function change(body) {
+      try {
+        V = (await api("PUT", `${base}/slots/${cur}`, body)).data;
+        dirty = true;
+        $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === slot().asset));
+      } catch (err) { toast(err.message, "error"); }
+    }
+    label.addEventListener("change", () => change({ label: label.value }));
+    $$("[data-slot]").forEach((b) => b.addEventListener("click", async () => {
+      cur = b.dataset.slot === "inside" ? "inside" : parseInt(b.dataset.slot, 10);
+      $(".cd-title", dlg).textContent = cur === "inside" ? "Inside photo" : `Photo ${cur + 1}`;
+      label.closest("label").hidden = cur === "inside";
+      label.value = cur === "inside" ? "" : slot().label || "";
+      $("[data-adjust]", dlg).disabled = !slot().asset;
+      dlg.showModal();
+      cands.innerHTML = "<li class='muted'>Loading photos from Immich…</li>";
+      let data;
+      try { data = (await api("GET", `${base}/slots/${cur}/candidates`)).data; } catch (err) {
+        cands.innerHTML = "";
+        return toast(err.message, "error");
+      }
+      cands.innerHTML = data.candidates.length ? "" : "<li class='muted'>No photos found.</li>";
+      data.candidates.forEach((c) => {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.id = c.id;
+        btn.className = c.current ? "current" : "";
+        const tag = c.age != null ? `age ${c.age}` : c.year || "";
+        btn.innerHTML = `<img src="${c.thumb_url}" alt="" loading="lazy">${c.favourite ? "<span>★</span>" : ""}${tag ? `<em>${tag}</em>` : ""}`;
+        btn.onclick = async () => {
+          const body = { asset: c.id };
+          if (cur !== "inside" && V.options.design !== "age" && V.options.design !== "photo")
+            body.label = V.options.design === "strip" && c.age != null ? `Age ${c.age}` : c.year || "";
+          await change(body);
+          label.value = cur === "inside" ? "" : slot().label || "";
+          $("[data-adjust]", dlg).disabled = false;
+        };
+        li.append(btn);
+        cands.append(li);
+      });
+    }));
+    $("[data-adjust]", dlg).addEventListener("click", () => {
+      const s = slot();
+      adjust.open({ id: s.asset, label: "", ratio: 1, crop: s.crop || { x: 50, y: 35, zoom: 1 }, reset: { x: 50, y: 35, zoom: 1 } });
     });
 
     $("#rename").addEventListener("click", (e) => {
