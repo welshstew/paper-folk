@@ -22,6 +22,7 @@ from ..render import crop_style
 from ..render_double import BLEED_MM, FORMATS, render_double, render_vistaprint_images
 from ..selection import find_album_for_month
 from .ai import AIMixin
+from .decks import DECK_EXPORT_RE, DeckMixin, DeckStore
 from .config import Paths, SettingsStore
 from .jobs import JobManager
 from .state import CalendarStore, GroupStore
@@ -89,7 +90,7 @@ def keep_pin_positions(old_ids, pinned, new_ids):
     return out[:target]
 
 
-class Service(AIMixin):
+class Service(AIMixin, DeckMixin):
     def __init__(self, paths: Paths, environ=None, font_css=None, preview_font_css=None,
                  timeout=30):
         self.paths = paths
@@ -97,6 +98,7 @@ class Service(AIMixin):
         self.settings = SettingsStore(paths, environ)
         self.groups = GroupStore(paths)
         self.calendars = CalendarStore(paths)
+        self.decks = DeckStore(paths)
         self.jobs = JobManager()
         self.cache = ImageCache(paths.cache)
         self.font_css = font_css                  # used in exports (embedded)
@@ -816,7 +818,7 @@ class Service(AIMixin):
         return out
 
     def export_path(self, name):
-        if not EXPORT_RE.match(name or ""):
+        if not (EXPORT_RE.match(name or "") or DECK_EXPORT_RE.match(name or "")):
             raise NotFound("No such export")
         p = os.path.join(self.paths.output, name)
         if not os.path.exists(p):
@@ -824,5 +826,6 @@ class Service(AIMixin):
         return p
 
     # ------------------------------------------------------------------ misc
-    def _lock(self, year):
-        return self._locks[int(year)]
+    def _lock(self, key):
+        """A lock per calendar year (int) or per other item ("deck:<id>")."""
+        return self._locks[key if isinstance(key, str) else int(key)]

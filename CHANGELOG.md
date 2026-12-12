@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Photo playing cards (API only so far, screens come next):** make a 52-card deck with 2 jokers from people in Immich. Put a photo on every card, or only on the aces, picture cards and jokers with the usual suit symbols on 2–10. Choose people for single cards, a whole rank (e.g. Grandma on every 5) or a whole suit; everyone else is shared out evenly, with a different photo on each card. Poker or bridge size, a patterned or photo back.
+- **Print cards at home:** A4 or US Letter PDF at actual size with crop marks. Double-sided with an alignment test page and a "move backs" adjustment, fronts only, or fold-and-glue for printers without double-sided printing.
+- **Printer PDF:** one card per page with 3 mm bleed, front then back, for UK card printers such as Doxzoo.
+
 ## 1.3.0
 
 - **Months without birthdays** now feature the other people on the calendar, shared out across those months so everyone turns up and no two months show the same person (new calendars; existing ones keep favourites until you change the option). Choose **Favourite photos** or **Photos from an album** under *Months without birthdays*; an album is split between the months so no photo repeats.
