@@ -45,6 +45,17 @@ Prices are rough list prices for one edit at about 2K resolution (Nov 2026). A c
 
 Even with an original prompt, results can drift towards a famous look. In our test, a "magical school" prompt produced a candle-lit hall and red-and-gold scarves that strongly recall a well-known film series. Look at each version before you print or share it.
 
+## Cards
+
+Playing cards and Family Trumps decks can use AI too, once a provider is switched on in Settings.
+
+- **One card:** click the card, open **AI look**, choose a style or write your own prompt, and click **Make AI version**. The card shows the first new version straight away; click **Original** or another version to change it.
+- **Every card:** **AI look for every card** in the side panel gives every card with a photo the same style. You're told how many photos go to which service, and roughly what it costs, before anything is sent.
+- **Styles:** for Family Trumps, Comic-book action, Trading-card shine, Superhero, Sports star and Film poster; for playing cards, Royal portrait, Jester and Vintage engraving.
+- **The back:** choose a back photo first (click the back card), then give it a look such as **Art-deco pattern**, for example from a photo of the dog.
+- A version belongs to the photo it was made from. Pick a different photo for the card and the card shows that photo; pick the first photo again and the version comes back.
+- For "Baby Bob" and "Pirate Bob" in one Trumps deck, use **Add another card** and give each card its own photo or look.
+
 ## Prompt tips
 
 - Say what to add or change, then **"Keep every face exactly the same."** It noticeably helps keep people recognisable.

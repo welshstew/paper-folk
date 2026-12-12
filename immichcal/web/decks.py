@@ -150,7 +150,8 @@ class DeckMixin:
                 "cards": cards, "back_url": f"/decks/{deck_id}/card/BACK",
                 "sizes": {k: s.label for k, s in CARD_SIZES.items() if k != "trump"},
                 "face_styles": D.FACE_STYLES, "papers": {k: v[0] for k, v in PAPERS.items()},
-                "exports": self.deck_exports(deck_id), "job": self._deck_job(deck_id)}
+                "exports": self.deck_exports(deck_id), "job": self._deck_job(deck_id),
+                "ai": self.deck_ai_view(d)}
 
     def _deck_job(self, deck_id):
         job = self.jobs.active_for(f"deck:{deck_id}")
@@ -356,6 +357,7 @@ class DeckMixin:
     def delete_deck(self, deck_id):
         with self._deck_locked(deck_id):
             self.decks.delete(deck_id)
+            self.drop_deck_ai(deck_id)
 
     # -------------------------------------------------------------- generate
     def start_deck_generate(self, deck_id, fresh=False):
@@ -424,9 +426,15 @@ class DeckMixin:
             return {"deck": deck_id, "cards": len(cards), "no_photos": missing}
 
     # -------------------------------------------------------------- render
-    def _deck_photo(self, d, aid, crop, embed):
+    def _deck_photo(self, d, aid, crop, embed, cid=None):
+        """The photo to draw on a card: its chosen AI version if it has one, else the photo."""
         if not aid:
             return None
+        vid = self.chosen_card_variant(d, cid, aid) if cid else None
+        if vid:
+            src = self.deck_variant_src(d, vid, embed, PRINT_PHOTO_PX)
+            if src:
+                return (src, crop)
         if embed:
             blob = self._cached_or_fetch(f"print{PRINT_PHOTO_PX}", ImageCache.key(aid),
                                          self._print_fetch(aid))
@@ -449,11 +457,11 @@ class DeckMixin:
         faces = []
         for cid in D.card_ids():
             c = d["cards"].get(cid, {})
-            photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed) \
+            photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed, cid) \
                 if D.has_photo(cid, o["face_style"]) else None
             name = names.get(c.get("person")) if o.get("show_names") else None
             faces.append(render_face(cid, size, o["face_style"], photo, name, bleed))
-        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed) \
+        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed, "BACK") \
             if o.get("back_style") == "photo" else None
         back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
                            o.get("back_title", ""), back_photo, bleed)
