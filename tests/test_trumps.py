@@ -291,3 +291,40 @@ def test_trumps_pages_render(app):
     assert "Pages.trumps(" in r.text and 'id="stats"' in r.text and "Office legends" in r.text
     assert r.text.count('class="ttile ctile') == 13  # 12 cards and the back
     assert "Rules leaflet PDF" in r.text and "Top Trumps" not in r.text
+
+
+def test_stats_csv(app):
+    import csv
+    import io
+    client, svc = app
+    did = make_trumps(client, svc)
+    job = run(client, svc, f"/api/decks/{did}/export", {"layout": "csv"})
+    assert job["status"] == "done", job
+    name = job["result"]["files"][0]
+    assert name.startswith(f"cards-{did}-stats-") and name.endswith(".csv")
+    text = open(svc.export_path(name), encoding="utf-8-sig").read()
+    rows = list(csv.reader(io.StringIO(text)))
+    assert rows[0][:4] == ["Code", "Name on card", "Person", "Fun fact"]
+    assert "Speed (highest wins, mph)" in rows[0] and "Morning Grumpiness (lowest wins)" in rows[0]
+    assert len(rows) == 13 and rows[1][0] == "A1" and rows[1][2] == "Alice Smith"
+    # Playing decks have no stats.
+    r = client.post("/api/decks", json={"name": "Cards"})
+    assert client.post(f"/api/decks/{r.json()['id']}/export", json={"layout": "csv"}).status_code == 400
+
+
+@pytest.mark.skipif(not find_browser(), reason="needs Chrome/Chromium")
+def test_trumps_image_pack(app):
+    import io
+    import zipfile
+
+    from PIL import Image
+    client, svc = app
+    did = make_trumps(client, svc)
+    job = run(client, svc, f"/api/decks/{did}/export", {"layout": "images"})
+    assert job["status"] == "done", job
+    with zipfile.ZipFile(svc.export_path(job["result"]["files"][0])) as z:
+        files = z.namelist()
+        assert files[0] == "01-title-front.png" and files[1] == "02-A1-Alice-Smith-front.png"
+        assert files[13] == "14-rules-front.png" and "back.png" in files
+        img = Image.open(io.BytesIO(z.read(files[1])))
+        assert img.size == (807, 1256)

@@ -972,6 +972,9 @@
       $("#printer-pdf").addEventListener("click", (e) => exportJob(e.currentTarget, { layout: "printer" }, "Making PDF…"));
       const leaflet = $("#leaflet-pdf");
       if (leaflet) leaflet.addEventListener("click", (e) => exportJob(e.currentTarget, { layout: "leaflet" }, "Making PDF…"));
+      $("#images-zip").addEventListener("click", (e) => exportJob(e.currentTarget, { layout: "images" }, "Drawing cards…"));
+      const csv = $("#stats-csv");
+      if (csv) csv.addEventListener("click", (e) => exportJob(e.currentTarget, { layout: "csv" }, "Saving…"));
     }
     if (V.job && V.job.kind === "deck-export" && $("#ex-progress"))
       follow(V.job, $("#ex-progress")).then(() => location.reload()).catch((err) => toast(err.message, "error"));

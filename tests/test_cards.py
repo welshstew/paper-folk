@@ -334,4 +334,36 @@ def test_deck_export_labels():
     assert deck_export_label("printer-bridge") == "Printer PDF, bridge"
     assert deck_export_label("printer-trump") == "Printer PDF, Trumps 62 × 100 mm"
     assert deck_export_label("leaflet-a4") == "Rules leaflet, A4"
+    assert deck_export_label("images-poker") == "Card images (ZIP), poker"
+    assert deck_export_label("stats") == "Stats (CSV)"
     assert deck_export_label("odd") == "odd"
+
+
+@pytest.mark.skipif(not find_browser(), reason="needs Chrome/Chromium")
+def test_image_pack_zip(app):
+    import io
+    import zipfile
+
+    from PIL import Image
+    client, svc = app
+    did = make_deck(client, svc)
+    job = run(client, svc, f"/api/decks/{did}/export", {"layout": "images"})
+    assert job["status"] == "done", job
+    name = job["result"]["files"][0]
+    assert name.startswith(f"cards-{did}-images-poker-") and name.endswith(".zip")
+    assert client.get(f"/exports/{name}").status_code == 200
+    with zipfile.ZipFile(svc.export_path(name)) as z:
+        files = z.namelist()
+        assert len(files) == 56 and files[0] == "01-AS-front.png" and files[53] == "54-JK2-front.png"
+        assert "back.png" in files and "README.txt" in files
+        readme = z.read("README.txt").decode()
+        assert "825 x 1125 px at 300 DPI" in readme and "01-AS-front.png" in readme
+        for f in ("01-AS-front.png", "13-KS-front.png", "54-JK2-front.png"):
+            img = Image.open(io.BytesIO(z.read(f))).convert("RGB")
+            assert img.size == (825, 1125)
+            # A photo card's photo runs into the bleed: no white strip from a misaligned cut.
+            w, h = img.size
+            edges = [img.getpixel((x, y)) for x, y in ((1, h // 2), (w - 2, h // 2), (w // 2, 1), (w // 2, h - 2))]
+            assert all(min(p) < 235 for p in edges), (f, edges)
+    kinds = [e["kind"] for e in client.get(f"/api/decks/{did}").json()["exports"]]
+    assert kinds == ["images-poker"]
