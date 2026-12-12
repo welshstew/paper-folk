@@ -144,6 +144,37 @@ user picks 5 or 6 from a pack, mixes and matches, or adds their own.
 | Gadget Skills | Can fix the Wi-Fi | ▲ | 1–100 |
 | Getting Lost | Wrong turns per trip | ▼ | 0–15 |
 
+**Pack: Family roast** (affectionate jibes at the family's habits; every card gets some,
+because the stats are balanced)
+
+| Category | Meaning | Wins | Range / unit |
+|---|---|---|---|
+| Silent Farter | Deadliness of the ones nobody hears | ▲ | 1–10 |
+| Dishwasher Avoider | Days since they last emptied it | ▲ | 0–365 days |
+| Dad Joke Power | Groans per joke | ▲ | 0–10 |
+| Snore Volume | Loudest night recorded | ▲ | 20–120 dB |
+| Duvet Hogging | Share of the duvet by morning | ▲ | 0–100 % |
+| Last Biscuit Bandit | Last biscuits taken this year | ▲ | 0–200 |
+| Selective Hearing | "I didn't hear you"s a day | ▲ | 0–40 |
+| Floordrobe | Clothes on the floor next to the basket | ▲ | 0–100 items |
+| Fridge Staring | Minutes a day looking for something that isn't there | ▲ | 0–30 min |
+| Backseat Driving | Instructions per car journey | ▲ | 0–200 |
+| Thermostat Fiddling | Changes a day | ▲ | 0–20 |
+| Tupperware Lid Loser | Lids missing this year | ▲ | 0–30 |
+| Long Goodbyes | Minutes from "right, we're off" to the car | ▲ | 0–90 min |
+| Hangry Factor | Grumpiness when tea is late | ▲ | 1–10 |
+| Bathroom Marathon | Minutes per visit | ▲ | 0–60 min |
+| Loo Roll Replacing | Times they have changed the roll | ▼ | 0–50 |
+| Sock Pong | Shoes-off clearance zone | ▲ | 0–10 m |
+| Sulk Duration | Minutes after losing at a board game | ▲ | 0–600 min |
+| Car Karaoke | Volume when their song comes on | ▲ | 40–120 dB |
+| Phone at Dinner | Checks per meal | ▼ | 0–30 |
+
+Most of these are ▲ so the worst habit wins the round, which is the joke. A few (Loo Roll
+Replacing, Phone at Dinner) stay ▼ so a deck mixes both. Like every pack, any name can be
+changed ("Silent Farter" → "Silent But Deadly"), and categories can be mixed with other
+packs.
+
 **Pack: Office legends** (for a deck of work colleagues; the deck title is free text, so
 call it "Office Trumps")
 
