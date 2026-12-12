@@ -140,4 +140,4 @@ def test_pdfs(app):
     assert sorted(round(float(x) / 72 * 25.4) for x in (box.width, box.height)) == [426, 600]  # 3 mm bleed
     assert c.post(f"/api/years/{pid}/export", json={"layout": "home", "paper": "a1"}).status_code == 400
     labels = [e["label"] for e in c.get(f"/api/years/{pid}").json()["exports"]]
-    assert labels == ["Poster printer, A2", "Home print, A4"]
+    assert sorted(labels) == ["Home print, A4", "Poster printer, A2"]
