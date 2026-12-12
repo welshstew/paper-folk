@@ -1,6 +1,6 @@
-# Immich Family Calendar
+# Paper Folk
 
-A printable family birthday calendar made from your [Immich](https://immich.app) library, with a small web app you run on Unraid (or anywhere with Docker).
+Paper Folk turns the people in your [Immich](https://immich.app) library into things you can print: a family birthday calendar, photo playing cards and more. It's a small web app to run on Unraid (or anywhere with Docker).
 
 ![Reviewing a month: the page as it will print, with photos of the birthday people](images/review.jpg)
 

@@ -55,4 +55,4 @@ jobs:
           IMMICH_API_KEY: ${{ secrets.IMMICH_API_KEY }}
         run: sh deploy/tower.sh
       - name: Remove superseded images
-        run: docker image prune -f --filter "label=org.opencontainers.image.title=Immich Family Calendar"
+        run: docker image prune -f --filter "label=org.opencontainers.image.title=Paper Folk"

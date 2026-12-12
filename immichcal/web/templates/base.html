@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Family Calendar{% endblock %} · Immich Family Calendar</title>
+  <title>{% block title %}Home{% endblock %} · Paper Folk</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/fonts/fonts.css">
   <link rel="stylesheet" href="/static/app.css?v={{ version }}">
@@ -12,7 +12,7 @@
 <body data-year="{{ year }}" style="--m: {{ ACCENTS[accent_month - 1] }}">
 {% from "_icons.html" import sprite %}{{ sprite() }}
 <header class="top">
-  <a class="brand" href="/"><img src="/static/icon.svg" alt="">Family Calendar</a>
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="">Paper Folk</a>
   <nav>
     <a href="/calendar/{{ year }}" {% if active == 'calendar' %}class="on"{% endif %}>Calendar</a>
     <a href="/people?year={{ year }}" {% if active == 'people' %}class="on"{% endif %}>People</a>
@@ -31,7 +31,7 @@
 {% endif %}
 <main>{% block main %}{% endblock %}</main>
 <div id="toasts" aria-live="polite"></div>
-<footer>Immich Family Calendar {{ version }} · read-only access to Immich</footer>
+<footer>Paper Folk {{ version }} · for Immich · read-only access to your library</footer>
 <script src="/static/app.js?v={{ version }}"></script>
 {% block script %}{% endblock %}
 </body>

@@ -1,9 +1,9 @@
-# Immich Family Calendar: web UI + headless Chromium for PDF export.
+# Paper Folk: web UI + headless Chromium for PDF export.
 FROM python:3.12-slim AS runtime
 
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="Immich Family Calendar" \
-      org.opencontainers.image.description="Printable family birthday calendar built from your Immich people and photos" \
+LABEL org.opencontainers.image.title="Paper Folk" \
+      org.opencontainers.image.description="Printable calendars, cards and games made from the people in your Immich library" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.source="https://github.com/welshstew/immich-calendar-generator" \
       org.opencontainers.image.version="${VERSION}"
