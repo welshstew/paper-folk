@@ -168,4 +168,5 @@ def test_pdfs(app):
         assert len(pdf.pages) == pages
         assert (round(float(box.width) / 72 * 25.4), round(float(box.height) / 72 * 25.4)) == mm
     labels = [e["label"] for e in c.get(f"/api/bday/{pid}").json()["exports"]]
-    assert labels[0].startswith("5 × 7") and len(labels) == 3
+    # Made within a second or so of each other, so check the set, not the order.
+    assert sorted(lab.split(" ")[0] for lab in labels) == ["5", "A5", "A6"]
