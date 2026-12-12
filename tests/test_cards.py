@@ -332,4 +332,6 @@ def test_deck_export_labels():
     assert deck_export_label("home-a4-duplex") == "Home print, A4, double-sided"
     assert deck_export_label("home-letter-fold") == "Home print, US Letter, fold and glue"
     assert deck_export_label("printer-bridge") == "Printer PDF, bridge"
+    assert deck_export_label("printer-trump") == "Printer PDF, Trumps 62 × 100 mm"
+    assert deck_export_label("leaflet-a4") == "Rules leaflet, A4"
     assert deck_export_label("odd") == "odd"

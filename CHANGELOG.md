@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Family Trumps** (Cards → New deck → Family Trumps): a stats card game starring the people in Immich, 62 × 100 mm like the shop-bought packs.
+  - **Cards:** one card per person, with more cards per person to reach the 12-card minimum, or **Add another card** for anyone; up to 60. Each card has a code (A1, A2…), a name you can change and an optional fun fact. Choose the photo, pin it, or move and zoom onto a face, as on playing cards.
+  - **Categories:** 4 to 6, from seven packs: Family classics, Party animals, Superpowers, Around the house, **Family roast** (Silent Farter, Dishwasher Avoider, Dad Joke Power…), **Office legends** (Tardiness, Professionalism, Personal Hygiene…) for a deck of work colleagues, and **Real data** from Immich (age, photo count, days to the next birthday). Rename any category, choose whether highest or lowest wins, and set the range and unit, or make your own.
+  - **Balanced stats:** the app spreads the values so no card is a sure winner (in a 30-card deck, every card wins 43–57 % of rounds, against 24–79 % for random values). Each card shows a bar for how often it wins. Type a value to fix it, tick up to two categories a card is **good at**, or make one card the **Super Trump** with a Kryptonite; **Rebalance** reshuffles everything else.
+  - **Print:** six cards to an A4 or Letter page at home (double-sided, fold-and-glue or fronts only), a printer PDF with 3 mm bleed, a title card with everyone's faces, a rules card, and a one-page **rules leaflet** with variants and the list of cards.
+
 ## 1.4.0
 
 - **New name: Paper Folk.** The app now makes more than calendars. The image is now `ghcr.io/welshstew/paper-folk`, the project is at github.com/welshstew/paper-folk and the docs at welshstew.github.io/paper-folk.
