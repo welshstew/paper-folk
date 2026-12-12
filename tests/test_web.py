@@ -283,13 +283,83 @@ def test_swap_uses_photos_of_same_birthday_person(generated, mock):
 
 
 def test_album_and_filler_candidates(generated, mock):
-    client, _, _ = generated
+    client, svc, _ = generated
     aug = client.get(f"/api/calendars/{YEAR}/months/8/candidates").json()
     album_ids = {a["id"] for a in mock.world.albums[0]["_assets"]}
     assert aug["source"] == "album" and {c["id"] for c in aug["candidates"]} <= album_ids
+    # New calendars fill birthday-less months with the calendar's own people.
+    apr = client.get(f"/api/calendars/{YEAR}/months/4/candidates").json()
+    featured = {p["id"] for p in apr["people"]}
+    assert apr["source"] == "featured" and featured and apr["person_id"] in featured
+    assert all(apr["person_id"] in {p["id"] for p in mock.world.by_id[c["id"]]["people"]}
+               for c in apr["candidates"])
+    view = client.get(f"/api/calendars/{YEAR}/months/4").json()
+    assert {p["id"] for p in view["featured"]} == featured
+    # Switching to favourites re-chooses only the birthday-less months.
+    march = client.get(f"/api/calendars/{YEAR}/months/3").json()["photos"]
+    client.put(f"/api/calendars/{YEAR}/options", json={"filler": "favourites"})
+    run_job(client, svc, f"/api/calendars/{YEAR}/generate")
+    assert client.get(f"/api/calendars/{YEAR}/months/3").json()["photos"] == march
     apr = client.get(f"/api/calendars/{YEAR}/months/4/candidates").json()
     assert apr["source"] == "filler" and all(mock.world.by_id[c["id"]]["isFavorite"]
                                              for c in apr["candidates"])
+
+
+def test_no_photo_appears_in_two_months(generated, mock):
+    """Months without birthdays feature people whose photos include birthday months' group
+    shots (Alice and Bob, March); they must not reuse them, after generating or reshuffling."""
+    client, svc, _ = generated
+
+    def by_month():
+        return {m: [p["id"] for p in client.get(f"/api/calendars/{YEAR}/months/{m}").json()["photos"]]
+                for m in range(1, 13)}
+
+    def assert_no_repeats(months):
+        seen = {}
+        for m, ids in months.items():
+            for a in ids:
+                assert a not in seen, f"{a} in both month {seen[a]} and {m}"
+                seen[a] = m
+
+    months = by_month()
+    assert_no_repeats(months)
+    # The featured months that show Alice or Bob still show them, just not March's photos.
+    march_people = {p["id"] for a in months[3] for p in mock.world.by_id[a]["people"]}
+    for m in range(1, 13):
+        view = client.get(f"/api/calendars/{YEAR}/months/{m}").json()
+        if view["source"] == "featured" and {f["id"] for f in view["featured"]} & march_people:
+            shown = {p["id"] for a in months[m] for p in mock.world.by_id[a]["people"]}
+            assert {f["id"] for f in view["featured"]} <= shown
+    for m in (1, 4, 9):
+        client.post(f"/api/calendars/{YEAR}/months/{m}/reshuffle")
+    assert_no_repeats(by_month())
+
+
+def test_filler_album_option(app, mock):
+    client, svc = app
+    albums = client.get("/api/albums").json()["albums"]
+    places = next(a for a in albums if a["name"] == "Favourite places")
+    assert places["count"] == 20 and albums[0] == places          # biggest first
+    r = client.put(f"/api/calendars/{YEAR}/options", json={"filler": "album"})
+    assert r.status_code == 400 and "Pick the album" in r.json()["error"]
+    assert client.put(f"/api/calendars/{YEAR}/options", json={"filler": "nope"}).status_code == 400
+    o = client.put(f"/api/calendars/{YEAR}/options",
+                   json={"filler": "album", "filler_album": places["id"]}).json()
+    assert o["filler"] == "album" and o["filler_album"] == places["id"]
+    run_job(client, svc, f"/api/calendars/{YEAR}/generate")
+    in_album = {a["id"] for a in mock.world.albums[2]["_assets"]}
+    used = []
+    for m in (1, 4, 5, 6, 7, 9, 10, 11):          # the months without birthdays
+        view = client.get(f"/api/calendars/{YEAR}/months/{m}").json()
+        assert view["source"] == "album" and view["album"] == "Favourite places"
+        assert len(view["photos"]) == 6
+        used += [p["id"] for p in view["photos"]]
+    # 20 album photos for 8 months x 6: every album photo is used once, the first months are
+    # all album photos, and the rest are topped up with favourites rather than repeats.
+    assert len(used) == len(set(used)) and in_album <= set(used)
+    assert set(used[:18]) <= in_album
+    page = client.get(f"/calendar/{YEAR}").text
+    assert 'name="filler"' in page and 'data-current="' + places["id"] in page
 
 
 def test_choices_persist_across_restart(generated, paths, mock):

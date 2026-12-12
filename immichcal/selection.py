@@ -24,9 +24,9 @@ def find_album_for_month(albums, prefix, month_idx):
     return None
 
 
-def pick_month_photos(api, people, n, rng, favourites_first=True, pinned=()):
-    """Choose up to n asset ids featuring the given people."""
-    chosen, seen = list(pinned), set(pinned)
+def pick_month_photos(api, people, n, rng, favourites_first=True, pinned=(), exclude=()):
+    """Choose up to n asset ids featuring the given people, never one in `exclude`."""
+    chosen, seen = list(pinned), set(pinned) | set(exclude)
     if len(chosen) >= n:
         return chosen
 
@@ -70,14 +70,21 @@ def pick_month_photos(api, people, n, rng, favourites_first=True, pinned=()):
     return chosen
 
 
-def pick_filler_photos(api, n, rng, pinned=()):
+def pick_filler_photos(api, n, rng, pinned=(), exclude=()):
     pinned = list(pinned)
     if len(pinned) >= n:
         return pinned
-    items = api.random(size=n * 3, isFavorite=True) or api.random(size=n * 3)
+    exclude = set(exclude)
+    size = n * 3 + len(exclude)  # ask for enough that excluded photos don't leave the month short
+    items = api.random(size=size, isFavorite=True) or api.random(size=size)
     rng.shuffle(items)
-    keep = set(pinned)
+    keep = set(pinned) | exclude
     items = [a for a in items if a["id"] not in keep]
+    if exclude and len(pinned) + len(items) < n:  # favourites used up elsewhere: any photo will do
+        more = api.random(size=size)
+        rng.shuffle(more)
+        seen = keep | {a["id"] for a in items}
+        items += [a for a in more if a["id"] not in seen]
     return pinned + [a["id"] for a in items[: n - len(pinned)]]
 
 
@@ -88,3 +95,40 @@ def pick_album_photos(assets, n, rng, pinned=()):
     keep = set(pinned)
     rest = [x["id"] for x in assets if x["id"] not in keep]
     return (pinned + rest)[: max(n, len(pinned))]
+
+
+def deal(items, k, rng):
+    """Shuffle items and deal them round-robin into k hands, so each hand gets a fair share.
+    With fewer items than hands, items are dealt again (each hand gets at least one)."""
+    items = list(items)
+    rng.shuffle(items)
+    hands = [[] for _ in range(k)]
+    if not items:
+        return hands
+    for j in range(max(len(items), k)):
+        hands[j % k].append(items[j % len(items)])
+    return hands
+
+
+def pick_featured_photos(api, people, n, rng, favourites_first=True, pinned=(), exclude=()):
+    """Photos of a month's featured people (no birthday that month), topped up with favourites
+    if they don't have enough. `exclude` (photos other months use) is never picked."""
+    ids = pick_month_photos(api, people, n, rng, favourites_first, pinned, exclude)
+    if len(ids) < n:
+        ids = pick_filler_photos(api, n, rng, pinned=ids, exclude=exclude)
+    return ids
+
+
+def pick_shared_album_photos(assets, n, rng, slot, slots, album_rng, pinned=(), exclude=()):
+    """One filler month's photos from an album shared by all `slots` filler months: this month
+    gets its own share of the album first (so months don't repeat), then the rest."""
+    assets = [a["id"] for a in assets]
+    album_rng.shuffle(assets)
+    mine = assets[slot::slots] if slots else assets
+    taken = set(mine)
+    rest = [a for a in assets if a not in taken]
+    rng.shuffle(mine)
+    rng.shuffle(rest)
+    keep = set(pinned) | set(exclude)
+    ordered = [a for a in mine + rest if a not in keep]
+    return list(pinned) + ordered[: max(0, n - len(pinned))]

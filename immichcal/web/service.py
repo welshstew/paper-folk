@@ -12,7 +12,8 @@ from collections import defaultdict
 
 from ..builder import (PRINT_PX, calendar_months, data_uri, downscale, fetch_faces,
                        fetch_photos, fetch_preview,
-                       load_people, month_birthdays, photo_count, plan_month, render_calendar)
+                       featured_people, filler_months, load_people, month_birthdays, photo_count, plan_month,
+                       render_calendar, FILLERS)
 from ..cache import ImageCache
 from ..client import AuthError, Immich, UnreachableError
 from ..dates import MONTHS, parse_birth
@@ -192,6 +193,15 @@ class Service(AIMixin, DeckMixin):
             if "album_prefix" in values:
                 v = values["album_prefix"]
                 o["album_prefix"] = None if v is None or not str(v).strip() else str(v).strip()
+            if "filler_album" in values:
+                v = str(values["filler_album"] or "").strip()
+                o["filler_album"] = check_id(v, "album id") if v else None
+            if "filler" in values:
+                if values["filler"] not in FILLERS:
+                    raise ValueError("Months without birthdays must use people, favourites or album")
+                o["filler"] = values["filler"]
+            if o.get("filler") == "album" and not o.get("filler_album"):
+                raise ValueError("Pick the album to use for months without birthdays.")
             o["year"] = year
             if o != st["options"]:
                 st["finalized_at"] = None
@@ -213,12 +223,19 @@ class Service(AIMixin, DeckMixin):
         return random.Random(f"{year}:{month}:{ms.get('shuffle', 0)}")
 
     @staticmethod
-    def _month_key(opts, people, albums, m):
+    def _month_key(opts, people, albums, m, featured=None):
         celebrants = [p["id"] for _, p in month_birthdays(opts.year, people, m)]
         album = find_album_for_month(albums, opts.prefix, m)
-        return {"celebrants": celebrants, "n": photo_count(opts, celebrants),
-                "photos": opts.photos, "favourites_first": opts.favourites_first,
-                "album": album["id"] if album else None}
+        key = {"celebrants": celebrants, "n": photo_count(opts, celebrants),
+               "photos": opts.photos, "favourites_first": opts.favourites_first,
+               "album": album["id"] if album else None}
+        if not celebrants and not album and opts.filler != "favourites":
+            # Only filler months depend on these; leaving them out otherwise keeps older
+            # calendars' months from being re-chosen.
+            key["filler"] = opts.filler
+            key["filler_album"] = opts.filler_album if opts.filler == "album" else None
+            key["featured"] = (featured or {}).get(m, [])
+        return key
 
     def _generate(self, job, year, fresh):
         with self._lock(year):
@@ -236,15 +253,20 @@ class Service(AIMixin, DeckMixin):
                         on_progress=lambda i, n, p: job.update(f"Downloading faces… {i}/{n}", i, n))
             job.update("Loading albums…", 0, 0)
             albums = api.albums()
-            for m in range(1, 13):
+            featured = featured_people(opts, people, albums)
+            fillers = filler_months(opts, people, albums)
+            # Birthday and album months first, so months without birthdays can avoid their photos.
+            for m in [m for m in range(1, 13) if m not in fillers] + fillers:
                 name = MONTHS[m - 1]
                 ms = st["months"].get(str(m)) or {"shuffle": 0, "pinned": []}
-                key = self._month_key(opts, people, albums, m)
+                key = self._month_key(opts, people, albums, m, featured)
                 if fresh:
                     ms["shuffle"] = ms.get("shuffle", 0) + 1
-                if fresh or ms.get("key") != key or not ms.get("photo_ids"):
+                others = self._used_elsewhere(st, m) if m in fillers else set()
+                repeats = others & (set(ms.get("photo_ids") or []) - set(ms.get("pinned", [])))
+                if fresh or ms.get("key") != key or not ms.get("photo_ids") or repeats:
                     job.update(f"Choosing {name} photos…", 0, 0)
-                    self._replan(api, ms, m, people, opts, albums, year)
+                    self._replan(api, ms, m, people, opts, albums, year, exclude=others)
                     ms["key"] = key
                     ms["approved"] = False
                 ids = ms["photo_ids"]
@@ -263,12 +285,19 @@ class Service(AIMixin, DeckMixin):
             return {"year": year, "people": len(people), "missing_dob": len(missing),
                     "photos": sum(len(st["months"][str(m)]["photo_ids"]) for m in range(1, 13))}
 
-    def _replan(self, api, ms, m, people, opts, albums, year):
+    @staticmethod
+    def _used_elsewhere(st, month):
+        """Photo ids the other months use."""
+        return {a for k, ms in st["months"].items() if k != str(month)
+                for a in ms.get("photo_ids") or []}
+
+    def _replan(self, api, ms, m, people, opts, albums, year, exclude=()):
         pinned = ms.get("pinned", [])
-        plan = plan_month(api, m, people, opts, albums, self._rng(year, m, ms), pinned=pinned)
+        plan = plan_month(api, m, people, opts, albums, self._rng(year, m, ms), pinned=pinned,
+                          exclude=exclude)
         old = ms.get("photo_ids") or []
         ids = keep_pin_positions(old, pinned, plan["photo_ids"]) if old else plan["photo_ids"]
-        ms.update({k: plan[k] for k in ("source", "album", "album_id", "celebrants")})
+        ms.update({k: plan[k] for k in ("source", "album", "album_id", "celebrants", "featured")})
         ms["photo_ids"] = ids
 
     # ------------------------------------------------------------------ month edits
@@ -292,7 +321,8 @@ class Service(AIMixin, DeckMixin):
             people = self.calendars.people_from_snapshot(st)
             ms = st["months"][str(month)]
             ms["shuffle"] = ms.get("shuffle", 0) + 1
-            self._replan(api, ms, month, people, opts, api.albums(), year)
+            self._replan(api, ms, month, people, opts, api.albums(), year,
+                         exclude=self._used_elsewhere(st, month))
             got = fetch_photos(api, ms["photo_ids"], self.cache)
             ok = {a for a, _ in got}
             ms["photo_ids"] = [a for a in ms["photo_ids"] if a in ok]
@@ -308,11 +338,11 @@ class Service(AIMixin, DeckMixin):
         api = self.api()
         current = set(ms["photo_ids"])
         people = [{"id": pid, "name": st["people"][pid]["name"]}
-                  for pid in ms.get("celebrants", []) if pid in st["people"]]
-        if ms["source"] == "people":
+                  for pid in self._month_people(ms) if pid in st["people"]]
+        if ms["source"] in ("people", "featured"):
             pid = person_id or (people[0]["id"] if people else None)
             if pid not in {p["id"] for p in people}:
-                raise NotFound("That person has no birthday this month")
+                raise NotFound("That person is not in this month")
             favs = api.search(size=limit, personIds=[pid], isFavorite=True)
             seen = {a["id"] for a in favs}
             items = favs + [a for a in api.search(size=limit, personIds=[pid])
@@ -409,17 +439,24 @@ class Service(AIMixin, DeckMixin):
         ms["approved"] = False
         st["finalized_at"] = None
 
+    @staticmethod
+    def _month_people(ms):
+        """Whose photos a month shows: its birthday people, or the people it features."""
+        if ms["source"] == "featured":
+            return ms.get("featured") or []
+        return ms.get("celebrants", [])
+
     def _cycle_pool(self, year, month, ms, current):
         """Stable, ordered asset ids to cycle through for one photo slot."""
-        key = (month, ms["source"], tuple(ms.get("celebrants", [])), ms.get("album_id"))
+        key = (month, ms["source"], tuple(self._month_people(ms)), ms.get("album_id"))
         cached = self._pools.get(year, {}).get(key)
         if cached and time.time() - cached[0] < POOL_TTL:
             pools = cached[1]
         else:
             api = self.api()
             pools = {}
-            if ms["source"] == "people":
-                for pid in ms.get("celebrants", []):
+            if ms["source"] in ("people", "featured"):
+                for pid in self._month_people(ms):
                     favs = api.search(size=250, personIds=[pid], isFavorite=True)
                     rest = api.search(size=250, personIds=[pid])
                     seen, ids = set(), []
@@ -530,6 +567,9 @@ class Service(AIMixin, DeckMixin):
         return {
             "month": month, "name": MONTHS[month - 1], "source": ms["source"],
             "album": ms.get("album"), "approved": bool(ms.get("approved")),
+            "featured": [{"id": pid, "name": st["people"][pid]["name"]}
+                         for pid in ms.get("featured") or [] if pid in st.get("people", {})]
+            if ms["source"] == "featured" else [],
             "photos": [{"id": a, "index": i,
                         "url": f"/img/ai/{year}/{chosen[a]}" if a in chosen else f"/img/preview/{a}",
                         "thumb_url": (f"/img/ai/{year}/{chosen[a]}?size=thumb" if a in chosen
@@ -539,6 +579,12 @@ class Service(AIMixin, DeckMixin):
             "birthdays": [{"id": p["id"], "name": p["name"], "date": d.isoformat()}
                           for d, p in month_birthdays(opts.year, people, month)],
         }
+
+    def albums(self):
+        """Immich albums for the 'months without birthdays' picker, biggest first."""
+        out = [{"id": a["id"], "name": a.get("albumName") or "(untitled)",
+                "count": a.get("assetCount", 0)} for a in self.api().albums()]
+        return sorted(out, key=lambda a: (-a["count"], a["name"].casefold()))
 
     def _missing(self, st):
         """People left out for having no date of birth, minus the ones the user hid."""
