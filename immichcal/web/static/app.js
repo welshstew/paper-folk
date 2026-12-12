@@ -77,6 +77,80 @@
   document.addEventListener("DOMContentLoaded", fitFrames);
   if (document.readyState !== "loading") fitFrames();
 
+  /* Move & zoom editor in a <dialog> (#adjust markup). cropCss() mirrors
+     immichcal.render.crop_style(). open({id, label, ratio, crop}); onSave gets
+     {id, x, y, zoom} rounded for the API. */
+  function cropCss(x, y, z) {
+    let css = `object-fit:cover;width:100%;height:100%;object-position:${x}% ${y}%`;
+    if (z > 1.0001) {
+      const k = 1 - 1 / z;
+      css += `;transform-origin:${x}% ${y}%;transform:scale(${z})` +
+             `;clip-path:inset(${y * k}% ${(100 - x) * k}% ${(100 - y) * k}% ${x * k}%)`;
+    }
+    return css;
+  }
+  function moveZoom(adj, onSave) {
+    const box = $(".adj-box", adj), pic = $("img", box);
+    const zoomIn = $("input[type=range]", adj), zoomOut = $("output", adj);
+    let A = null, start = null;
+    function draw() {
+      pic.style.cssText = cropCss(A.x, A.y, A.zoom);
+      zoomIn.value = A.zoom;
+      zoomOut.textContent = `${A.zoom.toFixed(1)}×`;
+    }
+    // How far the picture moves on screen per 1% of focus point (see crop_style).
+    function pxPerPercent(axis) {
+      const W = box.clientWidth, H = box.clientHeight;
+      const nw = pic.naturalWidth || W, nh = pic.naturalHeight || H;
+      const s = Math.max(W / nw, H / nh);
+      const over = axis === "x" ? nw * s - W : nh * s - H;
+      const size = axis === "x" ? W : H;
+      return ((A.zoom - 1) * size + A.zoom * over) / 100;
+    }
+    let drag = null;
+    box.addEventListener("pointerdown", (e) => {
+      drag = { x: e.clientX, y: e.clientY };
+      box.setPointerCapture(e.pointerId);
+      box.classList.add("dragging");
+    });
+    box.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag = { x: e.clientX, y: e.clientY };
+      const kx = pxPerPercent("x"), ky = pxPerPercent("y");
+      if (kx > 0.01) A.x = Math.min(100, Math.max(0, A.x - dx / kx));
+      if (ky > 0.01) A.y = Math.min(100, Math.max(0, A.y - dy / ky));
+      draw();
+    });
+    const endDrag = () => { drag = null; box.classList.remove("dragging"); };
+    box.addEventListener("pointerup", endDrag);
+    box.addEventListener("pointercancel", endDrag);
+    box.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      A.zoom = Math.min(3, Math.max(1, A.zoom * Math.exp(-e.deltaY * 0.0015)));
+      draw();
+    }, { passive: false });
+    zoomIn.addEventListener("input", () => { A.zoom = parseFloat(zoomIn.value); draw(); });
+    $("[data-reset]", adj).addEventListener("click", () => { Object.assign(A, start); draw(); });
+    $("[data-save]", adj).addEventListener("click", () => {
+      adj.close();
+      onSave({ id: A.id, x: +A.x.toFixed(2), y: +A.y.toFixed(2), zoom: +A.zoom.toFixed(3) });
+    });
+    return {
+      open({ id, label, ratio, crop, reset }) {
+        A = { id, x: crop.x, y: crop.y, zoom: crop.zoom };
+        start = reset || { x: 50, y: 50, zoom: 1 };
+        const w = Math.min(760, innerWidth * 0.86, innerHeight * 0.6 * ratio);
+        box.style.width = `${w}px`;
+        box.style.height = `${w / ratio}px`;
+        $(".slot", adj).textContent = label || "";
+        pic.src = `/img/preview/${id}`;
+        draw();
+        adj.showModal();
+      },
+    };
+  }
+
   const Pages = {};
 
   /* ---------------------------------------------------------------- settings */
@@ -455,83 +529,22 @@
       else if (btn.dataset.adjust !== undefined) openAdjust(li);
     });
 
-    /* ---- Move & zoom editor. cropCss() mirrors immichcal.render.crop_style(). ---- */
-    const adj = $("#adjust"), box = $(".adj-box", adj), pic = $("img", box);
-    const zoomIn = $("input[type=range]", adj), zoomOut = $("output", adj);
-    let A = null;  // {index, id, x, y, zoom}
-
-    function cropCss(x, y, z) {
-      let css = `object-fit:cover;width:100%;height:100%;object-position:${x}% ${y}%`;
-      if (z > 1.0001) {
-        const k = 1 - 1 / z;
-        css += `;transform-origin:${x}% ${y}%;transform:scale(${z})` +
-               `;clip-path:inset(${y * k}% ${(100 - x) * k}% ${(100 - y) * k}% ${x * k}%)`;
-      }
-      return css;
-    }
-    function drawAdjust() {
-      pic.style.cssText = cropCss(A.x, A.y, A.zoom);
-      zoomIn.value = A.zoom;
-      zoomOut.textContent = `${A.zoom.toFixed(1)}×`;
-    }
+    /* ---- Move & zoom: same shape as the photo's cell on the page. ---- */
+    const adj = $("#adjust");
+    const adjust = moveZoom(adj, (A) =>
+      edit(async () => (await api("POST", `${base}/crop`,
+        { asset_id: A.id, x: A.x, y: A.y, zoom: A.zoom })).data, "Saving…"));
     function openAdjust(li) {
       const index = parseInt(li.dataset.index, 10);
-      const c = JSON.parse(li.dataset.crop || "null") || { x: 50, y: 50, zoom: 1 };
-      A = { index, id: li.dataset.id, x: c.x, y: c.y, zoom: c.zoom };
-      // Same shape as the photo's cell on the page.
       let ratio = 4 / 3;
       const cell = frame.contentDocument && frame.contentDocument.querySelectorAll(".collage img")[index];
       if (cell) {
         const r = cell.getBoundingClientRect();
         if (r.width && r.height) ratio = r.width / r.height;
       }
-      const w = Math.min(760, innerWidth * 0.86, innerHeight * 0.6 * ratio);
-      box.style.width = `${w}px`;
-      box.style.height = `${w / ratio}px`;
-      $(".slot", adj).textContent = `#${index + 1}`;
-      pic.src = `/img/preview/${A.id}`;
-      drawAdjust();
-      adj.showModal();
+      adjust.open({ id: li.dataset.id, label: `#${index + 1}`, ratio,
+                    crop: JSON.parse(li.dataset.crop || "null") || { x: 50, y: 50, zoom: 1 } });
     }
-    // How far the picture moves on screen per 1% of focus point (see crop_style).
-    function pxPerPercent(axis) {
-      const W = box.clientWidth, H = box.clientHeight;
-      const nw = pic.naturalWidth || W, nh = pic.naturalHeight || H;
-      const s = Math.max(W / nw, H / nh);
-      const over = axis === "x" ? nw * s - W : nh * s - H;
-      const size = axis === "x" ? W : H;
-      return ((A.zoom - 1) * size + A.zoom * over) / 100;
-    }
-    let drag = null;
-    box.addEventListener("pointerdown", (e) => {
-      drag = { x: e.clientX, y: e.clientY };
-      box.setPointerCapture(e.pointerId);
-      box.classList.add("dragging");
-    });
-    box.addEventListener("pointermove", (e) => {
-      if (!drag) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag = { x: e.clientX, y: e.clientY };
-      const kx = pxPerPercent("x"), ky = pxPerPercent("y");
-      if (kx > 0.01) A.x = Math.min(100, Math.max(0, A.x - dx / kx));
-      if (ky > 0.01) A.y = Math.min(100, Math.max(0, A.y - dy / ky));
-      drawAdjust();
-    });
-    const endDrag = () => { drag = null; box.classList.remove("dragging"); };
-    box.addEventListener("pointerup", endDrag);
-    box.addEventListener("pointercancel", endDrag);
-    box.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      A.zoom = Math.min(3, Math.max(1, A.zoom * Math.exp(-e.deltaY * 0.0015)));
-      drawAdjust();
-    }, { passive: false });
-    zoomIn.addEventListener("input", () => { A.zoom = parseFloat(zoomIn.value); drawAdjust(); });
-    $("[data-reset]", adj).addEventListener("click", () => { Object.assign(A, { x: 50, y: 50, zoom: 1 }); drawAdjust(); });
-    $("[data-save]", adj).addEventListener("click", () => {
-      adj.close();
-      const body = { asset_id: A.id, x: +A.x.toFixed(2), y: +A.y.toFixed(2), zoom: +A.zoom.toFixed(3) };
-      edit(async () => (await api("POST", `${base}/crop`, body)).data, "Saving…");
-    });
 
     $("#reshuffle").addEventListener("click", () =>
       edit(async () => (await api("POST", `${base}/reshuffle`)).data, "Reshuffling…"));
@@ -742,6 +755,277 @@
         })
       )
     );
+  };
+
+  /* ---------------------------------------------------------------- card decks */
+  Pages.cards = function () {
+    $("#new-deck").addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", e.target), async () => {
+        const { data } = await api("POST", "/api/decks", { name: e.target.name.value.trim() });
+        location.href = `/cards/${data.id}`;
+      });
+    });
+  };
+
+  Pages.deck = function (V) {
+    const base = `/api/decks/${V.id}`;
+    const SYM = { S: "♠", H: "♥", D: "♦", C: "♣" };
+    const short = (cid) => cid.startsWith("JK") ? `Joker ${cid.slice(2)}` : cid.slice(0, -1) + SYM[cid.slice(-1)];
+    const card = (cid) => V.cards.find((c) => c.id === cid);
+    const bust = (url) => `${url}?t=${Date.now()}`;
+    const saved = (msg) => toast(msg || "Saved. Update the deck to use it.");
+
+    /* ---- the card grid ---- */
+    function refreshTile(cid) {
+      const t = $(`.ctile[data-cid="${cid}"]`);
+      if (!t) return;
+      $("iframe", t).src = bust(cid === "BACK" ? V.back_url : card(cid).preview_url);
+      if (cid === "BACK") return;
+      const c = card(cid);
+      t.classList.toggle("pinned", c.pinned);
+      t.classList.toggle("chosen", c.chosen);
+      t.title = c.name + (c.photo && c.person_name ? `: ${c.person_name}` : "");
+      $(".who", t).textContent = c.photo ? (c.person_name || "—").split(" ")[0] : " ";
+    }
+    $$(".ctile").forEach((t) => t.addEventListener("click", () => openCard(t.dataset.cid)));
+
+    /* ---- people ---- */
+    let people = V.people.slice();
+    const plist = $("#deck-people");
+    const savePeople = async () => {
+      $("#people-count").textContent = `${people.length} chosen`;
+      $$(".person", plist).forEach((li) => {
+        const on = people.includes(li.dataset.id);
+        li.classList.toggle("off", !on);
+        $("input", li).checked = on;
+      });
+      try {
+        await api("PUT", `${base}/people`, { people });
+        if (V.generated_at) saved();
+      } catch (err) { toast(err.message, "error"); }
+    };
+    plist.addEventListener("change", (e) => {
+      const id = e.target.value;
+      people = e.target.checked ? [...people.filter((p) => p !== id), id] : people.filter((p) => p !== id);
+      savePeople();
+    });
+    $$("[data-add-group]").forEach((b) => b.addEventListener("click", () => {
+      const ids = $$(".person", plist).filter((li) => li.dataset.groups.split(" ").includes(b.dataset.addGroup))
+        .map((li) => li.dataset.id).filter((id) => !people.includes(id));
+      if (!ids.length) return toast("Everyone in that group is already ticked.");
+      people.push(...ids);
+      savePeople();
+    }));
+    $("[data-deck-all]").addEventListener("click", () => { people = []; savePeople(); });
+    $("#people-filter").addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      $$(".person", plist).forEach((li) => { li.hidden = q && !li.dataset.name.includes(q); });
+    });
+
+    /* ---- ranks and suits ---- */
+    const rules = $("#rules");
+    rules.addEventListener("change", async () => {
+      const rank = {}, suit = {};
+      $$("select", rules).forEach((s) => {
+        const [kind, key] = s.name.split("-");
+        if (s.value) (kind === "rank" ? rank : suit)[key] = [s.value];
+      });
+      try {
+        await api("PUT", `${base}/rules`, { rank, suit });
+        saved(V.generated_at ? null : "Saved.");
+      } catch (err) { toast(err.message, "error"); }
+    });
+
+    /* ---- options ---- */
+    const opts = $("#options");
+    opts.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", opts), async () => {
+        await api("PUT", `${base}/options`, {
+          size: opts.size.value, face_style: opts.face_style.value, show_names: opts.show_names.checked,
+          back_style: opts.back_style.value, back_colour: opts.back_colour.value, back_title: opts.back_title.value.trim(),
+        });
+        location.reload();
+      });
+    });
+
+    /* ---- make / update ---- */
+    const box = $("#progress");
+    const run = (btn, fresh) => busy(btn, async () => {
+      btn.textContent = "Working…";
+      const { data } = await api("POST", `${base}/generate`, { fresh });
+      const job = await follow(data, box);
+      const miss = (job.result && job.result.no_photos) || [];
+      if (miss.length) toast(`No photos found for ${miss.join(", ")}.`, "error");
+      location.reload();
+    });
+    $("#generate").addEventListener("click", (e) => run(e.currentTarget, false));
+    const fresh = $("#fresh");
+    if (fresh) fresh.addEventListener("click", (e) => {
+      if (window.confirm("Pick new photos for every card? Pinned cards keep theirs.")) run(e.currentTarget, true);
+    });
+    if (V.job && V.job.kind === "deck") busy($("#generate"), async () => { await follow(V.job, box); location.reload(); });
+
+    /* ---- rename / delete ---- */
+    $("#rename").addEventListener("click", (e) => {
+      const name = window.prompt("Rename deck", V.name);
+      if (!name || name.trim() === V.name) return;
+      busy(e.currentTarget, async () => { await api("PUT", `${base}/name`, { name: name.trim() }); location.reload(); });
+    });
+    $("#delete-deck").addEventListener("click", (e) => {
+      if (!window.confirm(`Delete the deck "${V.name}"? Its exported PDFs stay in /output.`)) return;
+      busy(e.currentTarget, async () => { await api("DELETE", base); location.href = "/cards"; });
+    });
+
+    /* ---- print ---- */
+    const exportJob = (btn, body, label) => busy(btn, async () => {
+      btn.textContent = label;
+      const { data } = await api("POST", `${base}/export`, body);
+      const job = await follow(data, $("#ex-progress"));
+      toast(`Saved ${job.result.files.join(" and ")}`);
+      location.reload();
+    });
+    const home = $("#home-print");
+    if (home) {
+      const modeShown = () => { $(".duplex-only", home).hidden = home.mode.value !== "duplex"; };
+      home.addEventListener("change", modeShown);
+      modeShown();
+      home.addEventListener("submit", (e) => {
+        e.preventDefault();
+        exportJob($("button.primary", home), {
+          layout: "home", paper: home.paper.value, mode: home.mode.value, test_page: home.test_page.checked,
+          offset_x: parseFloat(home.offset_x.value) || 0, offset_y: parseFloat(home.offset_y.value) || 0,
+        }, "Making PDF…");
+      });
+      $("#printer-pdf").addEventListener("click", (e) => exportJob(e.currentTarget, { layout: "printer" }, "Making PDF…"));
+    }
+    if (V.job && V.job.kind === "deck-export" && $("#ex-progress"))
+      follow(V.job, $("#ex-progress")).then(() => location.reload()).catch((err) => toast(err.message, "error"));
+
+    /* ---- one card: person, photo, pin, move & zoom ---- */
+    const dlg = $("#card-dlg"), sel = $(".cd-person", dlg), cands = $(".cands", dlg);
+    const names = Object.fromEntries($$("option", sel).filter((o) => o.value).map((o) => [o.value, o.textContent]));
+    let cur = null, working = false;
+    const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+
+    async function change(body, method = "PUT", url = null) {
+      if (working) return;
+      working = true;
+      dlg.classList.add("busy");
+      try {
+        V = (await api(method, url || `${base}/cards/${cur}`, body)).data;
+        refreshTile(cur);
+        showCard();
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        working = false;
+        dlg.classList.remove("busy");
+      }
+    }
+
+    function showCard() {
+      const back = cur === "BACK", c = back ? null : card(cur);
+      $(".cd-title", dlg).textContent = back ? "Card back" : c.name;
+      $("iframe", dlg).src = bust(back ? V.back_url : c.preview_url);
+      $(".cd-back", dlg).hidden = !back;
+      $(".cd-face", dlg).hidden = back || !c.photo;
+      $(".cd-nophoto", dlg).hidden = back || c.photo;
+      $(".cd-photos", dlg).hidden = !back && !c.photo;
+      const now = back ? V.options.back_photo : c.asset;
+      $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === now));
+      if (back || !c.photo) return;
+      sel.value = c.chosen ? c.person : "";
+      $(".cd-note", dlg).textContent = c.chosen ? "You chose this person; updating the deck keeps them here."
+        : c.person_name ? `Now ${c.person_name}. Choose someone to fix this card to them.` : "";
+      const pin = $("[data-pin]", dlg);
+      pin.classList.toggle("on", c.pinned);
+      $("span", pin).textContent = c.pinned ? "Pinned" : "Pin";
+      pin.title = c.pinned ? "Unpin: let the photo change when the deck is updated" : "Keep this photo when the deck is updated";
+      $("[data-adjust]", dlg).disabled = $("[data-cycle]", dlg).disabled = !c.asset;
+    }
+
+    async function loadPhotos(personId) {
+      cands.innerHTML = "<li class='muted'>Loading photos from Immich…</li>";
+      const tabs = $(".tabs", dlg);
+      tabs.innerHTML = "";
+      let data;
+      try {
+        const q = personId ? `?person_id=${encodeURIComponent(personId)}` : "";
+        data = (await api("GET", `${base}/cards/${cur}/candidates${q}`)).data;
+      } catch (err) {
+        cands.innerHTML = "";
+        return toast(err.message, "error");
+      }
+      $(".cd-who", dlg).textContent = names[data.person_id] || "…";
+      if (cur === "BACK") {
+        const ids = [...new Set([...people, ...V.cards.map((c) => c.person).filter(Boolean)])];
+        ids.filter((id) => names[id]).forEach((id) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip" + (id === data.person_id ? " on" : "");
+          b.textContent = names[id];
+          b.onclick = () => loadPhotos(id);
+          tabs.append(b);
+        });
+      }
+      cands.innerHTML = data.candidates.length ? "" : "<li class='muted'>No photos found.</li>";
+      data.candidates.forEach((c) => {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = c.current ? "current" : "";
+        b.dataset.id = c.id;
+        b.title = c.used_on ? `Already on the ${c.used_on}` : c.current ? "On this card now" : "Use this photo";
+        b.innerHTML = `<img src="${c.thumb_url}" alt="" loading="lazy">${c.favourite ? "<span>★</span>" : ""}` +
+          (c.used_on ? `<em>${c.used_on}</em>` : "");
+        b.onclick = async () => {
+          // A photo of someone not on this card yet puts them on it too.
+          const other = cur !== "BACK" && data.person_id !== card(cur).person;
+          await change(other ? { person: data.person_id, asset: c.id } : { asset: c.id });
+          if (cur === "BACK") refreshBackOption();
+        };
+        li.append(b);
+        cands.append(li);
+      });
+    }
+
+    function refreshBackOption() {
+      const o = $("option[value=photo]", opts.back_style);
+      o.disabled = !V.options.back_photo;
+      opts.back_style.value = V.options.back_style;
+    }
+
+    function openCard(cid) {
+      cur = cid;
+      showCard();
+      const c = cid === "BACK" ? null : card(cid);
+      if (cid === "BACK" || c.photo) loadPhotos(c ? c.person : null);
+      if (!dlg.open) dlg.showModal();
+    }
+
+    sel.addEventListener("change", async () => {
+      await change({ person: sel.value || null });
+      if (sel.value) loadPhotos(sel.value);
+    });
+    $("[data-cycle]", dlg).addEventListener("click", () => change(undefined, "POST", `${base}/cards/${cur}/cycle`));
+    $("[data-pin]", dlg).addEventListener("click", () => change({ pinned: !card(cur).pinned }));
+    $("[data-pattern]", dlg).addEventListener("click", async () => {
+      await change({ back_style: "pattern" }, "PUT", `${base}/options`);
+      refreshBackOption();
+    });
+    $("[data-adjust]", dlg).addEventListener("click", () => {
+      const c = card(cur);
+      const doc = $("iframe", dlg).contentDocument, art = doc && doc.querySelector(".art");
+      let ratio = 63.5 / 88.9;
+      if (art) {
+        const r = art.getBoundingClientRect();
+        if (r.width && r.height) ratio = r.width / r.height;
+      }
+      adjust.open({ id: c.asset, label: c.name, ratio, crop: c.crop || { x: 50, y: 35, zoom: 1 },
+                    reset: { x: 50, y: 35, zoom: 1 } });
+    });
   };
 
   window.Pages = Pages;

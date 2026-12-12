@@ -3,8 +3,9 @@
 ## Unreleased
 
 - **New name: Paper Folk.** The app now makes more than calendars, so the name in the app, the docs and the Unraid listing has changed. Nothing else changes yet: the image, container and folder names stay the same, and your settings and calendars carry on as before.
-- **Photo playing cards (API only so far, screens come next):** make a 52-card deck with 2 jokers from people in Immich. Put a photo on every card, or only on the aces, picture cards and jokers with the usual suit symbols on 2–10. Choose people for single cards, a whole rank (e.g. Grandma on every 5) or a whole suit; everyone else is shared out evenly, with a different photo on each card. Poker or bridge size, a patterned or photo back.
+- **Photo playing cards** (new **Cards** page): make a 52-card deck with 2 jokers from people in Immich. Put a photo on every card, or only on the aces, picture cards and jokers with the usual suit symbols on 2–10. Choose people for single cards, a whole rank (e.g. Grandma on every 5) or a whole suit; everyone else is shared out evenly, with a different photo on each card. Poker or bridge size, a patterned or photo back.
 - **Print cards at home:** A4 or US Letter PDF at actual size with crop marks. Double-sided with an alignment test page and a "move backs" adjustment, fronts only, or fold-and-glue for printers without double-sided printing.
+- **Deck editor:** the whole deck laid out by suit. Click a card to choose who is on it, step to the next photo, pick one from that person's photos (it shows which card already uses each one), pin it, or move and zoom onto a face. Click the back to use a photo or the pattern. Tick people (or a whole group), set ranks and suits, then make or update the deck and export it from the same page.
 - **Printer PDF:** one card per page with 3 mm bleed, front then back, for UK card printers such as Doxzoo.
 
 ## 1.3.0

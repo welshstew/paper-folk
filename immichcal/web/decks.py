@@ -141,7 +141,21 @@ class DeckMixin:
                 "cards": cards, "back_url": f"/decks/{deck_id}/card/BACK",
                 "sizes": {k: s.label for k, s in CARD_SIZES.items() if k != "trump"},
                 "face_styles": D.FACE_STYLES, "papers": {k: v[0] for k, v in PAPERS.items()},
-                "exports": self.deck_exports(deck_id)}
+                "exports": self.deck_exports(deck_id), "job": self._deck_job(deck_id)}
+
+    def _deck_job(self, deck_id):
+        job = self.jobs.active_for(f"deck:{deck_id}")
+        return job.to_dict() if job else None
+
+    def deck_people_choices(self):
+        """Named people in Immich (for the deck's people list and rules), with groups."""
+        groups = self.groups.load()
+        out = [{"id": p["id"], "name": p["name"].strip(),
+                "groups": groups["members"].get(p["id"], []),
+                "face_url": f"/img/face/{p['id']}?v={p.get('updatedAt') or ''}"}
+               for p in self.api().people() if (p.get("name") or "").strip()]
+        out.sort(key=lambda x: x["name"].lower())
+        return {"people": out, "groups": groups["groups"]}
 
     # -------------------------------------------------------------- edit
     def _deck_locked(self, deck_id):
@@ -246,8 +260,54 @@ class DeckMixin:
                 c["crop"] = {"x": min(100.0, max(0.0, float(cr.get("x", 50)))),
                              "y": min(100.0, max(0.0, float(cr.get("y", 35)))),
                              "zoom": min(3.0, max(1.0, float(cr.get("zoom", 1))))}
+                c["pinned"] = True  # a framed photo stays through regenerating
             self.decks.save(d)
             return self.deck_view(deck_id)
+
+    def cycle_deck_card(self, deck_id, cid):
+        """Next photo of the card's person that no other card uses; pins the card."""
+        D.parse(cid)
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            c = d["cards"].get(cid) or {}
+            pid = c.get("person")
+            if not pid:
+                raise ValueError("This card has nobody on it yet. Make the deck first")
+            pool = self._person_pool(self.api(), pid, random.Random(d["options"]["seed"]))
+            if not pool:
+                raise ValueError("No photos of this person in Immich")
+            used = {x.get("asset") for k, x in d["cards"].items() if k != cid}
+            start = pool.index(c["asset"]) + 1 if c.get("asset") in pool else 0
+            ring = pool[start:] + pool[:start]
+            c["asset"] = next((a for a in ring if a not in used and a != c.get("asset")), ring[0])
+            c["pinned"] = True
+            c.pop("crop", None)
+            self.decks.save(d)
+            return self.deck_view(deck_id)
+
+    def deck_candidates(self, deck_id, cid, person_id=None, limit=60):
+        """Photos of a person to choose from for one card (or the back), favourites first."""
+        d = self.decks.load(deck_id)
+        if cid != "BACK":
+            D.parse(cid)
+        c = d["cards"].get(cid, {})
+        pid = _check_uuid(person_id) if person_id else c.get("person")
+        if not pid:
+            pid = next(iter(d["people"]), None)
+        if not pid:
+            return {"person_id": None, "candidates": []}
+        api = self.api()
+        favs = api.search(size=limit, personIds=[pid], isFavorite=True)
+        seen = {a["id"] for a in favs}
+        items = favs + [a for a in api.search(size=limit, personIds=[pid]) if a["id"] not in seen]
+        used = {x["asset"]: k for k, x in d["cards"].items() if x.get("asset") and k != cid}
+        return {"person_id": pid, "candidates": [
+            {"id": a["id"], "thumb_url": f"/img/thumb/{a['id']}",
+             "favourite": bool(a.get("isFavorite")),
+             "current": a["id"] == (d["options"].get("back_photo") if cid == "BACK"
+                                    else c.get("asset")),
+             "used_on": D.card_name(used[a["id"]]) if a["id"] in used else None}
+            for a in items[:limit]]}
 
     def _choose_person(self, d, cid, pid, pick_photo=True):
         """Put a person on one card; pick a photo of them not already on another card."""
