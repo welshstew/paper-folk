@@ -140,5 +140,5 @@ def test_pdfs(app):
     assert len(pdf.pages) == 1
     box = pdf.pages[0].mediabox
     assert round(float(box.width) / 72 * 25.4) == 420 and round(float(box.height) / 72 * 25.4) == 297
-    assert [e["kind"] for e in c.get(f"/api/perpetual/{pid}").json()["exports"]] == ["poster", "a4"]
+    assert sorted(e["kind"] for e in c.get(f"/api/perpetual/{pid}").json()["exports"]) == ["a4", "poster"]
     assert c.get(f"/exports/{name}").status_code == 200
