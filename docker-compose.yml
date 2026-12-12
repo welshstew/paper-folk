@@ -1,10 +1,10 @@
 # docker compose up -d   (with Podman: mkdir -p config output && podman compose up -d)
 # Uses the published image; "build: ." builds locally instead if you prefer.
 services:
-  immich-family-calendar:
-    image: ghcr.io/welshstew/immich-family-calendar:latest
+  paper-folk:
+    image: ghcr.io/welshstew/paper-folk:latest
     build: .
-    container_name: immich-family-calendar
+    container_name: paper-folk
     ports:
       - "8080:8080"
     environment:

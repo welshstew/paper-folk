@@ -21,8 +21,8 @@ Paper Folk turns the people in your [Immich](https://immich.app) library into th
 
 ## Get it
 
-- Image: `ghcr.io/welshstew/immich-family-calendar:latest` (amd64 and arm64)
-- Source and issues: [github.com/welshstew/immich-calendar-generator](https://github.com/welshstew/immich-calendar-generator)
-- Releases: [github.com/welshstew/immich-calendar-generator/releases](https://github.com/welshstew/immich-calendar-generator/releases)
+- Image: `ghcr.io/welshstew/paper-folk:latest` (amd64 and arm64)
+- Source and issues: [github.com/welshstew/paper-folk](https://github.com/welshstew/paper-folk)
+- Releases: [github.com/welshstew/paper-folk/releases](https://github.com/welshstew/paper-folk/releases)
 
 *The people in the screenshots are fictional and AI-generated.*

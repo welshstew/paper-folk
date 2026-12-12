@@ -46,10 +46,10 @@ services:
       - "127.0.0.1:1234:1234"                       # sd-server's own web UI, this machine only
     restart: unless-stopped
 
-  immich-family-calendar:
-    image: ghcr.io/welshstew/immich-family-calendar:latest
+  paper-folk:
+    image: ghcr.io/welshstew/paper-folk:latest
     build: ../..
-    container_name: immich-family-calendar-gpu
+    container_name: paper-folk-gpu
     depends_on: [sd-server]
     ports:
       - "8080:8080"

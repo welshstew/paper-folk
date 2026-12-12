@@ -13,7 +13,10 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/immich-family-calendar
+  IMAGE: ghcr.io/${{ github.repository_owner }}/paper-folk
+  # The name before the app became Paper Folk (1.4.0). Still published so existing
+  # installs keep updating; see "Renamed to Paper Folk" in README.md.
+  OLD_IMAGE: ghcr.io/${{ github.repository_owner }}/immich-family-calendar
 
 jobs:
   test:
@@ -46,7 +49,9 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.IMAGE }}
+          images: |
+            ${{ env.IMAGE }}
+            ${{ env.OLD_IMAGE }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -77,7 +82,7 @@ jobs:
         run: |
           ver="${GITHUB_REF_NAME#v}"
           awk -v v="$ver" '/^## /{p = ($2 == v || $2 == "[" v "]")} p' CHANGELOG.md | tail -n +2 > notes.md
-          printf '\n**Image:** `ghcr.io/%s/immich-family-calendar:%s` (linux/amd64, linux/arm64)\n' "${GITHUB_REPOSITORY_OWNER,,}" "$ver" >> notes.md
+          printf '\n**Image:** `ghcr.io/%s/paper-folk:%s` (linux/amd64, linux/arm64). Also published under the old name `immich-family-calendar`.\n' "${GITHUB_REPOSITORY_OWNER,,}" "$ver" >> notes.md
           cat notes.md
       - name: Create release
         env:

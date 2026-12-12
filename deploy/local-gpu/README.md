@@ -7,7 +7,7 @@ It runs two containers:
 | Container | What it does |
 | --- | --- |
 | `sd-server` | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)'s server, built for your card, running [Qwen-Image-Edit-2511](https://huggingface.co/unsloth/Qwen-Image-Edit-2511-GGUF) (Apache 2.0). It speaks the OpenAI image-edit API. |
-| `immich-family-calendar` | The calendar app, with the **Local server** AI provider switched on and pointed at `sd-server` (`LOCAL_AI_URL`). |
+| `paper-folk` | The calendar app, with the **Local server** AI provider switched on and pointed at `sd-server` (`LOCAL_AI_URL`). |
 
 ## Needs
 

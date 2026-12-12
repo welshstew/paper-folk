@@ -4,18 +4,20 @@
 #
 # Required env:  DEPLOY_IMAGE      image to run (built earlier in the same CI run)
 #                IMMICH_API_KEY    from the Gitea Actions secret of the same name
-# Optional env:  DEPLOY_NAME       container name        (immich-family-calendar)
+# Optional env:  DEPLOY_NAME       container name        (paper-folk)
 #                DEPLOY_PORT       host port for the UI  (8095)
 #                DEPLOY_APPDATA    host folder for /config and /output
-#                                  (/mnt/user/appdata/immich-family-calendar)
+#                                  (/mnt/user/appdata/paper-folk)
+#                DEPLOY_OLD_NAMES  containers from before a rename, removed first
+#                                  (immich-family-calendar)
 #                IMMICH_URL        skip auto-detection and use this address
 #                IMMICH_CONTAINER  name of the Immich server container to use
 #                DEPLOY_ICON / DEPLOY_SOURCE   Unraid Docker-tab icon / project URL
 set -eu
 
-NAME="${DEPLOY_NAME:-immich-family-calendar}"
+NAME="${DEPLOY_NAME:-paper-folk}"
 PORT="${DEPLOY_PORT:-8095}"
-APPDATA="${DEPLOY_APPDATA:-/mnt/user/appdata/immich-family-calendar}"
+APPDATA="${DEPLOY_APPDATA:-/mnt/user/appdata/paper-folk}"
 : "${DEPLOY_IMAGE:?DEPLOY_IMAGE is not set}"
 if [ -z "${IMMICH_API_KEY:-}" ]; then
   echo "IMMICH_API_KEY secret is not set in the Gitea repository (Settings > Actions > Secrets)." >&2
@@ -56,7 +58,9 @@ else
 fi
 
 echo "Deploying $DEPLOY_IMAGE as '$NAME' on port $PORT (appdata $APPDATA)"
-docker rm -f "$NAME" >/dev/null 2>&1 || true
+for old in "$NAME" ${DEPLOY_OLD_NAMES-immich-family-calendar}; do
+  docker rm -f "$old" >/dev/null 2>&1 || true
+done
 HOLDER=$(docker ps --format '{{.Names}} {{.Ports}}' | grep -E "[:.]$PORT->" | awk '{print $1}' | head -1)
 if [ -n "$HOLDER" ]; then
   echo "Port $PORT on tower is already used by the '$HOLDER' container. Set DEPLOY_PORT in .gitea/workflows/ci.yml to a free port." >&2

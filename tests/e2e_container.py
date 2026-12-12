@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end check of the built image against the mock Immich.
 
-    python tests/e2e_container.py [--image immich-family-calendar:dev] [--cli podman]
+    python tests/e2e_container.py [--image paper-folk:dev] [--cli podman]
 
 Starts the mock on the host, runs the container with IMMICH_URL/IMMICH_API_KEY,
 generates the 2027 calendar, exports HTML + PDF, then checks:
@@ -51,7 +51,7 @@ def wait_job(base, job, timeout=300):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--image", default="immich-family-calendar:dev")
+    ap.add_argument("--image", default="paper-folk:dev")
     ap.add_argument("--cli", default=shutil.which("docker") and "docker" or "podman")
     ap.add_argument("--port", type=int, default=8089)
     ap.add_argument("--mock-port", type=int, default=2298)

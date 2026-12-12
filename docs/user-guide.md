@@ -2,7 +2,7 @@
 
 How to make a family birthday calendar from your Immich photos, step by step.
 
-> **About the people in these pictures:** the Smith, Jones and Brown families are fictional. Their photos were generated with AI (Google Gemini) for testing and documentation, and none of them show real people. See [`tests/assets/family/`](https://github.com/welshstew/immich-calendar-generator/tree/main/tests/assets/family).
+> **About the people in these pictures:** the Smith, Jones and Brown families are fictional. Their photos were generated with AI (Google Gemini) for testing and documentation, and none of them show real people. See [`tests/assets/family/`](https://github.com/welshstew/paper-folk/tree/main/tests/assets/family).
 
 Your photos need to be in Immich, with people named and birthdays set. Coming from Google Photos, or have no photo server yet? Start with [Coming from Google Photos](google-photos.md).
 

@@ -2,15 +2,15 @@
 <Container version="2">
   <Name>immich-family-calendar</Name>
   <Repository>ghcr.io/welshstew/immich-family-calendar:latest</Repository>
-  <Registry>https://github.com/welshstew/immich-calendar-generator/pkgs/container/immich-family-calendar</Registry>
+  <Registry>https://github.com/welshstew/paper-folk/pkgs/container/immich-family-calendar</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/welshstew/immich-calendar-generator/issues</Support>
-  <Project>https://github.com/welshstew/immich-calendar-generator</Project>
-  <Overview>Paper Folk: print things made from the people in your Immich library. Makes a printable family birthday calendar. Everyone in Immich People with a date of birth gets their face on their birthday, and each month's picture is a collage of photos of that month's birthday people (favourites first, group shots preferred). Months without birthdays use your favourites, and an album called "Calendar 2027 - March" hand-picks a month. In the web UI you tick who goes on the calendar (with groups), preview every month, reshuffle, swap and pin photos, then export a self-contained HTML file and an A4 PDF. Also makes A4/A3 "Double" (middle-binding) calendars, a Vistaprint upload pack, and print-ready PDFs for YouLovePrint and Doxzoo. Read-only: it never changes anything in Immich.</Overview>
-  <Description>Paper Folk: print things made from the people in your Immich library. Makes a printable family birthday calendar.
+  <Support>https://github.com/welshstew/paper-folk/issues</Support>
+  <Project>https://github.com/welshstew/paper-folk</Project>
+  <Overview>Renamed to Paper Folk: new installs should use the my-paper-folk.xml template (image ghcr.io/welshstew/paper-folk). This template keeps existing installs updating. Paper Folk prints things made from the people in your Immich library. Makes a printable family birthday calendar. Everyone in Immich People with a date of birth gets their face on their birthday, and each month's picture is a collage of photos of that month's birthday people (favourites first, group shots preferred). Months without birthdays use your favourites, and an album called "Calendar 2027 - March" hand-picks a month. In the web UI you tick who goes on the calendar (with groups), preview every month, reshuffle, swap and pin photos, then export a self-contained HTML file and an A4 PDF. Also makes A4/A3 "Double" (middle-binding) calendars, a Vistaprint upload pack, and print-ready PDFs for YouLovePrint and Doxzoo. Read-only: it never changes anything in Immich.</Overview>
+  <Description>Renamed to Paper Folk: new installs should use the my-paper-folk.xml template (image ghcr.io/welshstew/paper-folk). This template keeps existing installs updating. Paper Folk prints things made from the people in your Immich library. Makes a printable family birthday calendar.
 
 - Everyone in Immich People with a date of birth gets their face on their birthday square.
 - Each month's main picture is a collage of that month's birthday people (group shots first, favourites first). Months without birthdays use your favourites; an album named "Calendar 2027 - March" hand-picks a month.
@@ -20,11 +20,11 @@
 
 Needs an Immich API key with read access to people, assets and albums (person.read, asset.read, asset.view, album.read, user.read). The app never changes anything in Immich.
 
-Documentation and screenshots: https://welshstew.github.io/immich-calendar-generator/</Description>
+Documentation and screenshots: https://welshstew.github.io/paper-folk/</Description>
   <Category>MediaApp:Photos Productivity: Tools:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/welshstew/immich-calendar-generator/main/my-immich-family-calendar.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/welshstew/immich-calendar-generator/main/docs/icon.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/welshstew/paper-folk/main/my-immich-family-calendar.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/welshstew/paper-folk/main/docs/icon.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>
