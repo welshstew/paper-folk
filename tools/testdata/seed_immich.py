@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Load the fictional test family into the local demo Immich (demo/immich/compose.yml).
 
-    python tools/testdata/seed_immich.py [--url http://localhost:2284]
+    python tools/testdata/seed_immich.py [--url http://localhost:2284] [--team]
 
 Creates the demo admin (first run only), uploads every photo in
 tests/assets/family/manifest.json with its date and favourite flag, creates the
 "Calendar 2027 - August" album, waits for Immich's own face detection and
 recognition, then names each face cluster and sets its birthday by matching the
-cluster's photos against the manifest. Safe to re-run.
+cluster's photos against the manifest. Safe to re-run. --team also loads the
+fictional office team (for an Office Trumps deck).
 
 Writes demo/immich/.secrets.json (git-ignored): demo admin login, an admin API
 key, and a read-only key for the calendar app. Nothing is printed except a
@@ -91,11 +92,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:2284")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds to wait for face recognition")
+    ap.add_argument("--team", action="store_true", help="also load the fictional office team")
     a = ap.parse_args()
     if not any(h in a.url for h in ("localhost", "127.0.0.1", ".test")):
         sys.exit("Refusing to seed anything but the local demo Immich.")
 
     manifest = json.load(open(os.path.join(FAMILY, "manifest.json"), encoding="utf-8"))
+    if not a.team:
+        manifest["people"] = [p for p in manifest["people"] if not p.get("team")]
+        manifest["assets"] = [x for x in manifest["assets"] if not x.get("team")]
     assets = [x for x in manifest["assets"] if os.path.exists(os.path.join(FAMILY, x["file"]))]
     if not assets:
         sys.exit("No family photos yet: run tools/testdata/generate_family.py first.")

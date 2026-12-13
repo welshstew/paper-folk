@@ -75,7 +75,7 @@ def _asset(key, people, favourite, colour, taken="2020-06-01"):
 
 
 class World:
-    def __init__(self, key=API_KEY, people_page_cap=3, legacy_album_assets=False, face_read=True):
+    def __init__(self, key=API_KEY, people_page_cap=3, legacy_album_assets=False, face_read=True, team=False):
         self.key = key
         self.face_read = face_read  # False: GET /faces answers 403, like a key without face.read
         self.people_page_cap = people_page_cap
@@ -119,6 +119,8 @@ class World:
             {"id": uid("album:places"), "albumName": "Favourite places", "assetCount": len(places),
              "_assets": places},
         ]
+        if team:
+            self._add_team()
         self.by_id = {a["id"]: a for a in self.assets}
         self.person_by_id = {p["id"]: p for p in self.people}
         self.photos, self.portraits = family_files()
@@ -130,6 +132,27 @@ class World:
             except FileNotFoundError:
                 pass
         self._img_cache = {}
+
+    def _add_team(self):
+        """The fictional office team from manifest.json (people and photos marked "team"),
+        for an Office Trumps deck in demos and screenshots. Not used by the unit tests."""
+        try:
+            with open(os.path.join(FAMILY, "manifest.json"), encoding="utf-8") as f:
+                m = json.load(f)
+        except FileNotFoundError:
+            return
+        rnd = random.Random(7)
+        added = {}
+        for p in m["people"]:
+            if p.get("team"):
+                colour = (rnd.randint(60, 200), rnd.randint(60, 200), rnd.randint(60, 200))
+                added[p["key"]] = _person(p["name"], p["born"], colour, False)
+                self.people.append(added[p["key"]])
+        for a in m["assets"]:
+            if a.get("team"):
+                who = [added[k] for k in a["people"] if k in added]
+                self.assets.append(_asset(a["key"], who, bool(a.get("favourite")),
+                                          who[0]["_colour"] if who else (128, 128, 128), a["taken"][:10]))
 
     def real_jpeg(self, path, size, square=False):
         """A stored family photo resized for the requested rendition (cached)."""
@@ -345,7 +368,8 @@ if __name__ == "__main__":
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=2283)
     ap.add_argument("--key", default=API_KEY)
+    ap.add_argument("--team", action="store_true", help="add the fictional office team (Office Trumps)")
     a = ap.parse_args()
-    srv = MockImmich(a.host, a.port, key=a.key)
+    srv = MockImmich(a.host, a.port, key=a.key, team=a.team)
     print(f"Mock Immich on {srv.url} (key {a.key[:2]}…)", flush=True)
     srv.server.serve_forever()

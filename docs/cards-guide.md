@@ -56,6 +56,10 @@ Start from a pack, then mix, rename and add your own:
 | Office legends | Tardiness ▼, Professionalism, Personal Hygiene, Reply-All Rage ▼, Tea Round Generosity |
 | Real data from Immich | Years of Wisdom (age), Paparazzi Rating (photo count), Birthday Countdown ▼ |
 
+**A deck for work:** tick your colleagues instead of your family, and start from the **Office legends** pack. Paper Folk picks favourites first, so mark the best photo of each colleague as a favourite in Immich.
+
+![An Office Trumps deck: twelve colleagues with Office legends categories such as Reply-All Rage and Tea Round Generosity](images/office-trumps.jpg)
+
 ▲ means the highest number wins; ▼ means the lowest wins. For each category you can change the name, what it means, which way wins, the range and the unit. Click **Save categories**: the stats are worked out again.
 
 Real-data categories use Immich: a person's age, how many photos they are in, and the days to their next birthday. Nobody gets a made-up age: without a date of birth in Immich, the card shows "?".
