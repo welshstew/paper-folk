@@ -1,6 +1,6 @@
 # Proposal: more photo sources, and birthdays from other places
 
-Status: proposal, 2026-12-13. Nothing built yet. To start after release 1.5.0.
+Status: agreed 2026-12-13 (answers in section 6). Stage A built.
 
 Today Paper Folk reads everything from Immich: named people, their dates of birth, the
 photos each person is in, where each face is, albums and favourites. This proposal does
@@ -66,8 +66,12 @@ class Source:                      # immichcal/sources/base.py
     features: set[str]             # {"faces", "favourites", "albums", "hidden", "birthdays"}
 ```
 
-`Person`, `Photo`, `FaceBox` and `Album` are small dataclasses with the fields Paper Folk
-uses today. The Immich client becomes `ImmichSource`, with no change in behaviour.
+**As built (stage A):** instead of new dataclasses, a source returns plain dicts in
+Immich's shape, limited to the fields and search filters listed in
+`immichcal/sources/base.py` (`SEARCH_FILTERS`). The rest of the app did not have to
+change, and a new source translates its own data into that shape. The Immich client is
+the first `Source`. `tests/test_sources.py` checks the contract, and fails if the app
+calls a method or search filter that is not in it.
 The page templates check `features`, for example to hide "Frame the faces" when a
 source has no face boxes.
 
@@ -101,8 +105,8 @@ Paper Folk gets its own small birthday list, `/config/birthdays.json`:
   It changes to: **Set a date here**, or **Import birthdays** (below), or open in Immich.
 
 **Writing back to Immich** (so Immich shows the same date) would need the
-`person.update` permission and would end "read-only". This proposal leaves it out.
-It can be a separate, optional switch later if you want it.
+`person.update` permission and would end "read-only". Agreed: a later, optional switch
+(stage G), off by default. Without it, Paper Folk stays read-only.
 
 ### 4.2 Where birthdays can come from
 
@@ -168,16 +172,15 @@ Each stage is one pull request, and each one is useful on its own.
 | **D. PhotoPrism** | PhotoPrismSource, Settings choice, README and Unraid template changes | Test with a mock, and a demo PhotoPrism in podman loaded with the test family. |
 | **E. Folder of photos** | XMP reader (face regions, rating), index and rescan | The test family photos get XMP face regions from `faces.json`. |
 | **F. LibrePhotos** | LibrePhotosSource, including its birthday field | When its birthday field is in a release. |
+| **G. Write birthdays back to Immich** | An optional switch in Settings, off by default. Saving a birthday in Paper Folk also sets it in Immich. | Needs `person.update` on the API key; the README says so. Only for sources that have a birthday field. |
 
 The name "Paper Folk" already works with any source. From stage D, the README, the
 Unraid template and the Settings page say "Immich, PhotoPrism or a folder" instead of
 only Immich.
 
-## 6. Questions for you
+## 6. Decisions (2026-12-13)
 
-1. **Order.** The proposal is B (birthdays) right after A, before the other sources,
-   because it helps Immich users today. Or would you rather have PhotoPrism first?
-2. **Write-back.** Keep Paper Folk read-only (dates stay in Paper Folk), or add a later,
-   optional switch that writes imported birthdays back to Immich?
-3. **One source per install**, as proposed, or do you want mixed sources?
-4. **Anniversaries.** Leave them out for now?
+1. **Order:** birthdays (B, C) come right after the source layer (A), before PhotoPrism.
+2. **Write-back:** yes, as a later, optional switch (stage G). Off by default.
+3. **One source per install.**
+4. **Anniversaries:** left out for now.

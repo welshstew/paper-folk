@@ -1,4 +1,4 @@
-"""Read-only Immich API client (standard library only)."""
+"""Read-only Immich API client (standard library only): Paper Folk's Immich source."""
 
 import http.client
 import json
@@ -7,24 +7,19 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .sources.base import AuthError, Source, SourceError, UnreachableError
 
-class ImmichError(RuntimeError):
-    """Any failed Immich request. Subclasses RuntimeError so old callers still work."""
+# The source errors were Immich's first; the old names still work.
+ImmichError = SourceError
 
-    def __init__(self, msg, status=None):
-        super().__init__(msg)
-        self.status = status
-
-
-class AuthError(ImmichError):
-    """HTTP 401: the API key is missing, wrong or revoked."""
+__all__ = ["AuthError", "Immich", "ImmichError", "UnreachableError"]
 
 
-class UnreachableError(ImmichError):
-    """The server could not be reached at all (DNS, refused, timeout, TLS)."""
+class Immich(Source):
+    kind = "immich"
+    label = "Immich"
+    features = frozenset({"faces", "favourites", "albums", "hidden", "birthdays", "random"})
 
-
-class Immich:
     def __init__(self, url, key, insecure=False, timeout=60):
         url = url.rstrip("/")
         if not url.endswith("/api"):
@@ -42,6 +37,9 @@ class Immich:
     def web_base(self):
         """The Immich web UI address (the API base without /api)."""
         return self.base[: -len("/api")]
+
+    def person_link(self, person_id):
+        return f"{self.web_base}/people/{person_id}"
 
     def _req(self, method, path, body=None, params=None, raw=False):
         url = self.base + path
