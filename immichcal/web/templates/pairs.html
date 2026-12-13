@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ v.name }}{% endblock %}
+{% macro frame(url, label) -%}
+<span class="frame card-frame" data-w="{{ card_w }}" style="aspect-ratio: {{ card_w }} / {{ card_h }}">
+  <iframe src="{{ url }}" style="width: {{ card_w }}px; height: {{ card_h }}px" title="{{ label }}" loading="lazy" tabindex="-1"></iframe>
+</span>
+{%- endmacro %}
+{% set kind = v.kinds[v.options.pair_kind] %}
+{% block main %}
+<div class="head-row">
+  <h1><a class="back" href="/cards" aria-label="All decks">{{ icon("prev") }}</a><span id="deck-name">{{ v.name }}</span></h1>
+  <div class="row deck-acts">
+    <button type="button" class="btn small" id="rename">{{ icon("edit") }} Rename</button>
+    <button type="button" class="btn small" id="delete-deck">{{ icon("trash") }} Delete</button>
+  </div>
+</div>
+{% if error %}<div class="banner error">{{ error }}</div>{% endif %}
+
+{% if v.generated_at %}
+<p class="muted hint">{{ v.pairs|length }} pairs, {{ kind.label|lower }}. Click a card to change its photo.</p>
+<ul class="pairs-grid" id="grid">
+  {% for p in v.pairs %}
+  <li class="pair{% if p.pinned %} pinned{% endif %}" data-pair="{{ p.id }}">
+    <div class="two">
+      {% for c in p.cards %}
+      <button type="button" class="ctile" data-cid="{{ c.cid }}" title="{{ p.person_name }}{% if c.year %}, {{ c.year }}{% endif %}">{{ frame(c.preview_url, p.person_name) }}</button>
+      {% endfor %}
+    </div>
+    <span class="who">{{ p.person_name }}{% if p.pinned %} {{ icon("pin", "pinned") }}{% endif %}</span>
+  </li>
+  {% endfor %}
+  {% if v.options.rules_card %}<li class="pair"><div class="two one"><div class="ttile static">{{ frame(v.rules_url, "Rules card") }}</div></div><span class="who">Rules card</span></li>{% endif %}
+  <li class="pair"><div class="two one"><button type="button" class="ctile" data-cid="BACK" title="Card back">{{ frame(v.back_url, "Card back") }}</button></div><span class="who">Back</span></li>
+</ul>
+{% endif %}
+
+<div class="cal-layout deck-layout">
+  <div class="cal-main">
+    <details class="card opts" id="people-box" {% if not v.generated_at %}open{% endif %}>
+      <summary><h2>People <span class="muted small" id="people-count">{{ picked|length }} chosen</span></h2></summary>
+      <p class="muted">Each person you tick gets a pair. With fewer people than pairs, some get a second pair with other photos.
+        A deck has {{ v.limits[0] }} to {{ v.limits[1] }} pairs.</p>
+      {% if groups %}
+      <div class="row group-adds">
+        <span class="muted small">Tick a group:</span>
+        {% for g in groups %}<button type="button" class="chip" data-add-group="{{ g.id }}">+ {{ g.name }}</button>{% endfor %}
+      </div>
+      {% endif %}
+      <div class="toolbar">
+        <input type="search" id="people-filter" placeholder="Find a person" aria-label="Find a person">
+        <button type="button" class="btn small" data-deck-all="0">Untick all</button>
+      </div>
+      <ul class="people compact" id="deck-people">
+        {% for p in people %}
+        <li class="person{% if p.id not in v.people %} off{% endif %}" data-id="{{ p.id }}" data-groups="{{ p.groups|join(' ') }}" data-name="{{ p.name|lower }}">
+          <label class="pick">
+            <input type="checkbox" value="{{ p.id }}" {% if p.id in v.people %}checked{% endif %}>
+            <img src="{{ p.face_url }}" alt="" loading="lazy">
+            <span class="name">{{ p.name }}{% if per_person.get(p.id, 0) > 1 %} <small class="muted">×{{ per_person[p.id] }}</small>{% endif %}</span>
+          </label>
+        </li>
+        {% else %}<li class="muted">No named people found in Immich.</li>
+        {% endfor %}
+      </ul>
+    </details>
+
+    {% if v.generated_at %}
+    <section class="card" id="print">
+      <h2>Print</h2>
+      <div class="printers">
+        <form id="home-print">
+          <h3>At home</h3>
+          <p class="muted small">{{ 'Twelve' if v.options.size == 'square' else 'Nine' }} cards to an A4 page at actual size, with crop marks. Print at <b>100% / actual size</b> on card stock (250–300 gsm), then cut along the marks.
+            Use thick card, or a pattern back, so nobody can see the photos through it.</p>
+          <label>Paper <select name="paper">{% for k, label in papers.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+          <fieldset class="modes">
+            <legend>How to print</legend>
+            <label class="check"><input type="radio" name="mode" value="duplex" checked> <span>Double-sided <small>Backs printed on the reverse; flip on the long edge.</small></span></label>
+            <label class="check"><input type="radio" name="mode" value="fold"> <span>Fold and glue <small>Fronts and backs side by side: fold each sheet, glue, then cut.</small></span></label>
+            <label class="check"><input type="radio" name="mode" value="fronts"> <span>Fronts only <small>No backs.</small></span></label>
+          </fieldset>
+          <div class="duplex-only">
+            <label class="check"><input type="checkbox" name="test_page" checked> Start with an alignment test sheet</label>
+            <div class="offsets">
+              <label>Move backs right <input type="number" name="offset_x" value="0" min="-10" max="10" step="0.5"> <small>mm</small></label>
+              <label>Move backs down <input type="number" name="offset_y" value="0" min="-10" max="10" step="0.5"> <small>mm</small></label>
+            </div>
+          </div>
+          <button class="btn primary">Make home-print PDF</button>
+        </form>
+        <div>
+          <h3>Card printers</h3>
+          <p class="muted small">One card per page with 3&nbsp;mm bleed, each front followed by its back. Check the printer's proof before you order.</p>
+          <button type="button" class="btn" id="printer-pdf">Printer PDF</button>
+          <h3>Card images</h3>
+          <p class="muted small">One 300&nbsp;DPI PNG per card with 1/8" bleed, plus the back, in a ZIP. MakePlayingCards sells
+            {{ '2.5" square game cards' if v.options.size == 'square' else 'poker-size cards' }} made from images like these.</p>
+          <button type="button" class="btn" id="images-zip">Card images (ZIP)</button>
+        </div>
+      </div>
+      <div id="ex-progress" class="progress" hidden><div class="bar indeterminate"><span></span></div><p class="msg"></p></div>
+    </section>
+
+    <h2>Past exports</h2>
+    {% if v.exports %}
+    <table class="exports">
+      <thead><tr><th>File</th><th>Type</th><th>Size</th><th></th></tr></thead>
+      <tbody>
+      {% for e in v.exports %}
+      <tr><td><code>{{ e.name }}</code></td><td>{{ export_label(e.kind) }}</td><td>{{ '%.1f'|format(e.size / 1e6) }} MB</td>
+        <td><a class="btn small" href="{{ e.url }}" download>Download</a> <a class="btn small" href="{{ e.url }}" target="_blank" rel="noopener">Open</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No exports yet.</p>{% endif %}
+    {% endif %}
+  </div>
+
+  <aside class="cal-side">
+    <section class="card gen">
+      <h2>{% if v.generated_at %}Update the deck{% else %}Make the deck{% endif %}</h2>
+      <p class="muted small">{% if v.generated_at %}Adds pairs for newly ticked people and removes unticked ones. Pinned pairs keep their photos.{% else %}Tick some people, then make the deck.{% endif %}</p>
+      <div class="row">
+        <button type="button" class="btn primary" id="generate">{{ 'Update deck' if v.generated_at else 'Make deck' }}</button>
+        {% if v.generated_at %}<button type="button" class="btn" id="fresh" title="New photos everywhere except pinned pairs">{{ icon("shuffle") }} New photos</button>{% endif %}
+      </div>
+      <div id="progress" class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+    </section>
+
+    <details class="card opts" open>
+      <summary><h2>Card options</h2></summary>
+      <form id="options">
+        <fieldset class="modes">
+          <legend>A pair is</legend>
+          {% for k, x in v.kinds.items() %}
+          <label class="check"><input type="radio" name="pair_kind" value="{{ k }}" {% if v.options.pair_kind == k %}checked{% endif %}> <span>{{ x.label }} <small>{{ x.about }}</small></span></label>
+          {% endfor %}
+        </fieldset>
+        <label>Pairs <select name="pairs">
+          <option value="">One per person ticked</option>
+          {% for n in range(v.limits[0], v.limits[1] + 1) %}<option value="{{ n }}" {% if v.options.pairs == n %}selected{% endif %}>{{ n }} pairs ({{ 2 * n }} cards)</option>{% endfor %}
+        </select></label>
+        <label>Size <select name="size">
+          <option value="square" {% if v.options.size == 'square' %}selected{% endif %}>Square 63.5 mm (2.5")</option>
+          <option value="poker" {% if v.options.size == 'poker' %}selected{% endif %}>Poker 63.5 × 88.9 mm</option>
+        </select></label>
+        <label class="check"><input type="checkbox" name="show_names" {% if v.options.show_names %}checked{% endif %}> Names on the photos <small class="muted">(easier)</small></label>
+        <label class="check"><input type="checkbox" name="show_years" {% if v.options.show_years %}checked{% endif %}> Year taken on "then and now" photos</label>
+        <label class="check"><input type="checkbox" name="rules_card" {% if v.options.rules_card %}checked{% endif %}> Rules card</label>
+        <label>Back <select name="back_style">
+          <option value="pattern" {% if v.options.back_style == 'pattern' %}selected{% endif %}>Pattern with the title</option>
+          <option value="photo" {% if v.options.back_style == 'photo' %}selected{% endif %} {% if not v.options.back_photo %}disabled{% endif %}>Photo (click the back card to choose)</option>
+        </select></label>
+        <div class="row back-row">
+          <label>Name card colour <input type="color" name="colour" value="{{ v.options.colour }}"></label>
+          <label>Back colour <input type="color" name="back_colour" value="{{ v.options.back_colour }}"></label>
+        </div>
+        <label>Title on the back <input name="back_title" maxlength="60" value="{{ v.options.back_title }}"></label>
+        <p class="muted small">Changing what a pair is, or the number of pairs, takes effect when you update the deck.</p>
+        <button class="btn">Save options</button>
+      </form>
+    </details>
+  </aside>
+</div>
+
+<dialog id="card-dlg" class="card-dlg">
+  <form method="dialog" class="picker-head">
+    <h2 class="cd-title"></h2>
+    <button class="btn small" value="cancel">Close</button>
+  </form>
+  <div class="cd-body">
+    <div class="cd-preview">
+      <span class="frame card-frame" data-w="{{ card_w }}" style="aspect-ratio: {{ card_w }} / {{ card_h }}">
+        <iframe style="width: {{ card_w }}px; height: {{ card_h }}px" title="Card preview" tabindex="-1"></iframe>
+      </span>
+    </div>
+    <div class="cd-side">
+      <div class="cd-face">
+        <p class="muted small cd-note"></p>
+        <div class="row cd-acts">
+          <button type="button" class="mini" data-cycle title="Next photo of the same person">{{ icon("cycle") }} Next photo</button>
+          <button type="button" class="mini pin" data-pin>{{ icon("pin") }} <span>Pin pair</span></button>
+          <button type="button" class="mini" data-adjust title="Move and zoom the photo">{{ icon("move") }} Move &amp; zoom</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn small" data-add-pair>+ Another pair for this person</button>
+          <button type="button" class="mini danger" data-delete-pair>{{ icon("trash") }} Remove pair</button>
+        </div>
+      </div>
+      <div class="cd-back">
+        <p class="muted small">Choose a photo for the back of every card, or keep the pattern.</p>
+        <button type="button" class="btn small" data-pattern>Use the pattern</button>
+      </div>
+      <div class="cd-photos">
+        <h3>Photos of <span class="cd-who"></span></h3>
+        <div class="tabs"></div>
+        <ul class="cands"></ul>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="adjust" class="adjust">
+  <form method="dialog" class="picker-head">
+    <h2>Adjust photo <span class="slot"></span></h2>
+    <button class="btn small" value="cancel">Cancel</button>
+  </form>
+  <p class="muted hint">Drag to move the photo on the card. Scroll or use the slider to zoom in on a face.</p>
+  <div class="adj-stage"><div class="adj-box"><img alt="" draggable="false"></div></div>
+  <div class="row adj-controls">
+    <label class="zoom">Zoom <input type="range" min="1" max="3" step="0.01" value="1"> <output>1.0×</output></label>
+    <button type="button" class="btn" data-reset>Reset</button>
+    <button type="button" class="btn primary" data-save>Save</button>
+  </div>
+</dialog>
+{% endblock %}
+{% block script %}<script>Pages.pairs({{ v|tojson }});</script>{% endblock %}

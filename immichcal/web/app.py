@@ -115,6 +115,35 @@ class YearsTileIn(BaseModel):
     crop: dict[str, float] | None = None
 
 
+class BdayIn(BaseModel):
+    person: str
+    name: str | None = None
+
+
+class BdayOptionsIn(BaseModel):
+    name: str | None = None
+    person: str | None = None
+    size: str | None = None
+    design: str | None = None
+    message: str | None = None
+    inside_photo: bool | None = None
+    credit: bool | None = None
+    colour: str | None = None
+    age: int | None = None
+    copies: int | None = None
+
+
+class BdaySlotIn(BaseModel):
+    asset: str | None = None
+    label: str | None = None
+    crop: dict[str, float] | None = None
+
+
+class BdayExportIn(BaseModel):
+    offset_x: float = 0.0
+    offset_y: float = 0.0
+
+
 class YearsExportIn(BaseModel):
     layout: str = "home"
     paper: str | None = None
@@ -196,6 +225,9 @@ class DeckOptionsIn(BaseModel):
     title_card: bool | None = None
     rules_card: bool | None = None
     codes: bool | None = None
+    pair_kind: str | None = None       # Pairs
+    pairs: int | None = None
+    show_years: bool | None = None
     back_style: str | None = None
     back_colour: str | None = None
     back_title: str | None = None
@@ -222,6 +254,7 @@ class DeckCardIn(BaseModel):
     stats: dict[str, float | None] | None = None   # a value locks it; null unlocks it
     good_at: list[str] | None = None
     super: bool | None = None
+    year: int | None = None    # Pairs: the year the chosen photo was taken
 
 
 class TrumpsCategoriesIn(BaseModel):
@@ -490,6 +523,55 @@ def create_app(service: Service | None = None) -> FastAPI:
     def perpetual_poster(pid: str, bare: bool = False):
         return svc.perpetual_poster_html(pid, bare=bare)
 
+    # -- birthday cards ----------------------------------------------------- #
+    @app.get("/api/birthdays/upcoming")
+    def upcoming(days: int = 60):
+        return svc.upcoming_birthdays(max(1, min(days, 366)))
+
+    @app.post("/api/bday")
+    def bday_create(body: BdayIn):
+        return JSONResponse(svc.create_bday(body.person, body.name), status_code=201)
+
+    @app.get("/api/bday/{pid}")
+    def bday(pid: str):
+        return svc.bday_view(pid)
+
+    @app.put("/api/bday/{pid}")
+    def bday_update(pid: str, body: BdayOptionsIn):
+        return svc.update_bday(pid, body.model_dump(exclude_unset=True))
+
+    @app.delete("/api/bday/{pid}")
+    def bday_delete(pid: str):
+        svc.delete_bday(pid)
+        return {"ok": True}
+
+    @app.post("/api/bday/{pid}/generate")
+    def bday_generate(pid: str, body: GenerateIn | None = None):
+        job, started = svc.start_bday_generate(pid, fresh=bool(body and body.fresh))
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.get("/api/bday/{pid}/slots/{slot}/candidates")
+    def bday_candidates(pid: str, slot: str):
+        return svc.bday_candidates(pid, slot)
+
+    @app.put("/api/bday/{pid}/slots/{slot}")
+    def bday_slot(pid: str, slot: str, body: BdaySlotIn):
+        return svc.set_bday_slot(pid, slot, body.model_dump(exclude_unset=True))
+
+    @app.post("/api/bday/{pid}/export")
+    def bday_export(pid: str, body: BdayExportIn | None = None):
+        b = body or BdayExportIn()
+        job, started = svc.start_bday_export(pid, (b.offset_x, b.offset_y))
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.get("/bday/{pid}/panel/{which}", response_class=HTMLResponse)
+    def bday_panel(pid: str, which: str):
+        return svc.bday_panel_html(pid, which)
+
+    @app.get("/bday/{pid}/print", response_class=HTMLResponse)
+    def bday_print(pid: str):
+        return svc.bday_html(pid)
+
     # -- through the years -------------------------------------------------- #
     @app.post("/api/years")
     def years_create(body: YearsIn):
@@ -592,10 +674,14 @@ def create_app(service: Service | None = None) -> FastAPI:
 
     @app.post("/api/decks/{deck_id}/cards")
     def trumps_add(deck_id: str, body: TrumpsAddIn):
+        if svc.decks.load(deck_id)["kind"] == "pairs":
+            return svc.add_pairs_pair(deck_id, body.person)
         return svc.add_trumps_card(deck_id, body.person)
 
     @app.delete("/api/decks/{deck_id}/cards/{cid}")
     def trumps_delete(deck_id: str, cid: str):
+        if svc.decks.load(deck_id)["kind"] == "pairs":
+            return svc.delete_pairs_pair(deck_id, cid)
         return svc.delete_trumps_card(deck_id, cid)
 
     @app.put("/api/decks/{deck_id}/cards/{cid}/place")

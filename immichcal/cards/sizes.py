@@ -26,6 +26,7 @@ CARD_SIZES = {
     "poker": CardSize("poker", "Poker 63.5 × 88.9 mm (2.5 × 3.5\")", 63.5, 88.9),
     "bridge": CardSize("bridge", "Bridge 57.2 × 88.9 mm (2.25 × 3.5\")", 57.15, 88.9),
     "trump": CardSize("trump", "Trumps 62 × 100 mm", 62.0, 100.0),
+    "square": CardSize("square", "Square 63.5 × 63.5 mm (2.5 × 2.5\")", 63.5, 63.5),
 }
 
 PAPERS = {

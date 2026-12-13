@@ -31,17 +31,20 @@ FORMAT_CHOICES = {"a4": "A4 portrait (one page per month)",
 DECK_MODES = {"duplex": "double-sided", "fronts": "fronts only", "fold": "fold and glue"}
 
 
+SIZE_WORDS = {"trump": "Trumps 62 × 100 mm", "square": "square 63.5 mm"}
+
+
 def deck_export_label(kind):
     """'home-a4-duplex' -> 'Home print, A4, double-sided'; 'printer-poker' -> 'Printer PDF, poker'."""
     parts = kind.split("-")
     if parts[0] == "home" and len(parts) == 3:
         return f"Home print, {PAPERS.get(parts[1], (parts[1],))[0]}, {DECK_MODES.get(parts[2], parts[2])}"
     if parts[0] == "printer" and len(parts) == 2:
-        return f"Printer PDF, {'Trumps 62 × 100 mm' if parts[1] == 'trump' else parts[1]}"
+        return f"Printer PDF, {SIZE_WORDS.get(parts[1], parts[1])}"
     if parts[0] == "leaflet":
         return "Rules leaflet, A4"
     if parts[0] == "images" and len(parts) == 2:
-        return f"Card images (ZIP), {'Trumps 62 × 100 mm' if parts[1] == 'trump' else parts[1]}"
+        return f"Card images (ZIP), {SIZE_WORDS.get(parts[1], parts[1])}"
     if parts[0] == "stats":
         return "Stats (CSV)"
     return kind
@@ -77,14 +80,29 @@ def register_pages(app, svc):
         s = svc.settings.public()
         if not (s["immich_url"] and s["has_key"]):
             return RedirectResponse("/settings", status_code=303)
-        people = []
+        people, everyone, upcoming = [], [], []
         try:
-            people = svc.years_people()
+            everyone, upcoming = svc.bday_people(), svc.upcoming_birthdays()
+            people = [p for p in everyone if p["born"]]
         except (ImmichError, NotConfigured):
             pass
         return page(request, "home.html", "home", calendars=svc.recent_calendars(),
                     decks=svc.list_decks(), perpetual=svc.list_perpetual(),
-                    years=svc.list_years(), people=people)
+                    years=svc.list_years(), bday=svc.list_bday(), people=people,
+                    everyone=everyone, upcoming=upcoming)
+
+    @app.get("/bday/{pid}", response_class=HTMLResponse, include_in_schema=False)
+    def bday_page(request: Request, pid: str):
+        try:
+            v = svc.bday_view(pid)
+        except KeyError:
+            return RedirectResponse("/", status_code=303)
+        everyone, error = [], None
+        try:
+            everyone = svc.bday_people()
+        except (ImmichError, NotConfigured) as e:
+            error = immich_error(e)
+        return page(request, "bday.html", "home", v=v, error=error, everyone=everyone)
 
     @app.get("/years/{pid}", response_class=HTMLResponse, include_in_schema=False)
     def years_page(request: Request, pid: str):
@@ -201,6 +219,17 @@ def register_pages(app, svc):
         size = CARD_SIZES[v["options"]["size"]]
         px = 96 / 25.4
         in_deck = set(v["people"])
+        if v["kind"] == "pairs":
+            per_person = {}
+            for p in v["pairs"]:
+                per_person[p["person"]] = per_person.get(p["person"], 0) + 1
+            return page(request, "pairs.html", "cards", v=v, error=error,
+                        people=choices["people"], groups=choices["groups"],
+                        picked=[p for p in choices["people"] if p["id"] in in_deck],
+                        per_person=per_person,
+                        card_w=round(size.w * px), card_h=round(size.h * px),
+                        papers={k: p[0] for k, p in PAPERS.items()}, modes=MODES,
+                        export_label=deck_export_label)
         if v["kind"] == "trumps":
             per_person = {}
             for c in v["cards"]:

@@ -16,6 +16,10 @@
     <b>Through the years</b>
     <span>A poster of one person with a photo for every year of their life, for a milestone birthday.</span>
   </a></li>
+  <li><a class="make" href="#new-bday" data-new-bday>
+    <b>Birthday card</b>
+    <span>A folded card to print at home: their age over a collage, then and now, or one favourite photo.</span>
+  </a></li>
   <li><a class="make" href="/cards">
     <b>Playing cards</b>
     <span>A 52-card deck with two jokers and a photo on every card.</span>
@@ -43,14 +47,37 @@
   <button class="btn primary">Create</button>
 </form>
 
+<form class="card new-perp" id="new-bday" hidden>
+  <h2>New birthday card</h2>
+  <label>Who is it for?
+    <select name="person" required>
+      <option value="">Choose a person…</option>
+      {% for p in everyone %}<option value="{{ p.id }}">{{ p.name }}{% if not p.born %} (no date of birth){% endif %}</option>{% endfor %}
+    </select></label>
+  <button class="btn primary">Create</button>
+</form>
+
+{% if upcoming %}
+<h2>Upcoming birthdays</h2>
+<ul class="upcoming">
+  {% for u in upcoming %}
+  <li><img src="{{ u.face_url }}" alt="" loading="lazy"><span><b>{{ u.name }}</b><small>{{ u.when }} · turns {{ u.age }}</small></span>
+    <button type="button" class="btn small" data-card-for="{{ u.id }}">Make a card</button></li>
+  {% endfor %}
+</ul>
+{% endif %}
+
 <h2>Recent</h2>
-{% if calendars or decks or perpetual or years %}
+{% if calendars or decks or perpetual or years or bday %}
 <ul class="recent">
   {% for c in calendars %}
   <li><a href="/calendar/{{ c.year }}"><b>Birthday calendar {{ c.year }}</b><small>{{ c.title }}{% if c.finalized %} · finalised{% endif %}</small></a></li>
   {% endfor %}
   {% for p in perpetual %}
   <li><a href="/perpetual/{{ p.id }}"><b>{{ p.name }}</b><small>Perpetual birthday calendar · {{ 'ready' if p.generated else 'not made yet' }}</small></a></li>
+  {% endfor %}
+  {% for b in bday %}
+  <li><a href="/bday/{{ b.id }}"><b>{{ b.name }}</b><small>Birthday card · {{ 'ready' if b.generated else 'not made yet' }}</small></a></li>
   {% endfor %}
   {% for y in years %}
   <li><a href="/years/{{ y.id }}"><b>{{ y.name }}</b><small>Through the years{% if y.person %} · {{ y.person }}{% endif %} · {{ 'ready' if y.generated else 'not made yet' }}</small></a></li>
