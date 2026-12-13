@@ -6,6 +6,9 @@ Two layouts:
   collage, a caption, and the days 1-31 in a 7-wide grid with no weekday heading.
 - A one-page poster (A3 landscape): twelve month columns, one row per day, with the
   faces and names on their days.
+- A4 / A3 Double, for print services (wire-bound, landscape): a cover, then each month's
+  photo page above its days page, then a back cover: the yearly calendar's printer layout
+  (render_double.py) with the perpetual days.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ import html
 
 from .dates import MONTHS, ordinal
 from .render import ACCENTS, BASE_CSS, FONT_IMPORT, day_cell_birthdays, photo_img
+from .render_double import _css as double_css
 
 # Days in each month on a calendar that hangs every year: February keeps the 29th.
 DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -76,6 +80,48 @@ def by_month(people):
     return out
 
 
+def _cover(title, months, faces, show_years):
+    esc = html.escape
+    figs = []
+    for m in range(1, 13):
+        for p in months[m]:
+            if p["id"] not in faces:
+                continue
+            figs.append(f"<figure style='--c:{ACCENTS[m - 1]}'><img src='{faces[p['id']]}' alt=''>"
+                        f"<figcaption>{esc(p['name'])}<small>{p['born'].day} {MONTHS[m - 1][:3]}"
+                        f"{esc(_born(p, show_years))}</small></figcaption></figure>")
+    return (f"<section class='page cover' data-m='0'><h1>{esc(title)}</h1>"
+            f"<div class='yr'>Birthdays</div><div class='ring'>{''.join(figs)}</div></section>")
+
+
+def _collage(photos):
+    n = len(photos)
+    if not n:
+        return "<div class='collage empty'>No photos found for this month</div>"
+    cls = f"c{n}" if 1 <= n <= 6 else "cN"
+    return f"<div class='collage {cls}'>" + "".join(photo_img(p) for p in photos) + "</div>"
+
+
+def _days(m, people, faces, show_years):
+    """The head, caption and 1-31 grid of one month (no weekdays)."""
+    day_people = {}
+    for p in people:
+        day_people.setdefault(p["born"].day, []).append(p)
+    cells = []
+    for d in range(1, DAYS[m - 1] + 1):
+        ppl = day_people.get(d, [])
+        inner = f"<span class='n'>{d}</span>"
+        if ppl:
+            if show_years and len(ppl) == 1:
+                inner += f"<span class='yr'>{ppl[0]['born'].year}</span>"
+            inner += day_cell_birthdays(ppl, faces)
+        cells.append(f"<div class='day{' bd' if ppl else ''}'>{inner}</div>")
+    while len(cells) % 7:
+        cells.append("<div class='day blank'></div>")
+    head = f"<div class='head'><h1>{MONTHS[m - 1]}</h1><span class='note'>Birthdays</span></div>"
+    return head, f"<div class='caption'>{caption(people, show_years)}</div><div class='grid perp'>{''.join(cells)}</div>"
+
+
 def render_pages(title, people, faces, photos, show_years=True, cover=True, font_css=None):
     """A4 pages. people: {id: {"id", "name", "born"}}; faces: {id: src};
     photos: {month: [src or (src, css)]}."""
@@ -85,43 +131,32 @@ def render_pages(title, people, faces, photos, show_years=True, cover=True, font
            f"<title>{esc(title)}</title><style>{css}</style></head><body>"]
     months = by_month(people)
     if cover:
-        figs = []
-        for m in range(1, 13):
-            for p in months[m]:
-                if p["id"] not in faces:
-                    continue
-                figs.append(f"<figure style='--c:{ACCENTS[m - 1]}'><img src='{faces[p['id']]}' alt=''>"
-                            f"<figcaption>{esc(p['name'])}<small>{p['born'].day} {MONTHS[m - 1][:3]}"
-                            f"{esc(_born(p, show_years))}</small></figcaption></figure>")
-        out.append(f"<section class='page cover' data-m='0'><h1>{esc(title)}</h1>"
-                   f"<div class='yr'>Birthdays</div><div class='ring'>{''.join(figs)}</div></section>")
+        out.append(_cover(title, months, faces, show_years))
+    for m in range(1, 13):
+        head, days = _days(m, months[m], faces, show_years)
+        out.append(f"<section class='page' data-m='{m}' style='--accent:{ACCENTS[m - 1]}'>"
+                   f"{head}{_collage(photos.get(m) or [])}{days}</section>")
+    out.append("</body></html>")
+    return "".join(out)
+
+
+def render_double(title, people, faces, photos, show_years=True, fmt="a4-double", font_css=None, bleed=0):
+    """A4 / A3 Double for print services: 26 landscape pages in the order they ask for
+    (front cover, photo page + days page for each month, back cover), with bleed (mm)."""
+    esc = html.escape
+    css = double_css(fmt, font_css, bleed) + PERPETUAL_CSS + ".days .grid.perp { grid-template-rows: none; }"
+    out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
+           f"<title>{esc(title)}</title><style>{css}</style></head><body class='double {fmt}'>"]
+    months = by_month(people)
+    out.append(_cover(title, months, faces, show_years))
     for m in range(1, 13):
         accent = ACCENTS[m - 1]
-        ph = photos.get(m) or []
-        n = len(ph)
-        cls = f"c{n}" if 1 <= n <= 6 else "cN"
-        collage = (f"<div class='collage {cls}'>" + "".join(photo_img(p) for p in ph) + "</div>" if n
-                   else "<div class='collage empty'>No photos found for this month</div>")
-        day_people = {}
-        for p in months[m]:
-            day_people.setdefault(p["born"].day, []).append(p)
-        cells = []
-        for d in range(1, DAYS[m - 1] + 1):
-            ppl = day_people.get(d, [])
-            inner = f"<span class='n'>{d}</span>"
-            if ppl:
-                if show_years and len(ppl) == 1:
-                    inner += f"<span class='yr'>{ppl[0]['born'].year}</span>"
-                inner += day_cell_birthdays(ppl, faces)
-            cells.append(f"<div class='day{' bd' if ppl else ''}'>{inner}</div>")
-        while len(cells) % 7:
-            cells.append("<div class='day blank'></div>")
-        out.append(
-            f"<section class='page' data-m='{m}' style='--accent:{accent}'>"
-            f"<div class='head'><h1>{MONTHS[m - 1]}</h1><span class='note'>Birthdays</span></div>"
-            f"{collage}<div class='caption'>{caption(months[m], show_years)}</div>"
-            f"<div class='grid perp'>{''.join(cells)}</div></section>")
-    out.append("</body></html>")
+        head, days = _days(m, months[m], faces, show_years)
+        out.append(f"<section class='page photo' data-m='{m}' style='--accent:{accent}'>"
+                   f"{_collage(photos.get(m) or [])}</section>")
+        out.append(f"<section class='page days' data-m='{m}' style='--accent:{accent}'>{head}{days}</section>")
+    out.append(f"<section class='page back' data-m='13'><div class='t'>{esc(title)}</div>"
+               f"<div class='y'>Birthdays</div></section></body></html>")
     return "".join(out)
 
 

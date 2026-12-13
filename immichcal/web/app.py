@@ -510,6 +510,10 @@ def create_app(service: Service | None = None) -> FastAPI:
     def perpetual_pin(pid: str, month: int, body: PerpetualPinIn):
         return svc.pin_perpetual_photo(pid, month, body.asset, body.pinned)
 
+    @app.get("/perpetual/{pid}/double", response_class=HTMLResponse)
+    def perpetual_double(pid: str, fmt: str = "a4-double"):
+        return svc.perpetual_double_html(pid, fmt)
+
     @app.post("/api/perpetual/{pid}/export")
     def perpetual_export(pid: str, body: PerpetualExportIn | None = None):
         job, started = svc.start_perpetual_export(pid, (body or PerpetualExportIn()).layout)

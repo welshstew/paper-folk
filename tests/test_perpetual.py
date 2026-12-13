@@ -7,7 +7,7 @@ from pypdf import PdfReader
 from test_web import KEY, make_client, mock, paths  # noqa: F401  (fixtures)
 
 from immichcal.pdf import find_browser
-from immichcal.render_perpetual import DAYS, by_month, caption, render_pages, render_poster
+from immichcal.render_perpetual import DAYS, by_month, caption, render_double, render_pages, render_poster
 
 
 def person(pid, name, born):
@@ -45,6 +45,18 @@ def test_caption_and_grouping():
     assert [p["name"] for p in months[3]] == ["Alice Smith", "Bob <Smith>"]
     assert caption(months[3], False).startswith("Birthdays: <b>Alice Smith</b> on the 14th and")
     assert caption([], True) == ""
+
+
+def test_double_pages_for_print_services():
+    faces = {k: f"/f/{k}" for k in PEOPLE}
+    doc = render_double("Birthdays", PEOPLE, faces, {3: ["/p/1.jpg"]}, fmt="a3-double", bleed=3)
+    # Front cover, then photo + days for each month, then the back cover: 26 pages.
+    kinds = [x.split("'")[0] for x in doc.split("<section class='page ")[1:]]
+    assert kinds == ["cover"] + ["photo", "days"] * 12 + ["back"]
+    assert "size: 426mm 303mm" in doc  # A3 landscape plus 3 mm bleed each side
+    feb = doc.split("<section class='page days' data-m='2'")[1].split("<section")[0]  # February's days
+    assert ">29</span>" in feb and ">30</span>" not in feb and "Mon" not in doc
+    assert "Bob &lt;Smith&gt;" in doc and "/p/1.jpg" in doc
 
 
 def test_poster_has_twelve_columns_and_31_rows():
@@ -118,7 +130,9 @@ def test_make_edit_and_view(app):
     assert "What would you like to print?" in c.get("/").text
     assert "Smith Birthdays" in c.get("/").text
     html = c.get(f"/perpetual/{pid}").text
-    assert "Pages.perpetual(" in html and "A3 poster PDF" in html
+    assert "Pages.perpetual(" in html and "A3 poster PDF" in html and "YouLovePrint" in html
+    assert "class='page days'" in c.get(f"/perpetual/{pid}/double").text
+    assert c.get(f"/perpetual/{pid}/double?fmt=b5").status_code == 400
     assert c.get("/perpetual/000000000000", follow_redirects=False).status_code == 303
     assert c.delete(f"/api/perpetual/{pid}").status_code == 200
     assert c.get(f"/api/perpetual/{pid}").status_code == 404
@@ -141,4 +155,13 @@ def test_pdfs(app):
     box = pdf.pages[0].mediabox
     assert round(float(box.width) / 72 * 25.4) == 420 and round(float(box.height) / 72 * 25.4) == 297
     assert sorted(e["kind"] for e in c.get(f"/api/perpetual/{pid}").json()["exports"]) == ["a4", "poster"]
+    # Print services: 26 A4 landscape pages with 3 mm bleed.
+    job = run(c, svc, f"/api/perpetual/{pid}/export", {"layout": "doxzoo-a4-double"})
+    assert job["status"] == "done", job
+    pdf = PdfReader(svc.export_path(job["result"]["files"][0]))
+    box = pdf.pages[0].mediabox
+    assert len(pdf.pages) == 26
+    assert (round(float(box.width) / 72 * 25.4), round(float(box.height) / 72 * 25.4)) == (303, 216)
+    assert "Doxzoo A4" in c.get(f"/perpetual/{pid}").text
+    assert c.post(f"/api/perpetual/{pid}/export", json={"layout": "vistaprint-a4-double"}).status_code == 400
     assert c.get(f"/exports/{name}").status_code == 200

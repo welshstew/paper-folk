@@ -25,7 +25,18 @@ A birthday calendar that never goes out of date: twelve months with the days 1â€
 | --- | --- |
 | **A4 PDF** | A cover (optional) and one page per month, at actual size |
 | **A3 poster PDF** | All twelve months on one A3 landscape page, with faces on their days |
+| **YouLovePrint / Doxzoo PDF** | A wire-bound wall calendar from a print service, A4 or A3 landscape |
 
 ![The one-page poster](images/perpetual-poster.jpg)
 
 Print at **100% / actual size**. The A3 poster prints on any A3 printer or at a print shop.
+
+### A wire-bound calendar from a print service
+
+Like the yearly calendar's Double layout: each month's photos hang above the wire, with that month's days below. The PDF has 26 landscape pages in the order the printers ask for (front cover, then a photo page and a days page for each month, then the back cover), a 3&nbsp;mm bleed, 20&nbsp;mm kept clear at the wire, and fonts embedded. Click **See the pages** to look through them first.
+
+- **YouLovePrint:** Calendars â†’ Wall Calendars, A4 or A3 **landscape**, **26 pages**, wiro at the top. Upload the PDF and check the proof.
+- **Doxzoo:** Calendar Printing, A4 or A3 **landscape**, **double sided (2 pages per month)**, wire on the top edge, 26 pages.
+- **Vistaprint** isn't offered: its calendars are made in its own studio with one year's dates.
+
+The cover is always included here, because the printers need 26 pages.

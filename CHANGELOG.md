@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Perpetual birthday calendar from a print service:** YouLovePrint and Doxzoo PDFs (A4 or A3 landscape, wire-bound), with each month's photos above its days, 3 mm bleed and 20 mm clear at the wire, like the yearly calendar's Double layout. **See the pages** shows them first.
 - **Through the years: faces framed for you.** Each photo is zoomed and moved so the person's face sits in the middle of its tile at about the same size every year, using the faces Immich found. Needs the optional `face.read` permission on the API key; without it the page says what to add. Photos moved by hand stay put, and **Frame the faces again** reframes the rest.
 - **AI looks for Pairs and birthday cards:** the same AI services as the calendar and decks can restyle a Pairs card (Cartoon, Storybook, Pop art, Pencil sketch) or the photos on a birthday card (Superhero, Pirate, Party, Oil painting, Cartoon), one at a time or all at once. You can go back to the original photo at any time.
 - **Birthday cards:** a photo dated before the person was born no longer shows a negative age in the photo picker.

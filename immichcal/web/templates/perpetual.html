@@ -89,6 +89,38 @@
           <button type="button" class="btn" data-export="poster">A3 poster PDF</button>
         </div>
       </div>
+
+      <h3>Print services: a wire-bound calendar</h3>
+      <p class="muted small">Like the yearly calendar's Double layout: each month's photos hang above the wire, with that month's days below.
+        26 landscape pages (front cover, photo page and days page for each month, back cover), with a 3&nbsp;mm bleed,
+        20&nbsp;mm kept clear at the wire and fonts embedded. <a href="{{ v.double_url }}" target="_blank" rel="noopener">See the pages</a></p>
+      <div class="printers">
+        <div>
+          <h3>YouLovePrint</h3>
+          <div class="row">
+            <button type="button" class="btn" data-export="youloveprint-a4-double">A4 landscape PDF</button>
+            <button type="button" class="btn" data-export="youloveprint-a3-double">A3 landscape PDF</button>
+          </div>
+          <ol class="steps">
+            <li>On youloveprint.co.uk open <b>Calendars → Wall Calendars</b>.</li>
+            <li>Choose the size to match the PDF (A4 or A3 <b>landscape</b>) and <b>26 pages</b>. Binding is wiro at the top.</li>
+            <li>Upload the PDF and check the digital proof: each photo page should hang above the wire with its days page below.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Doxzoo</h3>
+          <div class="row">
+            <button type="button" class="btn" data-export="doxzoo-a4-double">A4 landscape PDF</button>
+            <button type="button" class="btn" data-export="doxzoo-a3-double">A3 landscape PDF</button>
+          </div>
+          <ol class="steps">
+            <li>On doxzoo.com open <b>Calendar Printing</b> and upload the PDF.</li>
+            <li>Choose A4 or A3 <b>landscape</b>, <b>double sided (2 pages per month)</b>, wire bound on the top edge, 26 pages.</li>
+            <li>Use the online preview to check the photo and days pages pair up before ordering.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="muted small">Vistaprint isn't here: its calendars are designed in its own studio with a year's dates, so it can't print a calendar without them.</p>
       <div id="ex-progress" class="progress" hidden><div class="bar indeterminate"><span></span></div><p class="msg"></p></div>
     </section>
 
@@ -98,7 +130,7 @@
       <thead><tr><th>File</th><th>Type</th><th>Size</th><th></th></tr></thead>
       <tbody>
       {% for e in v.exports %}
-      <tr><td><code>{{ e.name }}</code></td><td>{{ 'A3 poster' if e.kind == 'poster' else 'A4 pages' }}</td><td>{{ '%.1f'|format(e.size / 1e6) }} MB</td>
+      <tr><td><code>{{ e.name }}</code></td><td>{{ {'poster': 'A3 poster', 'a4': 'A4 pages', 'youloveprint-a4-double': 'YouLovePrint A4', 'youloveprint-a3-double': 'YouLovePrint A3', 'doxzoo-a4-double': 'Doxzoo A4', 'doxzoo-a3-double': 'Doxzoo A3'}.get(e.kind, e.kind) }}</td><td>{{ '%.1f'|format(e.size / 1e6) }} MB</td>
         <td><a class="btn small" href="{{ e.url }}" download>Download</a> <a class="btn small" href="{{ e.url }}" target="_blank" rel="noopener">Open</a></td></tr>
       {% endfor %}
       </tbody>
