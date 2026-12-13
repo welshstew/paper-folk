@@ -9,7 +9,11 @@ Stored in the deck file:
       "errors":   {card id: message},   (from the last run)
     }
 
-Images live in /config/ai/deck-<deck id>/<variant_id>.jpg. A chosen version replaces
+Images live in /config/ai/deck-<deck id>/<variant_id>.jpg.
+
+Birthday cards use the same code with scope "bday": the variants sit in the card's project
+file, the "cards" are its photo slots ("0", "1", … and "inside") and the images live in
+/config/ai/bday-<card id>/. A chosen version replaces
 the card's photo in previews and exports, but only while the card still shows the
 photo it was made from: pick another photo and the card shows that instead.
 "BACK" is the card back (its photo must be chosen first, then given a look).
@@ -56,6 +60,29 @@ CARD_PRESETS = {
          "black-and-white vintage copperplate engraving with fine cross-hatching. Keep every face "
          "recognisable."},
     ],
+    "pairs": [
+        {"key": "cartoon", "name": "Cartoon", "prompt": "Redraw this photo as a bright, friendly "
+         "cartoon illustration with clean outlines and flat colours, like a children's animated film "
+         "of your own design. " + KEEP},
+        {"key": "storybook", "name": "Storybook", "prompt": "Redraw this photo as a soft watercolour "
+         "illustration from a children's picture book, with gentle colours and paper texture. " + KEEP},
+        {"key": "pop", "name": "Pop art", "prompt": "Turn this photo into a bold pop-art print with "
+         "bright flat colours and halftone dots. " + KEEP},
+        {"key": "sketch", "name": "Pencil sketch", "prompt": "Redraw this photo as a detailed pencil "
+         "sketch on white paper. Keep every face recognisable."},
+    ],
+    "bday": [
+        {"key": "hero", "name": "Superhero", "prompt": "Give the person a bright original superhero "
+         "costume and cape of their own design, flying over their home town on a sunny day. " + KEEP},
+        {"key": "pirate", "name": "Pirate", "prompt": "Dress the person as a friendly pirate captain "
+         "with a hat and a parrot, on the deck of a ship in a sunny sea. " + KEEP},
+        {"key": "party", "name": "Party", "prompt": "Put the person in a party scene full of balloons, "
+         "bunting and confetti, with warm happy lighting. " + KEEP},
+        {"key": "painted", "name": "Oil painting", "prompt": "Turn this photo into a warm, loose oil "
+         "painting with visible brush strokes. Keep every face recognisable."},
+        {"key": "cartoon", "name": "Cartoon", "prompt": "Redraw this photo as a bright, friendly "
+         "cartoon illustration with clean outlines and flat colours. " + KEEP},
+    ],
     "back": [
         {"key": "deco", "name": "Art-deco pattern", "prompt": "Turn this photo into a symmetrical "
          "art-deco pattern for the back of a playing card, with gold lines and the main subject "
@@ -76,31 +103,54 @@ def _deck_ai(d):
 
 
 class DeckAIMixin:
-    """AI methods for decks (needs DeckMixin, AIMixin and TrumpsMixin on Service)."""
+    """AI methods for decks (needs DeckMixin, AIMixin and TrumpsMixin on Service), and,
+    with scope "bday", for birthday cards (needs BdayMixin)."""
 
-    def _ai_folder(self, deck_id):
-        return os.path.join(self.paths.config, "ai", f"deck-{deck_id}")
+    def _ai_folder(self, deck_id, scope="deck"):
+        return os.path.join(self.paths.config, "ai", f"{scope}-{deck_id}")
+
+    def _ai_load(self, scope, did):
+        return self._bday_store().load(did) if scope == "bday" else self.decks.load(did)
+
+    def _ai_save(self, scope, d):
+        (self._bday_store() if scope == "bday" else self.decks).save(d)
+
+    def _ai_lock(self, scope, did):
+        return self._bday_locked(did) if scope == "bday" else self._deck_locked(did)
+
+    def _ai_view(self, scope, did):
+        return self.bday_view(did) if scope == "bday" else self.deck_view(did)
 
     # -------------------------------------------------------------- read
-    def deck_ai_view(self, d):
-        """The "ai" part of a deck view: providers, presets and each card's versions."""
+    def deck_ai_view(self, d, scope="deck"):
+        """The "ai" part of a deck (or birthday card) view: providers, presets and each card's versions."""
         ai = _deck_ai(d)
         by_card = {}
         # The deck file is saved with sorted keys, so "seq" keeps the order they were made in.
         for vid, v in sorted(ai["variants"].items(), key=lambda kv: (kv[1]["created"], kv[1].get("seq", 0))):
             by_card.setdefault(v["card"], []).append(
-                {"id": vid, "asset": v["asset"], "url": f"/img/deck-ai/{d['id']}/{vid}",
-                 "thumb_url": f"/img/deck-ai/{d['id']}/{vid}?size=thumb",
+                {"id": vid, "asset": v["asset"], "url": f"/img/{scope}-ai/{d['id']}/{vid}",
+                 "thumb_url": f"/img/{scope}-ai/{d['id']}/{vid}?size=thumb",
                  "provider": v["provider"], "preset": v.get("preset"), "created": v["created"]})
-        kind = "trumps" if d["kind"] == "trumps" else "playing"
+        kind = d["kind"] if d["kind"] in ("trumps", "pairs", "bday") else "playing"
         return {"providers": self.ready_providers(),
                 "catalogue": {n: {k: m[k] for k in ("label", "where", "price")} for n, m in CATALOGUE.items()},
                 "presets": {"cards": CARD_PRESETS[kind], "back": CARD_PRESETS["back"]},
                 "variants": by_card, "chosen": ai["chosen"], "errors": ai["errors"]}
 
     def _card_asset(self, d, cid):
+        if d["kind"] == "bday":
+            if cid == "inside":
+                return (d.get("inside") or {}).get("asset") if d["options"].get("inside_photo") else None
+            if not cid.isdigit() or int(cid) >= len(d["slots"]):
+                raise KeyError("No such photo on this card")
+            return d["slots"][int(cid)].get("asset")
         if cid == "BACK":
             return d["options"].get("back_photo")
+        if d["kind"] == "pairs":
+            from .pairs import split_cid
+            p, side = split_cid(d, cid, name_card_ok=True)
+            return (p.get(side) or {}).get("asset")
         if d["kind"] == "trumps":
             for c in d["tcards"]:
                 if c["id"] == cid:
@@ -119,10 +169,10 @@ class DeckAIMixin:
         return vid if v and v["asset"] == asset else None
 
     # -------------------------------------------------------------- generate
-    def start_deck_ai(self, deck_id, cards, prompt, provider, variants=1, preset=None):
-        d = self.decks.load(deck_id)
+    def start_deck_ai(self, deck_id, cards, prompt, provider, variants=1, preset=None, scope="deck"):
+        d = self._ai_load(scope, deck_id)
         if not d.get("generated_at"):
-            raise ValueError("Make the deck first")
+            raise ValueError("Make the card first" if scope == "bday" else "Make the deck first")
         prompt = (prompt or "").strip()
         if not 3 <= len(prompt) <= 2000:
             raise ValueError("Write a prompt describing the change (up to 2000 characters).")
@@ -140,16 +190,17 @@ class DeckAIMixin:
             if asset:
                 todo.append((cid, asset))
         if not todo:
-            raise ValueError("None of those cards has a photo yet.")
+            raise ValueError("None of those has a photo yet.")
         self.ai_provider(provider)  # fail fast if it isn't set up
-        return self.jobs.submit("deck-ai", f"deck:{deck_id}", lambda job: self._deck_ai_run(
-            job, deck_id, todo, prompt, provider, variants, preset))
+        return self.jobs.submit(f"{scope}-ai", f"{scope}:{deck_id}", lambda job: self._deck_ai_run(
+            job, deck_id, todo, prompt, provider, variants, preset, scope))
 
-    def _deck_ai_run(self, job, deck_id, todo, prompt, provider_name, variants, preset):
+    def _deck_ai_run(self, job, deck_id, todo, prompt, provider_name, variants, preset, scope="deck"):
         provider = self.ai_provider(provider_name)
         meta = CATALOGUE[provider_name]
         api = self.api()
-        folder = self._ai_folder(deck_id)
+        what = "photo" if scope == "bday" else "card"
+        folder = self._ai_folder(deck_id, scope)
         os.makedirs(folder, exist_ok=True)
         errors, made = {}, 0
         total = len(todo) * variants
@@ -165,7 +216,7 @@ class DeckAIMixin:
             first = None
             for _ in range(variants):
                 done += 1
-                job.update(f"Asking {meta['label']} for card {n} of {len(todo)}… ({done}/{total})",
+                job.update(f"Asking {meta['label']} for {what} {n} of {len(todo)}… ({done}/{total})",
                            done - 1, total)
                 try:
                     out = provider.edit(src[0], prompt)
@@ -180,8 +231,8 @@ class DeckAIMixin:
                 jpeg, _size = fit_jpeg(out, 4096, quality=92)
                 with open(os.path.join(folder, f"{vid}.jpg"), "wb") as f:
                     f.write(jpeg)
-                with self._deck_locked(deck_id):
-                    d = self.decks.load(deck_id)
+                with self._ai_lock(scope, deck_id):
+                    d = self._ai_load(scope, deck_id)
                     ai = _deck_ai(d)
                     ai["variants"][vid] = {
                         "card": cid, "asset": asset, "file": f"{vid}.jpg", "provider": provider_name,
@@ -191,19 +242,19 @@ class DeckAIMixin:
                     if first is None:  # show the first new version straight away
                         first = vid
                         ai["chosen"][cid] = vid
-                    self.decks.save(d)
+                    self._ai_save(scope, d)
                 made += 1
-        with self._deck_locked(deck_id):
-            d = self.decks.load(deck_id)
+        with self._ai_lock(scope, deck_id):
+            d = self._ai_load(scope, deck_id)
             _deck_ai(d)["errors"] = errors
-            self.decks.save(d)
+            self._ai_save(scope, d)
         job.update("Finished", total, total)
         return {"made": made, "failed": len(errors), "errors": errors}
 
     # -------------------------------------------------------------- choose / delete
-    def choose_deck_variant(self, deck_id, cid, vid=None):
-        with self._deck_locked(deck_id):
-            d = self.decks.load(deck_id)
+    def choose_deck_variant(self, deck_id, cid, vid=None, scope="deck"):
+        with self._ai_lock(scope, deck_id):
+            d = self._ai_load(scope, deck_id)
             ai = _deck_ai(d)
             if vid:
                 v = ai["variants"].get(vid)
@@ -212,12 +263,12 @@ class DeckAIMixin:
                 ai["chosen"][cid] = vid
             else:
                 ai["chosen"].pop(cid, None)
-            self.decks.save(d)
-            return self.deck_view(deck_id)
+            self._ai_save(scope, d)
+        return self._ai_view(scope, deck_id)
 
-    def delete_deck_variant(self, deck_id, vid):
-        with self._deck_locked(deck_id):
-            d = self.decks.load(deck_id)
+    def delete_deck_variant(self, deck_id, vid, scope="deck"):
+        with self._ai_lock(scope, deck_id):
+            d = self._ai_load(scope, deck_id)
             ai = _deck_ai(d)
             v = ai["variants"].pop(vid, None)
             if not v:
@@ -225,14 +276,14 @@ class DeckAIMixin:
             if ai["chosen"].get(v["card"]) == vid:
                 ai["chosen"].pop(v["card"])
             try:
-                os.remove(os.path.join(self._ai_folder(deck_id), v["file"]))
+                os.remove(os.path.join(self._ai_folder(deck_id, scope), v["file"]))
             except FileNotFoundError:
                 pass
-            self.decks.save(d)
-            return self.deck_view(deck_id)
+            self._ai_save(scope, d)
+        return self._ai_view(scope, deck_id)
 
-    def drop_deck_ai(self, deck_id):
-        shutil.rmtree(self._ai_folder(deck_id), ignore_errors=True)
+    def drop_deck_ai(self, deck_id, scope="deck"):
+        shutil.rmtree(self._ai_folder(deck_id, scope), ignore_errors=True)
 
     def drop_card_ai(self, d, cid):
         """Forget a removed card's versions (and their files)."""
@@ -246,13 +297,13 @@ class DeckAIMixin:
         ai["chosen"].pop(cid, None)
 
     # -------------------------------------------------------------- images
-    def deck_variant_image(self, deck_id, vid, max_px=1440):
+    def deck_variant_image(self, deck_id, vid, max_px=1440, scope="deck"):
         if not VARIANT_RE.match(vid or "") or not (deck_id or "").isalnum():
             raise KeyError("No such image")
-        path = os.path.join(self._ai_folder(deck_id), f"{vid}.jpg")
+        path = os.path.join(self._ai_folder(deck_id, scope), f"{vid}.jpg")
         if not os.path.exists(path):
             raise KeyError("No such image")
-        key = ImageCache.key("deck-ai", deck_id, vid, max_px)
+        key = ImageCache.key(f"{scope}-ai", deck_id, vid, max_px)
         hit = self.cache.lookup("ai", key)
         if hit:
             return hit
@@ -261,10 +312,10 @@ class DeckAIMixin:
         self.cache.store("ai", key, blob, ctype)
         return blob, ctype
 
-    def deck_variant_src(self, d, vid, embed, print_px):
+    def deck_variant_src(self, d, vid, embed, print_px, scope="deck"):
         if not embed:
-            return f"/img/deck-ai/{d['id']}/{vid}"
+            return f"/img/{scope}-ai/{d['id']}/{vid}"
         try:
-            return data_uri(self.deck_variant_image(d["id"], vid, print_px))
+            return data_uri(self.deck_variant_image(d["id"], vid, print_px, scope))
         except KeyError:
             return None

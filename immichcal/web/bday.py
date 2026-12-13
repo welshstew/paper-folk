@@ -8,6 +8,7 @@ One project file per card in /config/projects/bday/<id>.json:
      "snapshot": {"name", "born" or null, "updated"},
      "slots": [{"asset", "crop", "label", "chosen"}],   front photos, in order
      "inside": {"asset", "crop"} or null,
+     "ai": {"variants", "chosen", "errors"},   AI versions of the photos (see deck_ai.py)
      "generated_at"}
 """
 
@@ -136,6 +137,11 @@ class BdayMixin:
                            "thumb_url": f"/img/thumb/{s['asset']}" if s.get("asset") else None}
                           for i, s in enumerate(d["slots"])],
                 "inside": d.get("inside"),
+                # The photo slots as "cards", for the shared AI panel (deck_ai.py, scope "bday").
+                "cards": [{"id": str(i), "asset": s.get("asset"), "photo": True} for i, s in enumerate(d["slots"])]
+                + ([{"id": "inside", "asset": (d.get("inside") or {}).get("asset"), "photo": True}]
+                   if o.get("inside_photo") else []),
+                "ai": self.deck_ai_view(d, "bday"),
                 "panel_px": [round(lay.pw * 96 / 25.4), round(lay.ph * 96 / 25.4)],
                 "panels": {k: f"/bday/{pid}/panel/{k}" for k in ("front", "inside_left", "inside_right", "back")},
                 "sizes": {k: {"label": v.label, "envelope": v.envelope, "flip": v.flip} for k, v in LAYOUTS.items()},
@@ -194,6 +200,7 @@ class BdayMixin:
     def delete_bday(self, pid):
         with self._bday_locked(pid):
             self._bday_store().delete(pid)
+        self.drop_deck_ai(pid, "bday")
 
     # -------------------------------------------------------------- photos
     def start_bday_generate(self, pid, fresh=False):
@@ -321,6 +328,8 @@ class BdayMixin:
                     age = age_on(born, dt.date.fromisoformat(when))
                 except ValueError:
                     pass
+                if age is not None and age < 0:
+                    age = None  # dated before they were born: a wrong date, so say nothing
             out.append({"id": a["id"], "thumb_url": f"/img/thumb/{a['id']}", "favourite": bool(a.get("isFavorite")),
                         "current": a["id"] == cur, "year": when[:4] or None, "age": age})
         return {"slot": slot, "candidates": out}
@@ -355,15 +364,17 @@ class BdayMixin:
             return self.bday_view(pid)
 
     # -------------------------------------------------------------- render
-    def _bday_src(self, slot, embed):
+    def _bday_src(self, slot, embed, d=None, key=None):
         if not slot or not slot.get("asset"):
             return None
         aid = slot["asset"]
-        if embed:
+        vid = self.chosen_card_variant(d, key, aid) if d is not None else None
+        src = self.deck_variant_src(d, vid, embed, 1440, "bday") if vid else None  # its AI version
+        if not src and embed:
             api = self._api_or_none()
             blob = self._cached_or_fetch("previews", ImageCache.key(aid), api and (lambda: api.preview(aid)))
             src = data_uri(blob) if blob else None
-        else:
+        elif not src:
             src = f"/img/preview/{aid}"
         if not src:
             return None
@@ -372,12 +383,12 @@ class BdayMixin:
 
     def _bday_panels(self, d, embed=False):
         o = d["options"]
-        photos = [self._bday_src(s, embed) for s in d["slots"]]
+        photos = [self._bday_src(s, embed, d, str(i)) for i, s in enumerate(d["slots"])]
         labels = [s.get("label", "") for s in d["slots"]]
         front = front_html(o["design"], d["snapshot"].get("name"), self._bday_age(d), photos, labels,
                            self._bday_colour(d))
         left, right = inside_html(self.bday_message(d),
-                                  self._bday_src(d.get("inside"), embed) if o.get("inside_photo") else None)
+                                  self._bday_src(d.get("inside"), embed, d, "inside") if o.get("inside_photo") else None)
         return {"front": front, "back": back_html(o.get("credit")), "inside_left": left, "inside_right": right}
 
     def bday_panel_html(self, pid, which):

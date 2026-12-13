@@ -1,4 +1,4 @@
-{# AI looks for deck cards: shared by deck.html and trumps.html. #}
+{# AI looks: shared by deck.html, trumps.html, pairs.html and bday.html. #}
 {% macro card_panel(v) -%}
 <details class="cd-ai">
   <summary><h3>AI look</h3></summary>
@@ -23,12 +23,12 @@
 </details>
 {%- endmacro %}
 
-{% macro deck_panel(v) -%}
+{% macro deck_panel(v, title="AI look for every card", about="Gives every card with a photo the same new style. You can go back to the original photo on any card.") -%}
 {% if v.generated_at and v.ai.providers %}
 <details class="card opts" id="deck-ai">
-  <summary><h2>AI look for every card</h2></summary>
+  <summary><h2>{{ title }}</h2></summary>
   <form class="ai-form">
-    <p class="muted small">Gives every card with a photo the same new style. You can go back to the original photo on any card.</p>
+    <p class="muted small">{{ about }}</p>
     <label>Style <select name="preset"></select></label>
     <label>Prompt <textarea name="prompt" rows="3" maxlength="2000"></textarea></label>
     <label>Service <select name="provider">

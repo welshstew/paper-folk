@@ -170,3 +170,11 @@ def test_pdfs(app):
     labels = [e["label"] for e in c.get(f"/api/bday/{pid}").json()["exports"]]
     # Made within a second or so of each other, so check the set, not the order.
     assert sorted(lab.split(" ")[0] for lab in labels) == ["5", "A5", "A6"]
+
+
+def test_no_age_before_birth(app):
+    c, svc = app
+    eve = uid("person:Eve Brown")  # born 2015; the mock has photos of her from 2010
+    pid = make(c, svc, person=eve, design="strip")
+    ages = [x["age"] for x in c.get(f"/api/bday/{pid}/slots/0/candidates").json()["candidates"]]
+    assert ages[0] is None and all(a is None or a >= 0 for a in ages) and 0 in ages

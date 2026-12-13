@@ -24,6 +24,8 @@ The app chooses the photos. Click any of them to pick another or to move and zoo
 
 Change the age printed on the card if you need to (for a card sent late, say), and the colour. It starts as the colour of their birthday month.
 
+**AI looks:** with an AI service switched on in **Settings**, any photo on the card can get a new style, such as Superhero, Pirate or Oil painting. Click the photo and open **AI look**, or use **AI look for every photo**. See [AI enhancements → Cards](ai-guide.md#cards).
+
 ## Inside and back
 
 - **Message:** starts as "Happy 40th birthday, Sam!". Change it, or clear it to write by hand.

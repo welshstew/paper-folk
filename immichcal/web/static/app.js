@@ -1202,6 +1202,7 @@
     const dlg = $("#card-dlg"), cands = $(".cands", dlg);
     let cur = null, working = false;
     const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+    const ai = deckAI(dlg, base, () => V, (nv) => { V = nv; }, (cid) => { refreshTile(cid); showCard(); });
 
     async function change(body, method = "PUT", url = null) {
       if (working) return;
@@ -1211,6 +1212,7 @@
         V = (await api(method, url || `${base}/cards/${cur}`, body)).data;
         refreshTile(cur);
         showCard();
+        ai.show(cur);
       } catch (err) {
         toast(err.message, "error");
       } finally {
@@ -1289,6 +1291,7 @@
     function openCard(cid) {
       cur = cid;
       showCard();
+      ai.show(cid);
       const f = cid === "BACK" ? null : find(cid);
       if (!f || f.c.photo) loadPhotos(f ? null : (V.pairs[0] || {}).person);
       if (!dlg.open) dlg.showModal();
@@ -1919,10 +1922,12 @@
     const slot = () => (cur === "inside" ? V.inside || {} : V.slots[cur]);
     const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
     dlg.addEventListener("close", () => { if (dirty) location.reload(); });
+    const ai = deckAI(dlg, base, () => V, (nv) => { V = nv; }, () => { dirty = true; });
     async function change(body) {
       try {
         V = (await api("PUT", `${base}/slots/${cur}`, body)).data;
         dirty = true;
+        ai.show(String(cur));
         $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === slot().asset));
       } catch (err) { toast(err.message, "error"); }
     }
@@ -1933,6 +1938,7 @@
       label.closest("label").hidden = cur === "inside";
       label.value = cur === "inside" ? "" : slot().label || "";
       $("[data-adjust]", dlg).disabled = !slot().asset;
+      ai.show(String(cur));
       dlg.showModal();
       cands.innerHTML = "<li class='muted'>Loading photos from Immich…</li>";
       let data;
