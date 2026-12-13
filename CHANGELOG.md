@@ -11,6 +11,8 @@
 - **Card images for online printers:** a ZIP with a 300 DPI PNG of every card (1/8" bleed, so poker cards are exactly 825 × 1125 px), the back, and a README listing which file is which. For MakePlayingCards, PrinterStudio, Printfromyoursofa and The Game Crafter. Family Trumps decks can also save their **stats as a CSV**.
 - **Pairs** (Cards → New deck → Pairs): the turn-two-over matching game. A pair is **then and now** (each person's earliest photo and their latest, with the year taken), **two photos**, or a photo and a **name card**. 6 to 30 pairs, square 2.5" or poker cards, a rules card, and the same home print, printer PDF and card images as the other decks.
 - **Docs:** new [cards guide](docs/cards-guide.md), with screenshots of the test family's decks.
+- **Home page:** "What would you like to print?" with a tile for each printable and your recent calendars, decks and projects. **Home** is now first in the menu; the calendar is one click away.
+- **Perpetual birthday calendar:** every birthday on its date, with no weekdays and no year, so it hangs on the wall for good. Choose who goes on it (or one group), show or hide birth years, and a cover. Each month gets photos of its birthday people (pin the ones you like, new photos for the rest). Print A4 pages, or all twelve months on a one-page A3 poster. See the [guide](docs/perpetual.md).
 
 ## 1.4.0
 

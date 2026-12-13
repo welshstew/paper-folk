@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Home{% endblock %}
+{% block main %}
+<h1>What would you like to print?</h1>
+<ul class="makes">
+  <li><a class="make" href="/calendar/{{ year }}">
+    <b>Birthday calendar</b>
+    <span>A wall calendar for {{ year }}: every birthday on its day, with photos of the people celebrating that month.</span>
+  </a></li>
+  <li><a class="make" href="#new-perpetual" data-new-perpetual>
+    <b>Perpetual birthday calendar</b>
+    <span>Every birthday on its date, with no weekdays and no year, so it stays on the wall for good.</span>
+  </a></li>
+  <li><a class="make" href="/cards">
+    <b>Playing cards</b>
+    <span>A 52-card deck with two jokers and a photo on every card.</span>
+  </a></li>
+  <li><a class="make" href="/cards">
+    <b>Family Trumps</b>
+    <span>A card game of stats such as Snack Radar and Dishwasher Avoider, balanced so every card has a chance.</span>
+  </a></li>
+</ul>
+
+<form class="card new-perp" id="new-perpetual" hidden>
+  <h2>New perpetual birthday calendar</h2>
+  <label>Title <input name="name" maxlength="80" required placeholder="e.g. Smith Family Birthdays"></label>
+  <button class="btn primary">Create</button>
+</form>
+
+<h2>Recent</h2>
+{% if calendars or decks or perpetual %}
+<ul class="recent">
+  {% for c in calendars %}
+  <li><a href="/calendar/{{ c.year }}"><b>Birthday calendar {{ c.year }}</b><small>{{ c.title }}{% if c.finalized %} · finalised{% endif %}</small></a></li>
+  {% endfor %}
+  {% for p in perpetual %}
+  <li><a href="/perpetual/{{ p.id }}"><b>{{ p.name }}</b><small>Perpetual birthday calendar · {{ 'ready' if p.generated else 'not made yet' }}</small></a></li>
+  {% endfor %}
+  {% for d in decks %}
+  <li><a href="/cards/{{ d.id }}"><b>{{ d.name }}</b><small>{{ 'Family Trumps' if d.kind == 'trumps' else 'Playing cards' }} · {{ 'ready' if d.generated else 'not made yet' }}</small></a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">Nothing made yet. Pick something above to start.</p>
+{% endif %}
+{% endblock %}
+{% block script %}<script>Pages.home();</script>{% endblock %}

@@ -14,13 +14,14 @@
 <header class="top">
   <a class="brand" href="/"><img src="/static/icon.svg" alt="">Paper Folk</a>
   <nav>
+    <a href="/" {% if active == 'home' %}class="on"{% endif %}>Home</a>
     <a href="/calendar/{{ year }}" {% if active == 'calendar' %}class="on"{% endif %}>Calendar</a>
     <a href="/people?year={{ year }}" {% if active == 'people' %}class="on"{% endif %}>People</a>
     <a href="/exports?year={{ year }}" {% if active == 'exports' %}class="on"{% endif %}>Export</a>
     <a href="/cards" {% if active == 'cards' %}class="on"{% endif %}>Cards</a>
     <a href="/settings" {% if active == 'settings' %}class="on"{% endif %}>Settings</a>
   </nav>
-  {% if active not in ('settings', 'cards') %}
+  {% if active not in ('settings', 'cards', 'home') %}
   <form class="yearpick" method="get" action="{% if active == 'calendar' %}/calendar{% else %}/{{ active }}{% endif %}">
     <label>Year <input type="number" name="year" value="{{ year }}" min="1900" max="2200"></label>
     <button class="btn small">Go</button>
