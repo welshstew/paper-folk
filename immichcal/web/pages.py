@@ -138,6 +138,15 @@ def register_pages(app, svc):
         return page(request, "settings.html", "settings", settings=svc.settings.public(),
                     ai=svc.settings.ai_public(), catalogue=CATALOGUE)
 
+    @app.get("/birthdays", response_class=HTMLResponse, include_in_schema=False)
+    def birthdays_page(request: Request):
+        v, error = {"people": [], "source": "Immich"}, None
+        try:
+            v = svc.birthdays_view()
+        except (ImmichError, NotConfigured) as e:
+            error = immich_error(e)
+        return page(request, "birthdays.html", "people", v=v, error=error)
+
     @app.get("/people", response_class=HTMLResponse, include_in_schema=False)
     def people_page(request: Request, year: int | None = None):
         year = check_year(year or next_year())

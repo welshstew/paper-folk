@@ -17,7 +17,8 @@ from ..builder import (PRINT_PX, calendar_months, data_uri, downscale, fetch_fac
 from ..cache import ImageCache
 from ..client import AuthError, UnreachableError
 from ..sources import make_source
-from ..dates import MONTHS, parse_birth
+from ..sources.overlay import WithBirthdays
+from ..dates import MONTHS, birthday_text, has_year, parse_birthday
 from ..pdf import to_pdf
 from ..render import crop_style
 from ..render_double import BLEED_MM, FORMATS, render_double, render_vistaprint_images
@@ -28,11 +29,12 @@ from .deck_ai import DeckAIMixin
 from .pairs import PairsMixin
 from .perpetual import PERPETUAL_EXPORT_RE, PerpetualMixin
 from .bday import BDAY_EXPORT_RE, BdayMixin
+from .birthdays import BirthdaysMixin
 from .trumps import TrumpsMixin
 from .years import YEARS_EXPORT_RE, YearsMixin
 from .config import Paths, SettingsStore
 from .jobs import JobManager
-from .state import CalendarStore, GroupStore
+from .state import BirthdayStore, CalendarStore, GroupStore
 
 MAX_ZOOM = 3.0
 POOL_TTL = 600  # seconds to reuse a month's cycling pool before asking Immich again
@@ -97,13 +99,15 @@ def keep_pin_positions(old_ids, pinned, new_ids):
     return out[:target]
 
 
-class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, PerpetualMixin, YearsMixin, BdayMixin):
+class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, PerpetualMixin, YearsMixin, BdayMixin,
+              BirthdaysMixin):
     def __init__(self, paths: Paths, environ=None, font_css=None, preview_font_css=None,
                  timeout=30):
         self.paths = paths
         paths.ensure()
         self.settings = SettingsStore(paths, environ)
         self.groups = GroupStore(paths)
+        self.birthdays = BirthdayStore(paths)
         self.calendars = CalendarStore(paths)
         self.decks = DeckStore(paths)
         self.jobs = JobManager()
@@ -122,7 +126,8 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
         insecure = s["insecure"] if insecure is None else insecure
         if not url or not key:
             raise NotConfigured("Set your Immich URL and API key in Settings first.")
-        return make_source(s.get("source", "immich"), url, key, insecure=insecure, timeout=self.timeout)
+        src = make_source(s.get("source", "immich"), url, key, insecure=insecure, timeout=self.timeout)
+        return WithBirthdays(src, self.birthdays.load())
 
     def test_connection(self, url=None, key=None, insecure=None):
         api = self.api(url, key, insecure)
@@ -145,10 +150,11 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
             name = (p.get("name") or "").strip()
             if not name:
                 continue
-            born = parse_birth(p.get("birthDate"))
+            born = parse_birthday(p.get("birthDate"))
             out.append({
                 "id": p["id"], "name": name,
-                "birth_date": born.isoformat() if born else None,
+                "birth_date": (born.isoformat() if has_year(born) else birthday_text(born)) if born else None,
+                "birth_from": p.get("birthDateFrom"),
                 "missing_dob": born is None,
                 "dismissed": born is None and p["id"] in dismissed,
                 "groups": groups["members"].get(p["id"], []),
@@ -250,7 +256,7 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
             st = self.calendars.load(year)
             opts = self.calendars.options(st)
             job.update("Loading people from Immich…")
-            people, missing = load_people(api)
+            people, missing = load_people(api, allow_no_year=True)
             excluded = set(st["excluded"])
             people = {k: v for k, v in people.items() if k not in excluded}
             if not people:

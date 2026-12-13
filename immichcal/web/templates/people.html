@@ -4,14 +4,17 @@
 {% block main %}
 <div class="head-row">
   <h1>People <span class="muted">for {{ year }}</span></h1>
-  <a class="btn primary" href="/calendar/{{ year }}">Next: calendar options</a>
+  <span class="people-tools">
+    <a class="btn" href="/birthdays">{{ icon("edit") }} Birthdays</a>
+    <a class="btn primary" href="/calendar/{{ year }}">Next: calendar options</a>
+  </span>
 </div>
 {% if error %}<div class="banner error">{{ error }}</div>{% endif %}
 
 {% if missing %}
 <section class="card missing">
   <h2>{{ icon("warn") }} {{ missing|length }} named {{ 'person has' if missing|length == 1 else 'people have' }} no date of birth</h2>
-  <p>They can't go on the calendar until a date of birth is set in Immich. Click a name to open them in Immich, set it, then reload this page. Hide anyone who will never have one.</p>
+  <p>They can't go on the calendar without a birthday. <a href="/birthdays">Set their birthdays in Paper Folk</a> (by hand or from your phone's contacts), or click a name to set it in Immich and reload this page. Hide anyone who will never have one.</p>
   <ul class="missing-list">
   {% for p in missing %}
     <li data-id="{{ p.id }}"><a href="{{ p.immich_link }}" target="_blank" rel="noopener"><img src="{{ p.face_url }}" alt="" loading="lazy">{{ p.name }} ↗</a><button type="button" class="mini" data-dismiss="1" title="Hide {{ p.name }}" aria-label="Hide {{ p.name }}">{{ icon("x") }}</button></li>
@@ -55,7 +58,7 @@
       <input type="checkbox" {% if p.selected %}checked{% endif %}>
       <img src="{{ p.face_url }}" alt="" loading="lazy">
       <span class="name">{{ p.name }}</span>
-      <span class="dob">{{ p.birth_date }}</span>
+      <span class="dob">{{ p.birth_date }}{% if p.birth_from %} <small title="Set in Paper Folk">·&nbsp;Paper&nbsp;Folk</small>{% endif %}</span>
     </label>
     {% if groups %}
     <details class="groups-of">

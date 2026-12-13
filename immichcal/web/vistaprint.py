@@ -19,7 +19,7 @@ import re
 import tempfile
 import zipfile
 
-from ..dates import MONTHS, birthday_in
+from ..dates import MONTHS, birthday_in, has_year
 from ..pdf import screenshot
 from ..render import ACCENTS
 from ..render_double import BLEED_MM, FORMATS, upload_image_size
@@ -59,7 +59,7 @@ def readme(fmt, opts, people, face_names):
     rows = []
     for p in sorted(people.values(), key=lambda p: birthday_in(year, p["born"])):
         d = birthday_in(year, p["born"])
-        age = year - p["born"].year
+        age = year - p["born"].year if has_year(p["born"]) else 0
         note = " (29 Feb birthday, shown on 28 Feb)" if (p["born"].month, p["born"].day) == (2, 29) \
             and d.day == 28 else ""
         turns = f", turns {age}" if opts.show_ages and 0 < age < 130 else ""

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Birthdays in Paper Folk** (People → **Birthdays**): set a birthday by hand, or import birthdays from your phone's contacts (a vCard or CSV export from iPhone, Android, Google Contacts or Outlook). Paper Folk matches contacts to people by name, shows you the matches, and saves only the ones you tick. Only names and birthdays are read; the file is not kept. Immich is not changed.
+- **Birthdays without a year** go on the birthday and perpetual calendars, without an age.
+
 ## 1.5.0
 
 **Upgrading from 1.4.0:** nothing to do. Through the years can use one more, optional, API key permission (`face.read`) to frame faces; see the README.
