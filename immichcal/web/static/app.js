@@ -1620,6 +1620,35 @@
 
   /* ---------------------------------------------------------------- home */
   Pages.home = function () {
+    const yf = $("#new-years");
+    $("[data-new-years]").addEventListener("click", (e) => {
+      e.preventDefault();
+      yf.hidden = false;
+      yf.person.focus();
+    });
+    yf.person.addEventListener("change", () => {
+      const o = yf.person.selectedOptions[0];
+      if (o && o.value && !yf.name.value) yf.name.value = `${o.textContent.replace(/ \(born.*$/, "")} through the years`;
+    });
+    yf.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", yf), async () => {
+        const { data } = await api("POST", "/api/years", { name: yf.name.value.trim(), person: yf.person.value });
+        location.href = `/years/${data.id}`;
+      });
+    });
+    const bf = $("#new-bday");
+    const newCard = (person, btn) => busy(btn, async () => {
+      const { data } = await api("POST", "/api/bday", { person });
+      location.href = `/bday/${data.id}`;
+    });
+    $("[data-new-bday]").addEventListener("click", (e) => {
+      e.preventDefault();
+      bf.hidden = false;
+      bf.person.focus();
+    });
+    bf.addEventListener("submit", (e) => { e.preventDefault(); newCard(bf.person.value, $("button", bf)); });
+    $$("[data-card-for]").forEach((b) => b.addEventListener("click", () => newCard(b.dataset.cardFor, b)));
     const form = $("#new-perpetual");
     $("[data-new-perpetual]").addEventListener("click", (e) => {
       e.preventDefault();
@@ -1709,6 +1738,226 @@
     })));
     if (V.job && V.job.kind === "perpetual-export")
       follow(V.job, $("#ex-progress")).then(() => location.reload()).catch((err) => toast(err.message, "error"));
+
+    $("#rename").addEventListener("click", (e) => {
+      const name = window.prompt("Rename", V.name);
+      if (!name || name.trim() === V.name) return;
+      busy(e.currentTarget, async () => { await api("PUT", base, { name: name.trim() }); location.reload(); });
+    });
+    $("#delete").addEventListener("click", (e) => {
+      if (!window.confirm(`Delete "${V.name}"? Its exported PDFs stay in /output.`)) return;
+      busy(e.currentTarget, async () => { await api("DELETE", base); location.href = "/"; });
+    });
+  };
+
+  /* ---------------------------------------------------------------- Through the years */
+  Pages.years = function (V) {
+    const base = `/api/years/${V.id}`;
+    const tile = (age) => V.tiles.find((t) => t.age === age);
+
+    const opts = $("#options");
+    opts.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const to = opts.to_age.value.trim();
+      busy($("button", opts), async () => {
+        await api("PUT", base, {
+          person: opts.person.value || null, title: opts.title.value.trim(), labels: opts.labels.value,
+          missing: opts.missing.value, colour: opts.colour.value, paper: opts.paper.value,
+          from_age: parseInt(opts.from_age.value, 10) || 0, to_age: to === "" ? null : parseInt(to, 10),
+        });
+        location.reload();
+      });
+    });
+
+    const box = $("#progress");
+    const run = (btn, fresh) => busy(btn, async () => {
+      btn.textContent = "Working…";
+      const { data } = await api("POST", `${base}/generate`, { fresh });
+      const job = await follow(data, box);
+      const miss = (job.result && job.result.missing) || [];
+      if (miss.length) toast(`No photos found at age ${miss.join(", ")}.`);
+      location.reload();
+    });
+    $("#generate").addEventListener("click", (e) => run(e.currentTarget, false));
+    const fresh = $("#fresh");
+    if (fresh) fresh.addEventListener("click", (e) => {
+      if (window.confirm("Other photos for every year? Photos you chose or framed stay.")) run(e.currentTarget, true);
+    });
+    if (V.job && V.job.kind === "years") busy($("#generate"), async () => { await follow(V.job, box); location.reload(); });
+
+    $$("[data-export]").forEach((b) => b.addEventListener("click", () => busy(b, async () => {
+      const paper = b.dataset.paper || $("#poster-paper").value;
+      b.textContent = "Making PDF…";
+      const { data } = await api("POST", `${base}/export`, { layout: b.dataset.export, paper });
+      const job = await follow(data, $("#ex-progress"));
+      toast(`Saved ${job.result.files.join(" and ")}`);
+      location.reload();
+    })));
+    if (V.job && V.job.kind === "years-export")
+      follow(V.job, $("#ex-progress")).then(() => location.reload()).catch((err) => toast(err.message, "error"));
+
+    /* ---- one year ---- */
+    const dlg = $("#tile-dlg"), cands = $(".cands", dlg);
+    let cur = null, dirty = false;
+    const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+    dlg.addEventListener("close", () => { if (dirty) location.reload(); });
+
+    async function change(body, method = "PUT", url = null) {
+      try {
+        V = (await api(method, url || `${base}/ages/${cur}`, body)).data;
+        dirty = true;
+        show();
+      } catch (err) { toast(err.message, "error"); }
+    }
+    function show() {
+      const t = tile(cur);
+      $(".cd-title", dlg).textContent = `Age ${t.age} · ${t.year}–${t.year + 1}`;
+      const pin = $("[data-pin]", dlg);
+      pin.classList.toggle("on", t.pinned);
+      $("span", pin).textContent = t.pinned ? "Pinned" : "Pin";
+      $("[data-adjust]", dlg).disabled = $("[data-pin]", dlg).disabled = $("[data-clear]", dlg).disabled = !t.asset;
+      $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === t.asset));
+    }
+    async function load() {
+      cands.innerHTML = "<li class='muted'>Loading photos from Immich…</li>";
+      let data;
+      try { data = (await api("GET", `${base}/ages/${cur}/candidates`)).data; } catch (err) {
+        cands.innerHTML = "";
+        return toast(err.message, "error");
+      }
+      cands.innerHTML = data.candidates.length ? "" : "<li class='muted'>No photos of them from that year.</li>";
+      data.candidates.forEach((c) => {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.id = c.id;
+        b.title = c.used_on != null ? `Already used at age ${c.used_on}` : c.others ? "With other people" : "Use this photo";
+        b.innerHTML = `<img src="${c.thumb_url}" alt="" loading="lazy">${c.favourite ? "<span>★</span>" : ""}` +
+          (c.used_on != null ? `<em>age ${c.used_on}</em>` : "");
+        b.onclick = () => change({ asset: c.id });
+        li.append(b);
+        cands.append(li);
+      });
+      show();
+    }
+    $$(".ytile").forEach((b) => b.addEventListener("click", () => {
+      cur = parseInt(b.dataset.age, 10);
+      show();
+      load();
+      dlg.showModal();
+    }));
+    $("[data-cycle]", dlg).addEventListener("click", () => change(undefined, "POST", `${base}/ages/${cur}/cycle`));
+    $("[data-pin]", dlg).addEventListener("click", () => change({ pinned: !tile(cur).pinned }));
+    $("[data-clear]", dlg).addEventListener("click", () => change({ asset: null }));
+    $("[data-adjust]", dlg).addEventListener("click", () => {
+      const t = tile(cur);
+      adjust.open({ id: t.asset, label: `age ${t.age}`, ratio: 1, crop: t.crop || { x: 50, y: 35, zoom: 1 },
+                    reset: { x: 50, y: 35, zoom: 1 } });
+    });
+
+    $("#rename").addEventListener("click", (e) => {
+      const name = window.prompt("Rename", V.name);
+      if (!name || name.trim() === V.name) return;
+      busy(e.currentTarget, async () => { await api("PUT", base, { name: name.trim() }); location.reload(); });
+    });
+    $("#delete").addEventListener("click", (e) => {
+      if (!window.confirm(`Delete "${V.name}"? Its exported PDFs stay in /output.`)) return;
+      busy(e.currentTarget, async () => { await api("DELETE", base); location.href = "/"; });
+    });
+  };
+
+  /* ---------------------------------------------------------------- birthday cards */
+  Pages.bday = function (V) {
+    const base = `/api/bday/${V.id}`;
+    const opts = $("#options");
+    opts.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const body = {
+        person: opts.person.value, design: opts.design.value, inside_photo: opts.inside_photo.checked,
+        credit: opts.credit.checked, size: opts.size.value, colour: opts.colour.value,
+        age: opts.age.value ? parseInt(opts.age.value, 10) : null,
+      };
+      if (opts.message.value !== V.message) body.message = opts.message.value;
+      if (opts.copies) body.copies = parseInt(opts.copies.value, 10);
+      if (opts.colour.value === V.colour && !V.options.colour) delete body.colour;
+      busy($("button", opts), async () => { await api("PUT", base, body); location.reload(); });
+    });
+
+    const box = $("#progress");
+    const run = (btn, fresh) => busy(btn, async () => {
+      btn.textContent = "Working…";
+      const { data } = await api("POST", `${base}/generate`, { fresh });
+      await follow(data, box);
+      location.reload();
+    });
+    $("#generate").addEventListener("click", (e) => run(e.currentTarget, false));
+    const fresh = $("#fresh");
+    if (fresh) fresh.addEventListener("click", (e) => run(e.currentTarget, true));
+    if (V.job && V.job.kind === "bday") busy($("#generate"), async () => { await follow(V.job, box); location.reload(); });
+
+    const exp = $("#export");
+    if (exp) exp.addEventListener("click", () => busy(exp, async () => {
+      exp.textContent = "Making PDF…";
+      const ox = $("#offset_x"), oy = $("#offset_y");
+      const { data } = await api("POST", `${base}/export`, {
+        offset_x: ox ? parseFloat(ox.value) || 0 : 0, offset_y: oy ? parseFloat(oy.value) || 0 : 0 });
+      const job = await follow(data, $("#ex-progress"));
+      toast(`Saved ${job.result.files.join(" and ")}`);
+      location.reload();
+    }));
+
+    /* ---- one photo ---- */
+    const dlg = $("#tile-dlg"), cands = $(".cands", dlg), label = $("input[name=label]", dlg);
+    let cur = null, dirty = false;
+    const slot = () => (cur === "inside" ? V.inside || {} : V.slots[cur]);
+    const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
+    dlg.addEventListener("close", () => { if (dirty) location.reload(); });
+    async function change(body) {
+      try {
+        V = (await api("PUT", `${base}/slots/${cur}`, body)).data;
+        dirty = true;
+        $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === slot().asset));
+      } catch (err) { toast(err.message, "error"); }
+    }
+    label.addEventListener("change", () => change({ label: label.value }));
+    $$("[data-slot]").forEach((b) => b.addEventListener("click", async () => {
+      cur = b.dataset.slot === "inside" ? "inside" : parseInt(b.dataset.slot, 10);
+      $(".cd-title", dlg).textContent = cur === "inside" ? "Inside photo" : `Photo ${cur + 1}`;
+      label.closest("label").hidden = cur === "inside";
+      label.value = cur === "inside" ? "" : slot().label || "";
+      $("[data-adjust]", dlg).disabled = !slot().asset;
+      dlg.showModal();
+      cands.innerHTML = "<li class='muted'>Loading photos from Immich…</li>";
+      let data;
+      try { data = (await api("GET", `${base}/slots/${cur}/candidates`)).data; } catch (err) {
+        cands.innerHTML = "";
+        return toast(err.message, "error");
+      }
+      cands.innerHTML = data.candidates.length ? "" : "<li class='muted'>No photos found.</li>";
+      data.candidates.forEach((c) => {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.id = c.id;
+        btn.className = c.current ? "current" : "";
+        const tag = c.age != null ? `age ${c.age}` : c.year || "";
+        btn.innerHTML = `<img src="${c.thumb_url}" alt="" loading="lazy">${c.favourite ? "<span>★</span>" : ""}${tag ? `<em>${tag}</em>` : ""}`;
+        btn.onclick = async () => {
+          const body = { asset: c.id };
+          if (cur !== "inside" && V.options.design !== "age" && V.options.design !== "photo")
+            body.label = V.options.design === "strip" && c.age != null ? `Age ${c.age}` : c.year || "";
+          await change(body);
+          label.value = cur === "inside" ? "" : slot().label || "";
+          $("[data-adjust]", dlg).disabled = false;
+        };
+        li.append(btn);
+        cands.append(li);
+      });
+    }));
+    $("[data-adjust]", dlg).addEventListener("click", () => {
+      const s = slot();
+      adjust.open({ id: s.asset, label: "", ratio: 1, crop: s.crop || { x: 50, y: 35, zoom: 1 }, reset: { x: 50, y: 35, zoom: 1 } });
+    });
 
     $("#rename").addEventListener("click", (e) => {
       const name = window.prompt("Rename", V.name);

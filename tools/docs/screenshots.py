@@ -36,6 +36,9 @@ SHOTS = {
     "home": ("/", 1280, 620),
     "perpetual": ("/perpetual/{perpetual}", 1280, 760),
     "perpetual-poster": ("/perpetual/{perpetual}/poster?bare=1", 1587, 1123),
+    "years": ("/years/{years}", 1280, 720),
+    "years-poster": ("/years/{years}/poster?bare=1", 1123, 1587),
+    "bday": ("/bday/{bday}", 1280, 640),
 }
 
 
@@ -48,6 +51,8 @@ def main():
     ap.add_argument("--trumps", help="id of a Family Trumps deck")
     ap.add_argument("--pairs", help="id of a Pairs deck")
     ap.add_argument("--perpetual", help="id of a perpetual birthday calendar")
+    ap.add_argument("--years", help="id of a Through the years poster")
+    ap.add_argument("--bday", help="id of a birthday card")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--scale", type=float, default=1.5)
     a = ap.parse_args()
@@ -56,11 +61,12 @@ def main():
         if a.only and name not in a.only:
             continue
         if (("{deck}" in path and not a.deck) or ("{trumps}" in path and not a.trumps)
-                or ("{pairs}" in path and not a.pairs) or ("{perpetual}" in path and not a.perpetual)):
-            print(f"skipped {name}: needs --deck / --trumps / --pairs / --perpetual")
+                or ("{pairs}" in path and not a.pairs) or ("{perpetual}" in path and not a.perpetual)
+                or ("{years}" in path and not a.years) or ("{bday}" in path and not a.bday)):
+            print(f"skipped {name}: needs --deck / --trumps / --pairs / --perpetual / --years / --bday")
             continue
         url = a.base.rstrip("/") + path.format(year=a.year, deck=a.deck, trumps=a.trumps, pairs=a.pairs,
-                                               perpetual=a.perpetual)
+                                               perpetual=a.perpetual, years=a.years, bday=a.bday)
         out = os.path.join(a.out, f"{name}.png")
         ok = screenshot(url, out, w, h, a.scale)
         print(("saved " if ok else "FAILED ") + os.path.relpath(out, ROOT))
