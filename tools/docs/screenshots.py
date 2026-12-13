@@ -7,6 +7,9 @@ Uses headless Chrome/Chromium (light theme, 2x scale) and writes PNGs to
 docs/images/. Run it against the demo Immich (tools/testdata/seed_immich.py)
 after generating the calendar, so the pictures show the fictional test family.
 Screens that need a click (swap picker, move & zoom editor) are captured by hand.
+
+The card pages need a playing-card deck and a Family Trumps deck made from the same
+family: pass their ids with --deck and --trumps.
 """
 
 import argparse
@@ -26,6 +29,9 @@ SHOTS = {
     "review": ("/calendar/{year}/month/3", 1280, 960),
     "exports": ("/exports?year={year}", 1280, 1180),
     "page-a4": ("/calendars/{year}/page/3?bare=1", 794, 1123),
+    "cards": ("/cards", 1280, 640),
+    "deck": ("/cards/{deck}", 1280, 1100),
+    "trumps": ("/cards/{trumps}", 1280, 1000),
     "home": ("/", 1280, 620),
     "perpetual": ("/perpetual/{perpetual}", 1280, 760),
     "perpetual-poster": ("/perpetual/{perpetual}/poster?bare=1", 1587, 1123),
@@ -40,6 +46,8 @@ def main():
     ap.add_argument("--base", default="http://localhost:8099")
     ap.add_argument("--year", default="2027")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "images"))
+    ap.add_argument("--deck", help="id of a playing-card deck")
+    ap.add_argument("--trumps", help="id of a Family Trumps deck")
     ap.add_argument("--perpetual", help="id of a perpetual birthday calendar")
     ap.add_argument("--years", help="id of a Through the years poster")
     ap.add_argument("--bday", help="id of a birthday card")
@@ -50,11 +58,13 @@ def main():
     for name, (path, w, h) in SHOTS.items():
         if a.only and name not in a.only:
             continue
-        if (("{perpetual}" in path and not a.perpetual) or ("{years}" in path and not a.years)
+        if (("{deck}" in path and not a.deck) or ("{trumps}" in path and not a.trumps)
+                or ("{perpetual}" in path and not a.perpetual) or ("{years}" in path and not a.years)
                 or ("{bday}" in path and not a.bday)):
-            print(f"skipped {name}: needs --perpetual / --years / --bday")
+            print(f"skipped {name}: needs --deck / --trumps / --perpetual / --years / --bday")
             continue
-        url = a.base.rstrip("/") + path.format(year=a.year, perpetual=a.perpetual, years=a.years, bday=a.bday)
+        url = a.base.rstrip("/") + path.format(year=a.year, deck=a.deck, trumps=a.trumps,
+                                               perpetual=a.perpetual, years=a.years, bday=a.bday)
         out = os.path.join(a.out, f"{name}.png")
         ok = screenshot(url, out, w, h, a.scale)
         print(("saved " if ok else "FAILED ") + os.path.relpath(out, ROOT))

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_deck_ai.html" import card_panel, deck_panel %}
 {% block title %}{{ v.name }}{% endblock %}
 {% macro tile(c) -%}
 <li><button type="button" class="ctile{% if c.pinned %} pinned{% endif %}{% if c.chosen %} chosen{% endif %}" data-cid="{{ c.id }}"
@@ -133,6 +134,10 @@
           <p class="muted small">{{ v.sizes[v.options.size] }} cards, one per page with 3&nbsp;mm bleed, each front followed by its back: the layout UK printers such as Doxzoo ask for.
             Check the printer's digital proof before you order.</p>
           <button type="button" class="btn" id="printer-pdf">Printer PDF</button>
+          <h3>Card images</h3>
+          <p class="muted small">One 300&nbsp;DPI PNG per card with 1/8" bleed, plus the back, in a ZIP with a list of which file is which:
+            for printers that take an image per card, such as MakePlayingCards, PrinterStudio or Printfromyoursofa.</p>
+          <button type="button" class="btn" id="images-zip">Card images (ZIP)</button>
         </div>
       </div>
       <div id="ex-progress" class="progress" hidden><div class="bar indeterminate"><span></span></div><p class="msg"></p></div>
@@ -185,6 +190,7 @@
         <button class="btn">Save options</button>
       </form>
     </details>
+    {{ deck_panel(v) }}
   </aside>
 </div>
 
@@ -224,6 +230,7 @@
         <div class="tabs"></div>
         <ul class="cands"></ul>
       </div>
+      {{ card_panel(v) }}
     </div>
   </div>
 </dialog>
