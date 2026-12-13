@@ -43,5 +43,32 @@
     "name": "Calendar 2027 - August",
     "scenes": ["a seaside town with colourful beach huts", "ice creams held up against a blue sky", "a sandcastle with a paper flag",
                "a rock pool with a small crab", "sunset over a busy promenade"]
+  },
+  "team": {
+    "_comment": "A fictional office team for an \"Office Trumps\" deck. Not in the unit tests: the mock serves them with --team.",
+    "style": "Natural, candid snapshot of work colleagues taken on a phone camera, realistic lighting, smart-casual office clothes, no text, no logos, no watermarks.",
+    "people": [
+      {"key": "Priya Shah", "born": "1988-04-11", "look": "a woman in her late thirties of South Asian heritage with long dark wavy hair, gold hoop earrings and a confident smile"},
+      {"key": "Marcus Bell", "born": "1979-09-30", "look": "a tall Black man in his mid forties with a shaved head, a neat grey-flecked beard and rectangular glasses"},
+      {"key": "Sofia Ricci", "born": "1993-01-19", "look": "a woman in her early thirties with a dark brown bob, olive skin, bold red lipstick and an animated expression"},
+      {"key": "Tom Okafor", "born": "1985-06-02", "look": "a man around forty of Nigerian heritage with short twists, a warm grin and a navy cardigan"},
+      {"key": "Hannah Kim", "born": "1996-10-07", "look": "a Korean woman in her late twenties with a long straight black ponytail, round tortoiseshell glasses and a cheerful smile"},
+      {"key": "Gareth Lloyd", "born": "1968-11-23", "look": "a white man in his late fifties with thinning silver hair, a ruddy complexion, a bushy moustache and a checked shirt"},
+      {"key": "Aisha Rahman", "born": "1991-05-15", "look": "a woman in her mid thirties wearing a dusky pink hijab, with dark eyes, a bright smile and a denim jacket"},
+      {"key": "Lukas Novak", "born": "1983-02-08", "look": "a lean white man in his early forties with messy fair hair, light stubble and a grey hoodie"},
+      {"key": "Grace Mensah", "born": "1975-07-21", "look": "a Ghanaian woman around fifty with short natural grey-streaked hair, a colourful patterned scarf and a calm, kind smile"},
+      {"key": "Oliver Hughes", "born": "1999-12-03", "look": "a young white man in his mid twenties with curly ginger hair, freckles and a slightly nervous grin"},
+      {"key": "Mei Lin Wong", "born": "1987-08-27", "look": "a Chinese woman in her late thirties with a sleek shoulder-length black bob, small pearl earrings and a composed expression"},
+      {"key": "Rosa Delgado", "born": "1972-03-30", "look": "a Latina woman in her early fifties with curly dark hair pinned up, laughter lines and a big expressive laugh"}
+    ],
+    "scenes": [
+      "at their desk in a bright open-plan office, a laptop open in front of them",
+      "at a team lunch in a busy restaurant, raising a glass of water",
+      "at an office party wearing a paper party hat, with balloons behind"
+    ],
+    "groups": [
+      {"key": "team-group-0", "people": ["Priya Shah", "Tom Okafor"], "favourite": true, "scene": "the two colleagues presenting together at a whiteboard in a meeting room"},
+      {"key": "team-group-1", "people": ["Sofia Ricci", "Hannah Kim"], "favourite": true, "scene": "the two colleagues taking a selfie at the office summer party in a garden"}
+    ]
   }
 }

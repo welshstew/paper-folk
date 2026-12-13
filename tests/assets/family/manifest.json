@@ -56,6 +56,102 @@
    "born": "1970-06-01",
    "hidden": true,
    "portrait": "portraits/hidden-henry.jpg"
+  },
+  {
+   "key": "Priya Shah",
+   "name": "Priya Shah",
+   "born": "1988-04-11",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/priya-shah.jpg"
+  },
+  {
+   "key": "Marcus Bell",
+   "name": "Marcus Bell",
+   "born": "1979-09-30",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/marcus-bell.jpg"
+  },
+  {
+   "key": "Sofia Ricci",
+   "name": "Sofia Ricci",
+   "born": "1993-01-19",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/sofia-ricci.jpg"
+  },
+  {
+   "key": "Tom Okafor",
+   "name": "Tom Okafor",
+   "born": "1985-06-02",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/tom-okafor.jpg"
+  },
+  {
+   "key": "Hannah Kim",
+   "name": "Hannah Kim",
+   "born": "1996-10-07",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/hannah-kim.jpg"
+  },
+  {
+   "key": "Gareth Lloyd",
+   "name": "Gareth Lloyd",
+   "born": "1968-11-23",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/gareth-lloyd.jpg"
+  },
+  {
+   "key": "Aisha Rahman",
+   "name": "Aisha Rahman",
+   "born": "1991-05-15",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/aisha-rahman.jpg"
+  },
+  {
+   "key": "Lukas Novak",
+   "name": "Lukas Novak",
+   "born": "1983-02-08",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/lukas-novak.jpg"
+  },
+  {
+   "key": "Grace Mensah",
+   "name": "Grace Mensah",
+   "born": "1975-07-21",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/grace-mensah.jpg"
+  },
+  {
+   "key": "Oliver Hughes",
+   "name": "Oliver Hughes",
+   "born": "1999-12-03",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/oliver-hughes.jpg"
+  },
+  {
+   "key": "Mei Lin Wong",
+   "name": "Mei Lin Wong",
+   "born": "1987-08-27",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/mei-lin-wong.jpg"
+  },
+  {
+   "key": "Rosa Delgado",
+   "name": "Rosa Delgado",
+   "born": "1972-03-30",
+   "hidden": false,
+   "team": true,
+   "portrait": "portraits/rosa-delgado.jpg"
   }
  ],
  "assets": [
@@ -1125,6 +1221,464 @@
    "favourite": false,
    "album": "Calendar 2027 - August",
    "taken": "2025-08-14T16:29:00Z"
+  },
+  {
+   "key": "Priya Shah-0",
+   "kind": "solo",
+   "file": "photos/priya-shah-0.jpg",
+   "people": [
+    "Priya Shah"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2019-11-08T17:11:00Z",
+   "team": true
+  },
+  {
+   "key": "Priya Shah-1",
+   "kind": "solo",
+   "file": "photos/priya-shah-1.jpg",
+   "people": [
+    "Priya Shah"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2022-05-24T18:40:00Z",
+   "team": true
+  },
+  {
+   "key": "Priya Shah-2",
+   "kind": "solo",
+   "file": "photos/priya-shah-2.jpg",
+   "people": [
+    "Priya Shah"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2022-01-23T15:59:00Z",
+   "team": true
+  },
+  {
+   "key": "Marcus Bell-0",
+   "kind": "solo",
+   "file": "photos/marcus-bell-0.jpg",
+   "people": [
+    "Marcus Bell"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2022-06-06T13:57:00Z",
+   "team": true
+  },
+  {
+   "key": "Marcus Bell-1",
+   "kind": "solo",
+   "file": "photos/marcus-bell-1.jpg",
+   "people": [
+    "Marcus Bell"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2023-04-05T10:23:00Z",
+   "team": true
+  },
+  {
+   "key": "Marcus Bell-2",
+   "kind": "solo",
+   "file": "photos/marcus-bell-2.jpg",
+   "people": [
+    "Marcus Bell"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2025-01-14T17:53:00Z",
+   "team": true
+  },
+  {
+   "key": "Sofia Ricci-0",
+   "kind": "solo",
+   "file": "photos/sofia-ricci-0.jpg",
+   "people": [
+    "Sofia Ricci"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2023-11-05T14:25:00Z",
+   "team": true
+  },
+  {
+   "key": "Sofia Ricci-1",
+   "kind": "solo",
+   "file": "photos/sofia-ricci-1.jpg",
+   "people": [
+    "Sofia Ricci"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2023-05-24T13:02:00Z",
+   "team": true
+  },
+  {
+   "key": "Sofia Ricci-2",
+   "kind": "solo",
+   "file": "photos/sofia-ricci-2.jpg",
+   "people": [
+    "Sofia Ricci"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2020-06-20T16:22:00Z",
+   "team": true
+  },
+  {
+   "key": "Tom Okafor-0",
+   "kind": "solo",
+   "file": "photos/tom-okafor-0.jpg",
+   "people": [
+    "Tom Okafor"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2026-05-27T18:05:00Z",
+   "team": true
+  },
+  {
+   "key": "Tom Okafor-1",
+   "kind": "solo",
+   "file": "photos/tom-okafor-1.jpg",
+   "people": [
+    "Tom Okafor"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2023-02-18T18:38:00Z",
+   "team": true
+  },
+  {
+   "key": "Tom Okafor-2",
+   "kind": "solo",
+   "file": "photos/tom-okafor-2.jpg",
+   "people": [
+    "Tom Okafor"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2019-01-12T17:42:00Z",
+   "team": true
+  },
+  {
+   "key": "Hannah Kim-0",
+   "kind": "solo",
+   "file": "photos/hannah-kim-0.jpg",
+   "people": [
+    "Hannah Kim"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2023-11-24T11:51:00Z",
+   "team": true
+  },
+  {
+   "key": "Hannah Kim-1",
+   "kind": "solo",
+   "file": "photos/hannah-kim-1.jpg",
+   "people": [
+    "Hannah Kim"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2019-04-06T10:42:00Z",
+   "team": true
+  },
+  {
+   "key": "Hannah Kim-2",
+   "kind": "solo",
+   "file": "photos/hannah-kim-2.jpg",
+   "people": [
+    "Hannah Kim"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2020-02-09T17:35:00Z",
+   "team": true
+  },
+  {
+   "key": "Gareth Lloyd-0",
+   "kind": "solo",
+   "file": "photos/gareth-lloyd-0.jpg",
+   "people": [
+    "Gareth Lloyd"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2020-07-07T11:33:00Z",
+   "team": true
+  },
+  {
+   "key": "Gareth Lloyd-1",
+   "kind": "solo",
+   "file": "photos/gareth-lloyd-1.jpg",
+   "people": [
+    "Gareth Lloyd"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2021-09-23T16:43:00Z",
+   "team": true
+  },
+  {
+   "key": "Gareth Lloyd-2",
+   "kind": "solo",
+   "file": "photos/gareth-lloyd-2.jpg",
+   "people": [
+    "Gareth Lloyd"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2026-01-08T10:31:00Z",
+   "team": true
+  },
+  {
+   "key": "Aisha Rahman-0",
+   "kind": "solo",
+   "file": "photos/aisha-rahman-0.jpg",
+   "people": [
+    "Aisha Rahman"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2025-08-19T10:23:00Z",
+   "team": true
+  },
+  {
+   "key": "Aisha Rahman-1",
+   "kind": "solo",
+   "file": "photos/aisha-rahman-1.jpg",
+   "people": [
+    "Aisha Rahman"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2025-09-09T09:24:00Z",
+   "team": true
+  },
+  {
+   "key": "Aisha Rahman-2",
+   "kind": "solo",
+   "file": "photos/aisha-rahman-2.jpg",
+   "people": [
+    "Aisha Rahman"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2024-08-17T09:47:00Z",
+   "team": true
+  },
+  {
+   "key": "Lukas Novak-0",
+   "kind": "solo",
+   "file": "photos/lukas-novak-0.jpg",
+   "people": [
+    "Lukas Novak"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2024-06-12T11:53:00Z",
+   "team": true
+  },
+  {
+   "key": "Lukas Novak-1",
+   "kind": "solo",
+   "file": "photos/lukas-novak-1.jpg",
+   "people": [
+    "Lukas Novak"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2022-11-13T16:23:00Z",
+   "team": true
+  },
+  {
+   "key": "Lukas Novak-2",
+   "kind": "solo",
+   "file": "photos/lukas-novak-2.jpg",
+   "people": [
+    "Lukas Novak"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2020-05-31T16:59:00Z",
+   "team": true
+  },
+  {
+   "key": "Grace Mensah-0",
+   "kind": "solo",
+   "file": "photos/grace-mensah-0.jpg",
+   "people": [
+    "Grace Mensah"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2025-10-27T17:12:00Z",
+   "team": true
+  },
+  {
+   "key": "Grace Mensah-1",
+   "kind": "solo",
+   "file": "photos/grace-mensah-1.jpg",
+   "people": [
+    "Grace Mensah"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2024-06-22T11:56:00Z",
+   "team": true
+  },
+  {
+   "key": "Grace Mensah-2",
+   "kind": "solo",
+   "file": "photos/grace-mensah-2.jpg",
+   "people": [
+    "Grace Mensah"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2025-03-06T17:57:00Z",
+   "team": true
+  },
+  {
+   "key": "Oliver Hughes-0",
+   "kind": "solo",
+   "file": "photos/oliver-hughes-0.jpg",
+   "people": [
+    "Oliver Hughes"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2023-11-10T10:01:00Z",
+   "team": true
+  },
+  {
+   "key": "Oliver Hughes-1",
+   "kind": "solo",
+   "file": "photos/oliver-hughes-1.jpg",
+   "people": [
+    "Oliver Hughes"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2024-03-13T17:29:00Z",
+   "team": true
+  },
+  {
+   "key": "Oliver Hughes-2",
+   "kind": "solo",
+   "file": "photos/oliver-hughes-2.jpg",
+   "people": [
+    "Oliver Hughes"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2026-09-01T17:52:00Z",
+   "team": true
+  },
+  {
+   "key": "Mei Lin Wong-0",
+   "kind": "solo",
+   "file": "photos/mei-lin-wong-0.jpg",
+   "people": [
+    "Mei Lin Wong"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2026-05-25T12:36:00Z",
+   "team": true
+  },
+  {
+   "key": "Mei Lin Wong-1",
+   "kind": "solo",
+   "file": "photos/mei-lin-wong-1.jpg",
+   "people": [
+    "Mei Lin Wong"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2023-07-17T15:25:00Z",
+   "team": true
+  },
+  {
+   "key": "Mei Lin Wong-2",
+   "kind": "solo",
+   "file": "photos/mei-lin-wong-2.jpg",
+   "people": [
+    "Mei Lin Wong"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2024-08-05T15:20:00Z",
+   "team": true
+  },
+  {
+   "key": "Rosa Delgado-0",
+   "kind": "solo",
+   "file": "photos/rosa-delgado-0.jpg",
+   "people": [
+    "Rosa Delgado"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2022-10-03T09:35:00Z",
+   "team": true
+  },
+  {
+   "key": "Rosa Delgado-1",
+   "kind": "solo",
+   "file": "photos/rosa-delgado-1.jpg",
+   "people": [
+    "Rosa Delgado"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2019-06-14T11:10:00Z",
+   "team": true
+  },
+  {
+   "key": "Rosa Delgado-2",
+   "kind": "solo",
+   "file": "photos/rosa-delgado-2.jpg",
+   "people": [
+    "Rosa Delgado"
+   ],
+   "favourite": false,
+   "album": null,
+   "taken": "2026-02-20T17:25:00Z",
+   "team": true
+  },
+  {
+   "key": "team-group-0",
+   "kind": "group",
+   "file": "photos/team-group-0.jpg",
+   "people": [
+    "Priya Shah",
+    "Tom Okafor"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2021-05-21T12:39:00Z",
+   "team": true
+  },
+  {
+   "key": "team-group-1",
+   "kind": "group",
+   "file": "photos/team-group-1.jpg",
+   "people": [
+    "Sofia Ricci",
+    "Hannah Kim"
+   ],
+   "favourite": true,
+   "album": null,
+   "taken": "2019-08-10T15:55:00Z",
+   "team": true
   }
  ]
 }

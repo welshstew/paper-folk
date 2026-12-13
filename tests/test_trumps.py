@@ -328,3 +328,22 @@ def test_trumps_image_pack(app):
         assert files[13] == "14-rules-front.png" and "back.png" in files
         img = Image.open(io.BytesIO(z.read(files[1])))
         assert img.size == (807, 1256)
+
+
+def test_office_team_deck(tmp_path):
+    """The mock's office team (--team) makes a full 12-card deck, one card per colleague."""
+    with MockImmich(key=KEY, team=True) as m:
+        team = [p for p in m.world.people if p["name"] and p["name"] not in
+                {"Alice Smith", "Bob Smith", "Carol Jones", "Dan Brown", "Eve Brown", "Frank Nodob", "Hidden Henry"}]
+        assert len(team) == 12
+        svc = Service(Paths(str(tmp_path / "config"), str(tmp_path / "output")), environ={}, timeout=5)
+        client = TestClient(create_app(svc))
+        assert client.post("/api/settings", json={"immich_url": m.url, "api_key": KEY}).status_code == 200
+        did = client.post("/api/decks", json={"name": "Office Trumps", "kind": "trumps"}).json()["id"]
+        client.put(f"/api/decks/{did}/people", json={"people": [p["id"] for p in team]})
+        assert run(client, svc, f"/api/decks/{did}/generate")["status"] == "done"
+        cards = client.get(f"/api/decks/{did}").json()["cards"]
+        assert len(cards) == 12 and len({c["person"] for c in cards}) == 12 and all(c["asset"] for c in cards)
+    # Without --team the family is unchanged.
+    with MockImmich(key=KEY) as m:
+        assert len(m.world.people) == 8

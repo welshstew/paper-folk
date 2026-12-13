@@ -18,7 +18,8 @@ pytestmark = pytest.mark.skipif(not os.path.exists(os.path.join(FAMILY, "photos"
 def test_manifest_matches_files_and_cast():
     m = json.load(open(manifest_path, encoding="utf-8"))
     cast = json.load(open(os.path.join(FAMILY, "cast.json"), encoding="utf-8"))
-    assert {p["key"] for p in m["people"]} == {p["key"] for p in cast["people"]}
+    assert {p["key"] for p in m["people"]} == {p["key"] for p in cast["people"] + cast["team"]["people"]}
+    assert {p["key"] for p in m["people"] if p.get("team")} == {p["key"] for p in cast["team"]["people"]}
     for a in m["assets"]:
         assert os.path.exists(os.path.join(FAMILY, a["file"])), a["file"]
     for p in m["people"]:
