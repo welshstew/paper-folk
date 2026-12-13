@@ -1,4 +1,4 @@
-"""Family Trumps: category packs, balancing and stat values.
+"""Trump Cards: category packs, balancing and stat values.
 
 A deck has 4-6 categories and 12+ cards. Every stat is worked out from a "goodness"
 between 0 (worst) and 1 (best) in its category:

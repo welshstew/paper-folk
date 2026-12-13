@@ -8,7 +8,7 @@ docs/images/. Run it against the demo Immich (tools/testdata/seed_immich.py)
 after generating the calendar, so the pictures show the fictional test family.
 Screens that need a click (swap picker, move & zoom editor) are captured by hand.
 
-The card pages need a playing-card deck and a Family Trumps deck made from the same
+The card pages need a playing-card deck and a Trump Cards deck made from the same
 family: pass their ids with --deck, --trumps and --pairs.
 """
 
@@ -48,7 +48,7 @@ def main():
     ap.add_argument("--year", default="2027")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "images"))
     ap.add_argument("--deck", help="id of a playing-card deck")
-    ap.add_argument("--trumps", help="id of a Family Trumps deck")
+    ap.add_argument("--trumps", help="id of a Trump Cards deck")
     ap.add_argument("--pairs", help="id of a Pairs deck")
     ap.add_argument("--perpetual", help="id of a perpetual birthday calendar")
     ap.add_argument("--years", help="id of a Through the years poster")

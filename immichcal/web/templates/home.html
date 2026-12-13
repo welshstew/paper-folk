@@ -25,8 +25,8 @@
     <span>A 52-card deck with two jokers and a photo on every card.</span>
   </a></li>
   <li><a class="make" href="/cards">
-    <b>Family Trumps</b>
-    <span>A card game of stats such as Snack Radar and Dishwasher Avoider, balanced so every card has a chance.</span>
+    <b>Trump Cards</b>
+    <span>A card game of stats for your family or your colleagues: Snack Radar, Reply-All Rage and more, balanced so every card has a chance.</span>
   </a></li>
 </ul>
 
@@ -83,7 +83,7 @@
   <li><a href="/years/{{ y.id }}"><b>{{ y.name }}</b><small>Through the years{% if y.person %} · {{ y.person }}{% endif %} · {{ 'ready' if y.generated else 'not made yet' }}</small></a></li>
   {% endfor %}
   {% for d in decks %}
-  <li><a href="/cards/{{ d.id }}"><b>{{ d.name }}</b><small>{{ {'trumps': 'Family Trumps', 'pairs': 'Pairs'}.get(d.kind, 'Playing cards') }} · {{ 'ready' if d.generated else 'not made yet' }}</small></a></li>
+  <li><a href="/cards/{{ d.id }}"><b>{{ d.name }}</b><small>{{ {'trumps': 'Trump Cards', 'pairs': 'Pairs'}.get(d.kind, 'Playing cards') }} · {{ 'ready' if d.generated else 'not made yet' }}</small></a></li>
   {% endfor %}
 </ul>
 {% else %}

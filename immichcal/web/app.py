@@ -221,7 +221,7 @@ class DeckOptionsIn(BaseModel):
     size: str | None = None
     face_style: str | None = None
     show_names: bool | None = None
-    colour: str | None = None          # Family Trumps
+    colour: str | None = None          # Trump Cards
     title_card: bool | None = None
     rules_card: bool | None = None
     codes: bool | None = None
@@ -248,7 +248,7 @@ class DeckCardIn(BaseModel):
     asset: str | None = None
     pinned: bool | None = None
     crop: dict[str, float] | None = None
-    # Family Trumps cards only
+    # Trump Cards decks only
     title: str | None = None
     fact: str | None = None
     stats: dict[str, float | None] | None = None   # a value locks it; null unlocks it

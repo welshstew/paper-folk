@@ -1,4 +1,4 @@
-"""HTML for Family Trumps cards (62 x 100 mm): faces, the title card, the rules card,
+"""HTML for Trump Cards (62 x 100 mm): faces, the title card, the rules card,
 and the A4 rules leaflet. Same conventions as render.py: mm units, `bleed` mm round
 the trim, text kept 3 mm inside it."""
 
@@ -10,7 +10,7 @@ from .render import SAFE_MM, _photo
 from .sizes import CardSize
 from .trumps import Category, fmt
 
-GAME = "Family Trumps"
+GAME = "Trump Cards"
 
 
 def trump_css(size: CardSize, colour="#1f3a5f"):

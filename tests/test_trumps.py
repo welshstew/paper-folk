@@ -1,4 +1,4 @@
-"""Family Trumps: packs, balancing, card faces, and the deck API."""
+"""Trump Cards: packs, balancing, card faces, and the deck API."""
 
 import datetime as dt
 import statistics
@@ -111,7 +111,7 @@ def test_card_html():
     assert "width:62mm;height:100mm" in html
     assert "width:68mm;height:106mm" in render_trump({"title": "x"}, cats, TRUMP, bleed=3)
     t = render_title_card("Smiths <deck>", cats, TRUMP, ["/a", "/b"])
-    assert "Smiths &lt;deck&gt;" in t and t.count("<img") == 2 and "Family Trumps" in t
+    assert "Smiths &lt;deck&gt;" in t and t.count("<img") == 2 and "Trump Cards" in t
     assert "Top Trumps" not in t + render_rules_card(TRUMP)
     leaflet = rules_leaflet_html("Smiths", cats, [("A1", "Bob")])
     assert "Upside down!" in leaflet and "<b>A1</b> Bob" in leaflet and "Lowest wins" in leaflet
@@ -171,7 +171,7 @@ def test_make_a_trumps_deck(app):
     for cid in (cards[0]["id"], "BACK", "TITLE", "RULES"):
         r = client.get(f"/decks/{did}/card/{cid}")
         assert r.status_code == 200 and "class='card" in r.text
-    assert "Family Trumps" in client.get(f"/decks/{did}/card/TITLE").text
+    assert "Trump Cards" in client.get(f"/decks/{did}/card/TITLE").text
     # Playing-card-only things are refused.
     assert client.put(f"/api/decks/{did}/rules", json={"rank": {"K": [ALICE]}}).status_code == 400
     assert client.put(f"/api/decks/{did}/options", json={"size": "poker"}).status_code == 400
@@ -284,7 +284,7 @@ def test_trumps_pages_render(app):
     client, svc = app
     did = make_trumps(client, svc)
     r = client.get("/cards")
-    assert r.status_code == 200 and "Family Trumps · 12 cards" in r.text
+    assert r.status_code == 200 and "Trump Cards · 12 cards" in r.text
     assert f"/decks/{did}/card/TITLE" in r.text
     r = client.get(f"/cards/{did}")
     assert r.status_code == 200
