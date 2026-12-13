@@ -168,7 +168,7 @@ class PerpetualMixin:
             api = self.api()
             if fresh:
                 d["options"]["seed"] = random.randrange(1 << 30)
-            job.update("Reading people from Immich…")
+            job.update("Reading people…")
             people = self._who(d, api)
             if not people:
                 raise ValueError("Nobody to put on the calendar: tick some people with a date of birth")

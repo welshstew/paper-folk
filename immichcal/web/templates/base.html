@@ -29,11 +29,11 @@
   {% endif %}
 </header>
 {% if not configured and active != 'settings' %}
-<div class="banner warn">Immich isn't connected yet. <a href="/settings">Add your Immich URL and API key</a>.</div>
+<div class="banner warn">{{ src }} isn't connected yet. <a href="/settings">Add your {{ src }} address and {{ 'app password' if src_kind == 'photoprism' else 'API key' }}</a>.</div>
 {% endif %}
 <main>{% block main %}{% endblock %}</main>
 <div id="toasts" aria-live="polite"></div>
-<footer>Paper Folk {{ version }} · for Immich · read-only access to your library</footer>
+<footer>Paper Folk {{ version }} · for {{ src }} · read-only access to your library</footer>
 <script src="/static/app.js?v={{ version }}"></script>
 {% block script %}{% endblock %}
 </body>

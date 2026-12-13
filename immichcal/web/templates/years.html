@@ -66,7 +66,7 @@
     {% else %}<p class="muted">No exports yet.</p>{% endif %}
     {% else %}
     <p class="muted hint">Choose who the poster is about, then make it. The app looks for a photo from each year of their life,
-      using the dates the photos were taken. Scanned old photos carry the date they were scanned unless someone fixed it in Immich.</p>
+      using the dates the photos were taken. Scanned old photos carry the date they were scanned unless someone fixed it in {{ src }}.</p>
     {% endif %}
   </div>
 
@@ -79,7 +79,7 @@
         {% if v.generated_at %}<button type="button" class="btn" id="fresh" title="Other photos for every year you haven't chosen">{{ icon("shuffle") }} Other photos</button>{% endif %}
       </div>
       {% if v.generated_at %}
-      <p class="muted small faces-note">{% if v.face_access is false %}To frame photos on faces automatically, add the <code>face.read</code> permission to your Immich API key.{% else %}Photos are framed on {{ v.person_name }}'s face where Immich found it. Ones you moved by hand stay put.{% endif %}</p>
+      <p class="muted small faces-note">{% if v.face_access is false and src_kind == 'immich' %}To frame photos on faces automatically, add the <code>face.read</code> permission to your Immich API key.{% else %}Photos are framed on {{ v.person_name }}'s face where Immich found it. Ones you moved by hand stay put.{% endif %}</p>
       <button type="button" class="btn" id="faces">{{ icon("move") }} Frame the faces{% if v.face_access is not false %} again{% endif %}</button>
       {% endif %}
       <div id="progress" class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>

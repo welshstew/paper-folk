@@ -38,7 +38,7 @@
   {% if s.generated_at %}
   <p class="muted">Last generated {{ s.generated_at.replace('T', ' ') }}. Generating again keeps your photo choices for months that haven't changed.</p>
   {% else %}
-  <p class="muted">Picks photos for every month from Immich. You can reshuffle, swap and pin photos afterwards.</p>
+  <p class="muted">Picks photos for every month from {{ src }}. You can reshuffle, swap and pin photos afterwards.</p>
   {% endif %}
   <div class="row">
     <button class="btn primary" id="generate">{{ 'Update calendar' if s.generated_at else 'Generate calendar' }}</button>
@@ -60,7 +60,7 @@
   {% if s.generated_at %}
   <p class="muted">Last generated {{ s.generated_at.replace('T', ' ') }}. Generating again keeps your photo choices for months that haven't changed.</p>
   {% else %}
-  <p class="muted">Picks photos for every month from Immich. You can reshuffle, swap and pin photos afterwards.</p>
+  <p class="muted">Picks photos for every month from {{ src }}. You can reshuffle, swap and pin photos afterwards.</p>
   {% endif %}
   <div class="row">
     <button class="btn primary" id="generate">{{ 'Update calendar' if s.generated_at else 'Generate calendar' }}</button>
@@ -107,7 +107,7 @@
     <small>Its photos are split between the months, so none repeat.</small></label>
   <label>Album prefix
     <input name="album_prefix" value="{{ o.album_prefix or '' }}" placeholder="Calendar {{ year }}">
-    <small>An Immich album called "<i>{{ o.album_prefix or ('Calendar ' ~ year) }} - March</i>" supplies March's photos.</small>
+    <small>An {{ src }} album called "<i>{{ o.album_prefix or ('Calendar ' ~ year) }} - March</i>" supplies March's photos.</small>
   </label>
   <div class="row">
     <button class="btn" type="submit">Save options</button>

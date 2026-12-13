@@ -3,18 +3,28 @@
 {% block main %}
 <h1>Settings</h1>
 <form id="settings" class="card narrow" autocomplete="off">
-  <label>Immich URL
-    <input name="immich_url" type="url" required placeholder="http://192.168.1.20:2283"
+  {% set pp = settings.source == "photoprism" %}
+  <label>Photo source
+    <select name="source" {% if settings.source_from_env %}disabled{% endif %}>
+      {% for k, label in settings.sources.items() %}<option value="{{ k }}" {% if k == settings.source %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% if settings.source_from_env %}<small>Set by the PHOTO_SOURCE environment variable.</small>
+    {% else %}<small>Where your photos and people are. Each source keeps its own address and key, so you can switch back.</small>{% endif %}
+  </label>
+  <label>{{ settings.source_label }} address
+    <input name="immich_url" type="url" required placeholder="{{ 'http://192.168.1.20:2342' if pp else 'http://192.168.1.20:2283' }}"
            value="{{ settings.immich_url }}" {% if settings.url_from_env %}disabled{% endif %}>
-    {% if settings.url_from_env %}<small>Set by the IMMICH_URL environment variable.</small>
+    {% if settings.url_from_env %}<small>Set by the {{ settings.url_env }} environment variable.</small>
+    {% elif pp %}<small>The address you open PhotoPrism at, e.g. http://photoprism:2342 on the same Docker network.</small>
     {% else %}<small>The address you open Immich at, e.g. http://immich_server:2283 on the same Docker network.</small>{% endif %}
   </label>
-  <label>API key
+  <label>{{ "App password" if pp else "API key" }}
     <input name="api_key" type="password" autocomplete="new-password"
-           placeholder="{{ settings.api_key_masked or 'Paste your Immich API key' }}"
+           placeholder="{{ settings.api_key_masked or ('Paste a PhotoPrism app password' if pp else 'Paste your Immich API key') }}"
            {% if settings.key_from_env %}disabled{% endif %}>
-    {% if settings.key_from_env %}<small>Set by the IMMICH_API_KEY environment variable ({{ settings.api_key_masked }}).</small>
-    {% elif settings.has_key %}<small>Saved key: {{ settings.api_key_masked }}. Leave blank to keep it.</small>
+    {% if settings.key_from_env %}<small>Set by the {{ settings.key_env }} environment variable ({{ settings.api_key_masked }}).</small>
+    {% elif settings.has_key %}<small>Saved: {{ settings.api_key_masked }}. Leave blank to keep it.</small>
+    {% elif pp %}<small>PhotoPrism → Settings → Account → Apps and Devices → Add, with the scope <b>*</b> or <b>photos albums subjects</b>. Paper Folk only reads. PhotoPrism has no birthdays: set them on the Birthdays page.</small>
     {% else %}<small>Immich → Account Settings → API Keys → New API Key. Read access to people, assets and albums is enough.</small>{% endif %}
   </label>
   <label class="check"><input name="insecure" type="checkbox" {% if settings.insecure %}checked{% endif %}>

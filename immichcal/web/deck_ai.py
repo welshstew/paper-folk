@@ -210,7 +210,7 @@ class DeckAIMixin:
             src = self._cached_or_fetch(f"print{SOURCE_PX}", ImageCache.key(asset),
                                         lambda a=asset: downscale(api.fullsize(a), SOURCE_PX))
             if not src:
-                errors[cid] = "Could not download this photo from Immich."
+                errors[cid] = "Could not download this photo."
                 done += variants
                 continue
             first = None

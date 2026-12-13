@@ -68,7 +68,8 @@ def register_pages(app, svc):
         s = svc.settings.public()
         return templates.TemplateResponse(request, name, {
             "active": active, "year": year or next_year(), "configured": bool(
-                s["immich_url"] and s["has_key"]), **ctx})
+                s["immich_url"] and s["has_key"]), "src": s["source_label"], "src_kind": s["source"],
+            **ctx})
 
     def immich_error(e):
         if isinstance(e, NotConfigured):

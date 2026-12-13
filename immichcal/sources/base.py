@@ -34,9 +34,11 @@ FEATURES = frozenset({"faces", "favourites", "albums", "hidden", "birthdays", "r
 class SourceError(RuntimeError):
     """Any failed request to a photo source."""
 
-    def __init__(self, msg, status=None):
+    def __init__(self, msg, status=None, source=None):
         super().__init__(msg)
         self.status = status
+        if source:
+            self.source = source  # "PhotoPrism"; Immich's errors leave it unset
 
 
 class AuthError(SourceError):

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **PhotoPrism as a photo source**: Settings → **Photo source → PhotoPrism**, with an app password. People, photos, favourites, albums and face boxes come from PhotoPrism; birthdays come from Paper Folk's Birthdays page, as PhotoPrism has none. Immich and PhotoPrism keep their own settings, so you can switch back. Also `PHOTO_SOURCE`, `PHOTOPRISM_URL` and `PHOTOPRISM_APP_PASSWORD`.
+
 - **Birthdays in Paper Folk** (People → **Birthdays**): set a birthday by hand, or import birthdays from your phone's contacts (a vCard or CSV export from iPhone, Android, Google Contacts or Outlook). Paper Folk matches contacts to people by name, shows you the matches, and saves only the ones you tick. Only names and birthdays are read; the file is not kept. Immich is not changed.
 - **Birthdays without a year** go on the birthday and perpetual calendars, without an age.
 - **Birthdays from a contacts server or a birthday calendar**: on the Birthdays page, enter a CardDAV server (Nextcloud, iCloud, Fastmail, Radicale and others) or a calendar's secret .ics address once, then click **Check for new birthdays** to see the matches and tick the ones to save. A downloaded .ics file can also be imported like a contacts file. Paper Folk only reads them.

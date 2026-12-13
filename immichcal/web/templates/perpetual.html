@@ -30,8 +30,8 @@
   <div class="cal-main">
     <details class="card opts" id="people-box" {% if not v.generated_at %}open{% endif %}>
       <summary><h2>People <span class="muted small" id="people-count"></span></h2></summary>
-      <p class="muted">Everyone named in Immich with a date of birth. Untick anyone to leave them off.
-        {% if missing %}{{ missing }} {{ 'person has' if missing == 1 else 'people have' }} no date of birth, so they can't go on; add one in Immich (see the People page).{% endif %}</p>
+      <p class="muted">Everyone named in {{ src }} with a date of birth. Untick anyone to leave them off.
+        {% if missing %}{{ missing }} {{ 'person has' if missing == 1 else 'people have' }} no date of birth, so they can't go on; add one on the <a href="/birthdays">Birthdays</a> page.{% endif %}</p>
       <label class="inline">Only show a group
         <select id="group">
           <option value="">Everyone</option>
@@ -46,7 +46,7 @@
             <span class="name">{{ p.name }}<small class="muted">{{ p.born[8:10]|int }} {{ MONTHS[p.born[5:7]|int - 1][:3] }}</small></span>
           </label>
         </li>
-        {% else %}<li class="muted">No named people with a date of birth found in Immich.</li>
+        {% else %}<li class="muted">No named people with a date of birth found in {{ src }}.</li>
         {% endfor %}
       </ul>
     </details>
@@ -142,7 +142,7 @@
   <aside class="cal-side">
     <section class="card gen">
       <h2>{% if v.generated_at %}Update the calendar{% else %}Make the calendar{% endif %}</h2>
-      <p class="muted small">{% if v.generated_at %}Picks up new people and birthdays from Immich. Pinned photos stay.{% else %}Choose the people, then make it.{% endif %}</p>
+      <p class="muted small">{% if v.generated_at %}Picks up new people and birthdays from {{ src }}. Pinned photos stay.{% else %}Choose the people, then make it.{% endif %}</p>
       <div class="row">
         <button type="button" class="btn primary" id="generate">{{ 'Update' if v.generated_at else 'Make calendar' }}</button>
         {% if v.generated_at %}<button type="button" class="btn" id="fresh" title="New photos everywhere except pinned ones">{{ icon("shuffle") }} New photos</button>{% endif %}

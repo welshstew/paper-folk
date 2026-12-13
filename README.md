@@ -131,6 +131,18 @@ Then **Add another Path, Port, Variable…** for each of these:
 - **By container name:** put both containers on the same custom network (*Network Type → Custom: …*), then use `http://immich_server:2283` (or whatever your Immich server container is called).
 - **HTTPS with a self-signed certificate:** tick **Accept a self-signed HTTPS certificate** on the Settings page.
 
+### Using PhotoPrism instead of Immich
+
+Paper Folk can read people and photos from [PhotoPrism](https://www.photoprism.app) instead. On the Settings page choose **Photo source → PhotoPrism** (or set `PHOTO_SOURCE=photoprism`), then:
+
+- **Address:** where you open PhotoPrism, e.g. `http://192.168.1.20:2342`, or `http://photoprism:2342` on a shared Docker network.
+- **App password:** in PhotoPrism, **Settings → Account → Apps and Devices → Add**, with the scope `*` (or at least `photos albums subjects`). Paper Folk only reads.
+- **People** are PhotoPrism's named people. Name faces in PhotoPrism (**People → New**) so they show up.
+- **Birthdays:** PhotoPrism has no birthday field, so set them on Paper Folk's **Birthdays** page: by hand, from your phone's contacts, from a contacts server (CardDAV) or from a birthday calendar.
+- Favourites, albums, face boxes (for "Frame the faces") and the photo dates all come from PhotoPrism. For print, Paper Folk downloads the original when it is a JPEG or PNG, and otherwise PhotoPrism's largest rendition.
+
+Immich and PhotoPrism each keep their own address and key, so you can switch back. Calendars and decks made from one source keep that source's photo ids, so they won't find their photos after a switch; make them again from the new source.
+
 ## 3. Install with Docker Compose / Podman
 
 ```sh
@@ -205,6 +217,9 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 |---|---|---|
 | `IMMICH_URL` | *(none)* | Immich address. Overrides the Settings page. |
 | `IMMICH_API_KEY` | *(none)* | Immich API key. Overrides the Settings page. Never logged. |
+| `PHOTO_SOURCE` | `immich` | `immich` or `photoprism`. Overrides the Settings page. |
+| `PHOTOPRISM_URL` | *(none)* | PhotoPrism address, when the source is PhotoPrism. |
+| `PHOTOPRISM_APP_PASSWORD` | *(none)* | A PhotoPrism app password. Never logged. |
 | `PORT` | `8080` | Port the web app listens on inside the container. |
 | `PUID` / `PGID` | `99` / `100` | User and group the app runs as (Unraid's `nobody:users`). The container starts as root only to fix the ownership of `/config` and `/output`, then drops to this user. |
 | `TZ` | `Europe/London` | Time zone, used for export timestamps. |
@@ -263,7 +278,7 @@ The end-to-end script starts the mock, runs the image, generates and exports, an
 | `immichcal/web/` | FastAPI app, background jobs, pages, exports |
 | `tests/mock_immich.py` | Fake Immich (v3 API shapes) used by the tests |
 
-**Test family and demo Immich:** `tools/testdata/generate_family.py` makes the fictional family's photos with Gemini (key `GEMINI_API_KEY` in `.env`; the photos are already committed, so you only need it to change them). `podman compose -f demo/immich/compose.yml up -d` then `python tools/testdata/seed_immich.py` gives a real Immich v3.3.5 on `http://localhost:2284` full of them, with faces found by Immich itself and names and birthdays set. `python tools/docs/screenshots.py` refreshes the guide's screenshots from a running app.
+**Test family and demo Immich:** `tools/testdata/generate_family.py` makes the fictional family's photos with Gemini (key `GEMINI_API_KEY` in `.env`; the photos are already committed, so you only need it to change them). `podman compose -f demo/immich/compose.yml up -d` then `python tools/testdata/seed_immich.py` gives a real Immich v3.3.5 on `http://localhost:2284` full of them, with faces found by Immich itself and names and birthdays set. `python tools/docs/screenshots.py` refreshes the guide's screenshots from a running app. For PhotoPrism: `podman compose -f demo/photoprism/compose.yml up -d` then `python tools/testdata/seed_photoprism.py` gives a PhotoPrism on `http://localhost:2343` with the same photos, its own face detection, the faces named from `faces.json`, and an app password for Paper Folk; `tests/mock_photoprism.py` is the mock the tests use.
 
 **CI:** `.gitea/workflows/ci.yml` runs the tests and builds the image on every push to the Gitea repo; pushes to `main` are then **deployed on tower** ([`deploy/tower.sh`](deploy/tower.sh)): it replaces the `paper-folk` container (port 8095, `/mnt/user/appdata/paper-folk`), finds the running Immich server container and connects to it (by name on its custom network, or through its published port on the default bridge), waits for the healthcheck and runs the app's Immich connection test. The Immich key comes from the repository secret `IMMICH_API_KEY` (*Settings → Actions → Secrets*). `.github/workflows/publish.yml` publishes the multi-arch image to GHCR when a `v*.*.*` tag is pushed (`:1.2.3`, `:1.2`, `:1`, `:latest`), or `:edge` when run by hand.
 

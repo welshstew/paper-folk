@@ -97,7 +97,7 @@ class BdayMixin:
         person = check_id(person)
         p = next((x for x in self.bday_people() if x["id"] == person), None)
         if not p:
-            raise KeyError("No such person in Immich")
+            raise KeyError("No such person in your photo library")
         store = self._bday_store()
         d = default_bday(store.new_id(), (name or f"{p['name']}'s birthday card").strip()[:80], person)
         store.save(d)
@@ -218,10 +218,10 @@ class BdayMixin:
             api = self.api()
             person = d["options"]["person"]
             if job:
-                job.update("Reading people from Immich…")
+                job.update("Reading people…")
             p = next((x for x in api.people(with_hidden=True) if x["id"] == person), None)
             if not p or not (p.get("name") or "").strip():
-                raise ValueError("That person isn't in Immich any more")
+                raise ValueError("That person isn't in your photo library any more")
             born = parse_birth(p.get("birthDate"))
             d["snapshot"] = {"name": p["name"].strip(), "born": born.isoformat() if born else None,
                              "updated": p.get("updatedAt")}

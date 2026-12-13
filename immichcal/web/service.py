@@ -38,7 +38,9 @@ from .state import BirthdayStore, CalendarStore, GroupStore
 
 MAX_ZOOM = 3.0
 POOL_TTL = 600  # seconds to reuse a month's cycling pool before asking Immich again
-UUID_RE = re.compile(r"^[0-9a-fA-F-]{32,36}$")
+# Ids from the photo source: Immich's UUIDs, PhotoPrism's 16-character UIDs
+# ("js6sg6b1qekk9jx8"). Letters, digits, "-" and "_" only, so they are safe in paths.
+UUID_RE = re.compile(r"^[0-9A-Za-z_-]{8,64}$")
 EXPORT_RE = re.compile(
     r"^family-calendar-(\d{4})-(?:((?:vistaprint-|youloveprint-|doxzoo-)?a[34]-double)-)?"
     r"\d{8}-\d{6}\.(html|pdf|zip)$")
@@ -125,8 +127,8 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
         key = key if key and "•" not in key else s["api_key"]
         insecure = s["insecure"] if insecure is None else insecure
         if not url or not key:
-            raise NotConfigured("Set your Immich URL and API key in Settings first.")
-        src = make_source(s.get("source", "immich"), url, key, insecure=insecure, timeout=self.timeout)
+            raise NotConfigured(f"Set your {s['source_label']} address and key in Settings first.")
+        src = make_source(s["source"], url, key, insecure=insecure, timeout=self.timeout)
         return WithBirthdays(src, self.birthdays.load())
 
     def test_connection(self, url=None, key=None, insecure=None):

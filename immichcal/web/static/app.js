@@ -167,6 +167,12 @@
       out.textContent = text;
       out.className = `result ${ok ? "ok" : "error"}`;
     };
+    form.source.addEventListener("change", () =>
+      busy(form.source, async () => {
+        await api("POST", "/api/settings", { source: form.source.value });
+        location.reload();
+      })
+    );
     $("#test").addEventListener("click", (e) =>
       busy(e.target, async () => {
         e.target.textContent = "Testing…";
