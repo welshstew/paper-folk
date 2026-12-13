@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import threading
+import urllib.parse
 from dataclasses import dataclass
 
 
@@ -153,6 +154,59 @@ class SettingsStore:
                 p["base_url"] = b
             write_json(self.paths.settings, s, mode=0o600)
         return self.ai_public()[name]
+
+    # -- where birthdays come from (contacts server, birthday calendar) ------ #
+    def birthday_sources(self):
+        """Saved settings, secrets included: for fetching only, never for the UI."""
+        b = self._saved().get("birthday_sources") or {}
+        c, i = b.get("carddav") or {}, b.get("ics") or {}
+        return {"carddav": {"url": c.get("url", ""), "user": c.get("user", ""),
+                            "password": c.get("password", ""), "insecure": bool(c.get("insecure"))},
+                "ics": {"url": i.get("url", "")}}
+
+    def birthday_sources_public(self):
+        b = self.birthday_sources()
+        c, i = b["carddav"], b["ics"]
+        host = urllib.parse.urlsplit(i["url"]).netloc if i["url"] else ""
+        return {"carddav": {"url": c["url"], "user": c["user"], "has_password": bool(c["password"]),
+                            "password_masked": "••••••••" if c["password"] else "", "insecure": c["insecure"],
+                            "ready": bool(c["url"])},
+                # A calendar's secret address is a password: show only its server.
+                "ics": {"has_url": bool(i["url"]), "url_masked": f"https://{host}/••••" if host else "",
+                        "ready": bool(i["url"])}}
+
+    def save_birthday_sources(self, carddav=None, ics=None):
+        """carddav: {"url", "user", "password", "insecure"}; ics: {"url"}. A blank or masked
+        password or calendar address keeps the saved one; clear=True removes the source."""
+        def url_ok(u):
+            u = (u or "").strip()
+            if u and not u.startswith(("http://", "https://", "webcal://")):
+                raise ValueError("The address must start with https:// (or http://)")
+            return u
+        with self.lock:
+            s = self._saved()
+            b = s.setdefault("birthday_sources", {})
+            if carddav is not None:
+                c = {} if carddav.get("clear") else b.setdefault("carddav", {})
+                if not carddav.get("clear"):
+                    if "url" in carddav:
+                        c["url"] = url_ok(carddav["url"])
+                    if "user" in carddav:
+                        c["user"] = (carddav["user"] or "").strip()
+                    pw = carddav.get("password") or ""
+                    if pw and "•" not in pw:
+                        c["password"] = pw
+                    if "insecure" in carddav:
+                        c["insecure"] = bool(carddav["insecure"])
+                b["carddav"] = c
+            if ics is not None:
+                i = {} if ics.get("clear") else b.setdefault("ics", {})
+                u = ics.get("url") or ""
+                if not ics.get("clear") and u and "•" not in u:
+                    i["url"] = url_ok(u)
+                b["ics"] = i
+            write_json(self.paths.settings, s, mode=0o600)
+        return self.birthday_sources_public()
 
     def save(self, immich_url=None, api_key=None, insecure=None):
         with self.lock:

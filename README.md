@@ -6,7 +6,7 @@ Paper Folk turns the people in your [Immich](https://immich.app) library into th
 
 **The birthday calendar:**
 
-- Everyone in **Immich → People** who has a **date of birth** gets their face on their birthday. Birthdays can also be set in Paper Folk, or imported from your phone's contacts.
+- Everyone in **Immich → People** who has a **date of birth** gets their face on their birthday. Birthdays can also be set in Paper Folk, or imported from your phone's contacts, a contacts server (CardDAV) or a birthday calendar.
 - Each month's picture is a **collage of that month's birthday people**: group shots of them together first, then each person in turn, favourites first.
 - Months with no birthdays feature **the other people on the calendar**, shared out so each month shows someone different. You can switch them to your **favourite photos** or **an album you choose** instead.
 - Hand-pick a month by making an Immich album called **`Calendar 2027 - March`** (any month).

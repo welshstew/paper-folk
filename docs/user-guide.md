@@ -39,7 +39,12 @@ Click **Birthdays** on the People page to set birthdays in Paper Folk instead of
   - **Already set:** the contact adds nothing new.
   - **No match:** choose the right contact from the list if there is one.
 
-  Nothing is saved until you click **Save ticked birthdays**, and the file is not kept.
+  Nothing is saved until you click **Save ticked birthdays**, and the file is not kept. A birthday calendar exported as an **.ics** file works the same way.
+- **From a contacts server or a birthday calendar:** under **From a contacts server or a birthday calendar**, enter one of these once. Then click **Check for new birthdays** whenever you like. You get the same list of matches, and nothing is saved until you tick and save. Paper Folk only reads: it never changes your contacts or calendar.
+  - **Contacts server (CardDAV):** Nextcloud, iCloud, Fastmail, Radicale, Baïkal, Synology and others. Enter the server's address, your user name and a password; Paper Folk finds your address books. Use an **app password** where the service has them: for iCloud, `https://contacts.icloud.com` and an app-specific password from your Apple Account; for Nextcloud, `https://your-cloud/remote.php/dav` and an app password from Settings → Security.
+  - **Birthday calendar:** a calendar's secret address (.ics), such as Nextcloud's **Contact birthdays** calendar or a Google Calendar's **Secret address in iCal format**. Paper Folk uses yearly events with "birthday" in the title, and Nextcloud's contact birthdays. A year is only used when the calendar gives the year of birth.
+
+  The password and the secret address are kept in `/config/settings.json`, like the Immich API key, and are never shown again: the page only shows dots.
 - **Birthdays without a year** (common in phone contacts) go on the birthday calendar and the perpetual calendar, without an age. Through the years, ages on cards and other things that need a year treat the person as having no date of birth.
 
 ## 3. Set the options and generate

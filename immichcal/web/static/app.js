@@ -1665,11 +1665,13 @@
       const fl = input.files[0];
       if (!fl) return;
       if (fl.size > 5 * 1024 * 1024) { toast("That file is too big (5 MB at most)", "error"); return; }
-      let data;
       try {
         const text = await fl.text();
-        ({ data } = await api("POST", "/api/birthdays/read", { filename: fl.name, text }));
-      } catch (e) { toast(e.message, "error"); input.value = ""; return; }
+        const { data } = await api("POST", "/api/birthdays/read", { filename: fl.name, text });
+        showReview(data);
+      } catch (e) { toast(e.message, "error"); input.value = ""; }
+    });
+    function showReview(data) {
       file = data.file;
       contacts = data.choices;
       const found = data.rows.filter((r) => r.match).length;
@@ -1695,7 +1697,38 @@
       });
       review.hidden = false;
       review.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    }
+
+    /* A contacts server or birthday calendar, kept in Settings */
+    const srcForm = (id, key, fields) => {
+      const fm = $(id);
+      if (!fm) return;
+      fm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        busy($("button[type=submit]", fm), async () => {
+          const body = {};
+          body[key] = fields(fm);
+          await api("PUT", "/api/birthday-sources", body);
+          toast("Saved");
+          setTimeout(() => location.reload(), 500);
+        });
+      });
+      const clear = $("[data-clear]", fm);
+      if (clear) clear.addEventListener("click", () => busy(clear, async () => {
+        const body = {};
+        body[key] = { clear: true };
+        await api("PUT", "/api/birthday-sources", body);
+        location.reload();
+      }));
+      const check = $("[data-check]", fm);
+      if (check) check.addEventListener("click", () => busy(check, async () => {
+        const { data } = await api("POST", "/api/birthdays/check", { source: check.dataset.check });
+        showReview(data);
+      }));
+    };
+    srcForm("#carddav", "carddav", (fm) => ({ url: fm.url.value.trim(), user: fm.user.value.trim(),
+      password: fm.password.value, insecure: fm.insecure.checked }));
+    srcForm("#ics", "ics", (fm) => ({ url: fm.url.value.trim() }));
     $("#review-cancel").addEventListener("click", () => { review.hidden = true; body.innerHTML = ""; input.value = ""; contacts = []; });
     $("#review-save").addEventListener("click", (e) => busy(e.currentTarget, async () => {
       const choices = [];

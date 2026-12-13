@@ -261,6 +261,15 @@ class BirthdaysIn(BaseModel):
     items: list[dict] = Field(max_length=2000)
 
 
+class BirthdaySourcesIn(BaseModel):
+    carddav: dict | None = None
+    ics: dict | None = None
+
+
+class BirthdayCheckIn(BaseModel):
+    source: str = Field(max_length=20)
+
+
 class ContactsIn(BaseModel):
     filename: str = Field("", max_length=200)
     text: str = Field(max_length=6_000_000)
@@ -394,6 +403,18 @@ def create_app(service: Service | None = None) -> FastAPI:
     @app.put("/api/birthdays")
     def birthdays_save(body: BirthdaysIn):
         return svc.set_birthdays(body.items)
+
+    @app.get("/api/birthday-sources")
+    def birthday_sources():
+        return svc.settings.birthday_sources_public()
+
+    @app.put("/api/birthday-sources")
+    def birthday_sources_save(body: BirthdaySourcesIn):
+        return svc.settings.save_birthday_sources(body.carddav, body.ics)
+
+    @app.post("/api/birthdays/check")
+    def birthdays_check(body: BirthdayCheckIn):
+        return svc.check_birthday_source(body.source)
 
     @app.post("/api/birthdays/read")
     def birthdays_read(body: ContactsIn):
