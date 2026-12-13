@@ -22,15 +22,19 @@ import random
 import re
 import tempfile
 
-from ..builder import data_uri, load_people
+from ..builder import PRINT_PX, data_uri, fetch_print_photo, load_people
 from ..cache import ImageCache
 from ..dates import MONTHS, parse_birth
 from ..pdf import to_pdf
-from ..render_perpetual import render_pages, render_poster
+from ..render_double import BLEED_MM, FORMATS
+from ..render_perpetual import render_double, render_pages, render_poster
 from ..selection import pick_filler_photos, pick_month_photos
 from .projects import ProjectStore
 
-PERPETUAL_EXPORT_RE = re.compile(r"^perpetual-([0-9a-f]{12})-(a4|poster)-\d{8}-\d{6}\.pdf$")
+PERPETUAL_EXPORT_RE = re.compile(
+    r"^perpetual-([0-9a-f]{12})-(a4|poster|(?:youloveprint|doxzoo)-a[34]-double)-\d{8}-\d{6}\.pdf$")
+# Print-service PDFs: printer-format. Both printers take the same file (see render_double.py).
+PRINTER_LAYOUTS = {f"{p}-{f}" for p in ("youloveprint", "doxzoo") for f in ("a4-double", "a3-double")}
 MIN_PHOTOS, MAX_PHOTOS = 4, 12
 
 
@@ -93,7 +97,7 @@ class PerpetualMixin:
                 "months": months, "people": len(people),
                 "pages": [{"page": i, "label": ("Cover" if cover and i == 0 else MONTHS[i - (1 if cover else 0)]),
                            "url": f"/perpetual/{pid}/page/{i}"} for i in range(12 + (1 if cover else 0))],
-                "poster_url": f"/perpetual/{pid}/poster",
+                "poster_url": f"/perpetual/{pid}/poster", "double_url": f"/perpetual/{pid}/double",
                 "exports": self.perpetual_exports(pid), "job": job.to_dict() if job else None}
 
     # -------------------------------------------------------------- edit
@@ -232,7 +236,9 @@ class PerpetualMixin:
             return self.perpetual_view(pid)
 
     # -------------------------------------------------------------- render
-    def _perp_images(self, d, people, embed):
+    def _perp_images(self, d, people, embed, print_px=None):
+        """Faces and month photos: URLs for previews, data URIs to print. print_px: full-size
+        photos scaled to that size (print services), else Immich's previews."""
         if not embed:
             faces = {k: f"/img/face/{k}?v={p.get('updated') or ''}" for k, p in people.items()}
             photos = {m: [f"/img/preview/{a}" for a in (d["months"].get(str(m)) or {}).get("photo_ids", [])]
@@ -249,8 +255,12 @@ class PerpetualMixin:
         for m in range(1, 13):
             photos[m] = []
             for a in (d["months"].get(str(m)) or {}).get("photo_ids", []):
-                blob = self._cached_or_fetch("previews", ImageCache.key(a),
-                                             api and (lambda a=a: api.preview(a)))
+                if print_px:
+                    blob = self._cached_or_fetch(f"print{print_px}", ImageCache.key(a),
+                                                 api and (lambda a=a: fetch_print_photo(api, a, print_px)))
+                else:
+                    blob = self._cached_or_fetch("previews", ImageCache.key(a),
+                                                 api and (lambda a=a: api.preview(a)))
                 if blob:
                     photos[m].append(data_uri(blob))
         return faces, photos
@@ -289,20 +299,36 @@ class PerpetualMixin:
                               ".poster{margin:0!important;box-shadow:none!important}</style></head>")
         return doc
 
+    def perpetual_double_html(self, pid, fmt="a4-double", embed=False, bleed=0.0):
+        """The A4 / A3 Double pages for print services (previews: no bleed, preview photos)."""
+        d = self._perp_store().load(pid)
+        if not d.get("generated_at"):
+            raise ValueError("Make the calendar first")
+        if fmt not in FORMATS:
+            raise ValueError("Format must be a4-double or a3-double")
+        people = self._people(d)
+        faces, photos = self._perp_images(d, people, embed, PRINT_PX[fmt] if embed else None)
+        return render_double(d["name"], people, faces, photos, d["options"].get("show_years", True), fmt,
+                             font_css=self.font_css if embed else self.preview_font_css, bleed=bleed)
+
     # -------------------------------------------------------------- export
     def start_perpetual_export(self, pid, layout="a4"):
         d = self._perp_store().load(pid)
         if not d.get("generated_at"):
             raise ValueError("Make the calendar first")
-        if layout not in ("a4", "poster"):
-            raise ValueError("Layout must be a4 or poster")
+        if layout not in ("a4", "poster") and layout not in PRINTER_LAYOUTS:
+            raise ValueError("Layout must be a4, poster, or a print service PDF")
         return self.jobs.submit("perpetual-export", f"perpetual:{pid}",
                                 lambda job: self._perpetual_export(job, pid, layout))
 
     def _perpetual_export(self, job, pid, layout):
         job.update("Getting photos…")
-        doc = (self.perpetual_poster_html(pid, embed=True) if layout == "poster"
-               else self.perpetual_html(pid, embed=True))
+        if layout in PRINTER_LAYOUTS:
+            doc = self.perpetual_double_html(pid, layout.split("-", 1)[1], embed=True, bleed=BLEED_MM)
+        elif layout == "poster":
+            doc = self.perpetual_poster_html(pid, embed=True)
+        else:
+            doc = self.perpetual_html(pid, embed=True)
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         path = os.path.join(self.paths.output, f"perpetual-{pid}-{layout}-{stamp}.pdf")
         job.update("Printing the PDF with Chromium…", 0, 0)

@@ -1,6 +1,6 @@
 # Proposal: more printables for Paper Folk
 
-Status: agreed 2026-12-12 (what to build). Stage 6 built (home page + perpetual calendar). Pairs (stage 7) built. Stage 8 built; face framing added (face.read, optional). Stage 9 built, with AI looks on birthday card and Pairs photos. Details below are proposals to review before each
+Status: agreed 2026-12-12 (what to build). Stage 6 built (home page + perpetual calendar, with YouLovePrint and Doxzoo PDFs). Pairs (stage 7) built. Stage 8 built; face framing added (face.read, optional). Stage 9 built, with AI looks on birthday card and Pairs photos. Details below are proposals to review before each
 stage starts.
 
 The four printables in this plan:
