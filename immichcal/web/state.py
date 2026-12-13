@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import threading
 import uuid
 
 from ..builder import Options
+from ..dates import birthday_str, parse_birthday
 from .config import Paths, read_json, write_json
 
 
@@ -149,11 +151,48 @@ class CalendarStore:
 
     @staticmethod
     def people_from_snapshot(st):
-        return {pid: {"id": pid, "name": p["name"], "born": dt.date.fromisoformat(p["born"]),
+        return {pid: {"id": pid, "name": p["name"], "born": parse_birthday(p["born"]),
                       "updated": p.get("updated")}
                 for pid, p in st["people"].items()}
 
     @staticmethod
     def snapshot_people(people):
-        return {pid: {"name": p["name"], "born": p["born"].isoformat(), "updated": p.get("updated")}
+        return {pid: {"name": p["name"], "born": birthday_str(p["born"]), "updated": p.get("updated")}
                 for pid, p in people.items()}
+
+
+class BirthdayStore:
+    """Birthdays kept in Paper Folk, set by hand or imported from contacts. They win over
+    the photo source's date (design/more-sources.md, section 4).
+
+    birthdays.json: {person_id: {"date": "YYYY-MM-DD" or "--MM-DD", "from": "manual" or a
+                     file name, "set": "YYYY-MM-DD"}}
+    """
+
+    def __init__(self, paths: Paths):
+        self.path = os.path.join(paths.config, "birthdays.json")
+        self.lock = threading.RLock()
+
+    def load(self):
+        return read_json(self.path, {})
+
+    def set_many(self, items):
+        """items: [{"person", "date", "from"}]. A date of None removes the person's entry."""
+        from ..dates import birthday_str, parse_birthday
+        with self.lock:
+            d = self.load()
+            today = dt.date.today().isoformat()
+            for it in items:
+                pid = it["person"]
+                if it.get("date") is None:
+                    d.pop(pid, None)
+                    continue
+                born = parse_birthday(it["date"])
+                if not born:
+                    raise ValueError(f"Not a date: {it['date']!r}")
+                if born > dt.date.today():
+                    raise ValueError("A birthday can't be in the future")
+                d[pid] = {"date": birthday_str(born), "from": str(it.get("from") or "manual")[:80],
+                          "set": today}
+            write_json(self.path, d)
+            return d

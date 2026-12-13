@@ -13,7 +13,7 @@ import random
 from dataclasses import asdict, dataclass
 
 from .cache import ImageCache
-from .dates import birthday_in, parse_birth
+from .dates import birthday_in, parse_birth, parse_birthday
 from .render import render
 from .render_double import FORMATS, render_double
 from .selection import (deal, find_album_for_month, pick_album_photos, pick_featured_photos,
@@ -65,12 +65,14 @@ def data_uri(blob_and_type):
 # --------------------------------------------------------------------------- #
 # People
 # --------------------------------------------------------------------------- #
-def load_people(api, include_hidden=False, only=None, exclude=()):
+def load_people(api, include_hidden=False, only=None, exclude=(), allow_no_year=False):
     """Return (people, missing_dob).
 
     people:      {id: {"id", "name", "born", "updated"}} for named people with a DOB.
     missing_dob: [{"id", "name"}] for named people without one.
     only/exclude are sets of lower-cased names (as the CLI's --only/--exclude).
+    allow_no_year: also take birthdays without a year (dates.NO_YEAR), for pages that only
+    need the day and month. Otherwise those people count as missing.
     """
     people, missing = {}, []
     for p in api.people(with_hidden=include_hidden):
@@ -81,7 +83,7 @@ def load_people(api, include_hidden=False, only=None, exclude=()):
             continue
         if name.lower() in exclude:
             continue
-        born = parse_birth(p.get("birthDate"))
+        born = (parse_birthday if allow_no_year else parse_birth)(p.get("birthDate"))
         if not born:
             missing.append({"id": p["id"], "name": name})
             continue

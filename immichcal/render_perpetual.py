@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import html
 
-from .dates import MONTHS, ordinal
+from .dates import MONTHS, has_year, ordinal
 from .render import ACCENTS, BASE_CSS, FONT_IMPORT, day_cell_birthdays, photo_img
 from .render_double import _css as double_css
 
@@ -59,7 +59,7 @@ body { font-family: 'Nunito Sans', 'Segoe UI', Helvetica, Arial, sans-serif; col
 
 
 def _born(p, show_years):
-    return f" ({p['born'].year})" if show_years else ""
+    return f" ({p['born'].year})" if show_years and has_year(p["born"]) else ""
 
 
 def caption(people, show_years):
@@ -112,7 +112,7 @@ def _days(m, people, faces, show_years):
         ppl = day_people.get(d, [])
         inner = f"<span class='n'>{d}</span>"
         if ppl:
-            if show_years and len(ppl) == 1:
+            if show_years and len(ppl) == 1 and has_year(ppl[0]["born"]):
                 inner += f"<span class='yr'>{ppl[0]['born'].year}</span>"
             inner += day_cell_birthdays(ppl, faces)
         cells.append(f"<div class='day{' bd' if ppl else ''}'>{inner}</div>")
@@ -181,7 +181,7 @@ def render_poster(title, people, faces, show_years=True, font_css=None):
                 continue
             imgs = "".join(f"<img src='{faces[p['id']]}' alt=''>" for p in ppl[:2] if p["id"] in faces)
             names = " & ".join(p["name"].split()[0] for p in ppl)
-            yrs = ", ".join(str(p["born"].year) for p in ppl) if show_years else ""
+            yrs = ", ".join(str(p["born"].year) for p in ppl if has_year(p["born"])) if show_years else ""
             title_attr = esc(", ".join(p["name"] for p in ppl))
             rows.append(f"<div class='pday bd' title='{title_attr}'><span class='n'>{d}</span>{imgs}"
                         f"<span class='who'>{esc(names)}{f' <small>{yrs}</small>' if yrs else ''}</span></div>")

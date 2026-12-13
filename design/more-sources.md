@@ -1,6 +1,6 @@
 # Proposal: more photo sources, and birthdays from other places
 
-Status: agreed 2026-12-13 (answers in section 6). Stage A built.
+Status: agreed 2026-12-13 (answers in section 6). Stages A and B built.
 
 Today Paper Folk reads everything from Immich: named people, their dates of birth, the
 photos each person is in, where each face is, albums and favourites. This proposal does
@@ -153,8 +153,9 @@ user clicks Save.
 A contacts file holds much more than birthdays: phone numbers, addresses, notes.
 
 - Paper Folk reads the upload **in memory** and never saves the file.
-- Until the user clicks Save, it keeps only the names and birthdays of the matched
-  people, and it keeps them for 30 minutes at most.
+- **As built (stage B):** the server keeps nothing between reading and saving. It sends
+  the review screen the contacts' names and birthdays (no other field), the page holds
+  them, and Save sends back only the ticked dates.
 - After Save, it keeps only the date, where it came from, and the person's id.
   It never stores the other contacts or any other field.
 - The CardDAV password and the iCal address are saved like the Immich API key, and

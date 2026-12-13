@@ -61,7 +61,7 @@
 <h2>Upcoming birthdays</h2>
 <ul class="upcoming">
   {% for u in upcoming %}
-  <li><img src="{{ u.face_url }}" alt="" loading="lazy"><span><b>{{ u.name }}</b><small>{{ u.when }} · turns {{ u.age }}</small></span>
+  <li><img src="{{ u.face_url }}" alt="" loading="lazy"><span><b>{{ u.name }}</b><small>{{ u.when }}{% if u.age %} · turns {{ u.age }}{% endif %}</small></span>
     <button type="button" class="btn small" data-card-for="{{ u.id }}">Make a card</button></li>
   {% endfor %}
 </ul>

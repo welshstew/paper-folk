@@ -4,7 +4,7 @@ import calendar
 import datetime as dt
 import html
 
-from .dates import MONTHS, birthday_in, join_and, ordinal
+from .dates import MONTHS, birthday_in, has_year, join_and, ordinal
 
 # One accent colour per month (seasonal), used for headings and birthday rings.
 ACCENTS = [
@@ -124,6 +124,8 @@ def birthday_caption(year, bds, show_ages):
         days.setdefault(d, []).append(p)
 
     def age_of(p):
+        if not has_year(p["born"]):
+            return None
         age = year - p["born"].year
         return age if show_ages and 0 < age < 130 else None
 

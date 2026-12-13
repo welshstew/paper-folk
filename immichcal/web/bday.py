@@ -22,7 +22,7 @@ import tempfile
 
 from ..builder import data_uri, load_people
 from ..cache import ImageCache
-from ..dates import MONTHS, birthday_in, parse_birth
+from ..dates import MONTHS, birthday_in, has_year, parse_birth
 from ..pdf import to_pdf
 from ..render import ACCENTS, crop_style
 from ..render_bday import (DESIGNS, LAYOUTS, PHOTOS_FOR, back_html, default_message, front_html,
@@ -66,7 +66,7 @@ class BdayMixin:
     def upcoming_birthdays(self, days=UPCOMING_DAYS, today=None):
         """Birthdays in the next `days` days, soonest first."""
         today = today or dt.date.today()
-        people, _missing = load_people(self.api())
+        people, _missing = load_people(self.api(), allow_no_year=True)
         out = []
         for p in people.values():
             nxt = next_birthday(p["born"], today)
@@ -74,7 +74,8 @@ class BdayMixin:
                 out.append({"id": p["id"], "name": p["name"], "date": nxt.isoformat(),
                             "when": "Today" if nxt == today else "Tomorrow" if (nxt - today).days == 1
                             else f"{nxt.day} {MONTHS[nxt.month - 1][:3]}",
-                            "in_days": (nxt - today).days, "age": nxt.year - p["born"].year,
+                            "in_days": (nxt - today).days,
+                            "age": nxt.year - p["born"].year if has_year(p["born"]) else None,
                             "face_url": f"/img/face/{p['id']}?v={p.get('updated') or ''}"})
         return sorted(out, key=lambda x: (x["in_days"], x["name"].casefold()))
 

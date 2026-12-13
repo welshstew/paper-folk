@@ -10,7 +10,7 @@ import re
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import __version__
 from ..ai.providers import CATALOGUE, AIError
@@ -257,6 +257,15 @@ class DeckCardIn(BaseModel):
     year: int | None = None    # Pairs: the year the chosen photo was taken
 
 
+class BirthdaysIn(BaseModel):
+    items: list[dict] = Field(max_length=2000)
+
+
+class ContactsIn(BaseModel):
+    filename: str = Field("", max_length=200)
+    text: str = Field(max_length=6_000_000)
+
+
 class TrumpsCategoriesIn(BaseModel):
     categories: list[dict]
 
@@ -376,6 +385,19 @@ def create_app(service: Service | None = None) -> FastAPI:
             raise ValueError("selected is required with group_id")
         return {"excluded": svc.set_selection(year, body.include, body.exclude,
                                               body.group_id, body.selected)}
+
+    # -- birthdays kept in Paper Folk ------------------------------------- #
+    @app.get("/api/birthdays")
+    def birthdays_list():
+        return svc.birthdays_view()
+
+    @app.put("/api/birthdays")
+    def birthdays_save(body: BirthdaysIn):
+        return svc.set_birthdays(body.items)
+
+    @app.post("/api/birthdays/read")
+    def birthdays_read(body: ContactsIn):
+        return svc.read_birthdays_file(body.text, body.filename)
 
     @app.get("/api/groups")
     def groups():

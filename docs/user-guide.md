@@ -24,8 +24,23 @@ The **People** page lists everyone you've named in Immich, with their face and d
 ![People page with faces, birthdays and groups](images/people.png)
 
 - **Tick or untick** a person to put them on the calendar or leave them off.
-- **Missing a birthday?** People with a name but no date of birth are listed at the top. Click one to open them in Immich, add the date, then reload. If someone will never have one (a friend's partner, say), click **×** to hide them from the list and the calendar's warning, or **Hide all** to hide everyone listed. Hidden people are kept in a collapsed list at the bottom of the page, with **Show again**.
+- **Missing a birthday?** People with a name but no date of birth are listed at the top. Set their birthdays in Paper Folk (see [Birthdays](#birthdays) below), or click one to open them in Immich, add the date, then reload. If someone will never have one (a friend's partner, say), click **×** to hide them from the list and the calendar's warning, or **Hide all** to hide everyone listed. Hidden people are kept in a collapsed list at the bottom of the page, with **Show again**.
 - **Groups**: add groups such as *Close family* or *Friend group 1*. Open a person's *groups* list to add them to one or more. Then use **✓ all** / **✗ all** to tick or untick a whole group, or click a group's name to show only its members.
+
+
+### Birthdays
+
+Click **Birthdays** on the People page to set birthdays in Paper Folk instead of Immich. They stay in Paper Folk and Immich is not changed. A birthday set here is used instead of the one in Immich, and the list says where each date came from. **Use Immich's** goes back to the Immich date.
+
+- **Set one by hand:** click the pencil next to a person. Leave the year empty if you don't know it.
+- **Import from your phone's contacts:** export them as a vCard (.vcf) or CSV file (the page says how for iPhone, Android, Google Contacts and Outlook), then choose the file. Paper Folk reads only names and birthdays, and matches them to the people in Immich:
+  - **Same name:** ticked, if the person has no birthday yet.
+  - **Check: similar name:** for example "Robert Smith" (nickname Bob) for Bob Smith, or "Smith, Alice". Not ticked: check it, then tick it.
+  - **Already set:** the contact adds nothing new.
+  - **No match:** choose the right contact from the list if there is one.
+
+  Nothing is saved until you click **Save ticked birthdays**, and the file is not kept.
+- **Birthdays without a year** (common in phone contacts) go on the birthday calendar and the perpetual calendar, without an age. Through the years, ages on cards and other things that need a year treat the person as having no date of birth.
 
 ## 3. Set the options and generate
 

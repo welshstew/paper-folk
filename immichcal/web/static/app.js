@@ -1621,6 +1621,94 @@
     });
   };
 
+  /* ---------------------------------------------------------------- birthdays */
+  Pages.birthdays = function () {
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const save = async (items, msg) => {
+      await api("PUT", "/api/birthdays", { items });
+      toast(msg);
+      setTimeout(() => location.reload(), 600);
+    };
+
+    /* Set one birthday by hand */
+    const dlg = $("#set-date"), f = $("form", dlg);
+    let who = null;
+    $$("[data-edit]").forEach((b) => b.addEventListener("click", () => {
+      who = b.closest("tr");
+      $("[data-who]", dlg).textContent = who.dataset.name;
+      const d = who.dataset.date;
+      const m = d.match(/^(\d{4}|-)-?(\d{2})-(\d{2})$/);
+      f.year.value = m && m[1] !== "-" ? m[1] : "";
+      f.month.value = m ? String(Number(m[2])) : "1";
+      f.day.value = m ? String(Number(m[3])) : "";
+      dlg.showModal();
+      f.day.focus();
+    }));
+    dlg.addEventListener("close", () => {
+      if (dlg.returnValue !== "save" || !who) return;
+      const pad = (n) => String(n).padStart(2, "0");
+      const md = `${pad(f.month.value)}-${pad(f.day.value)}`;
+      const date = f.year.value ? `${f.year.value}-${md}` : `--${md}`;
+      save([{ person: who.dataset.id, date, from: "manual" }], `Saved ${who.dataset.name}'s birthday`)
+        .catch((e) => toast(e.message, "error"));
+    });
+    $$("[data-reset]").forEach((b) => b.addEventListener("click", () => busy(b, () => {
+      const tr = b.closest("tr");
+      return save([{ person: tr.dataset.id, date: null }], tr.dataset.sourceDate
+        ? `${tr.dataset.name} uses the date from your photos again` : `Removed ${tr.dataset.name}'s birthday`);
+    })));
+
+    /* Import from a contacts file */
+    const input = $("#contacts-file"), review = $("#review"), body = $("#review-table tbody");
+    let file = "", contacts = [];  // only in this page, never stored
+    input.addEventListener("change", async () => {
+      const fl = input.files[0];
+      if (!fl) return;
+      if (fl.size > 5 * 1024 * 1024) { toast("That file is too big (5 MB at most)", "error"); return; }
+      let data;
+      try {
+        const text = await fl.text();
+        ({ data } = await api("POST", "/api/birthdays/read", { filename: fl.name, text }));
+      } catch (e) { toast(e.message, "error"); input.value = ""; return; }
+      file = data.file;
+      contacts = data.choices;
+      const found = data.rows.filter((r) => r.match).length;
+      $("#review-summary").textContent = `${data.contacts} contacts with a birthday in ${file}. ` +
+        `${found} of ${data.rows.length} people matched. Tick the birthdays to save; sure matches for people without a birthday are ticked already.`;
+      const opts = (sel) => `<option value="">No birthday</option>` + data.choices.map((c, i) =>
+        `<option value="${i}"${sel === i ? " selected" : ""}>${esc(c.name)}: ${esc(c.shown)}</option>`).join("");
+      body.innerHTML = data.rows.map((r) => {
+        const sel = r.match ? data.choices.findIndex((c) => c.name === r.contact && c.date === r.date) : -1;
+        const label = r.same ? "Already set" : r.match === "sure" ? "Same name" : r.match === "likely" ? "Check: similar name" : "No match";
+        const others = r.others.length ? `<br><small class="muted">The contacts also have ${esc(r.others.join(", "))}</small>` : "";
+        return `<tr data-id="${esc(r.id)}" class="${r.match || "none"}${r.same ? " same" : ""}">
+          <td><input type="checkbox" aria-label="Save ${esc(r.name)}'s birthday" ${r.tick && !r.same ? "checked" : ""} ${r.same ? "disabled" : ""}></td>
+          <td><span class="who"><img src="${esc(r.face_url)}" alt="" loading="lazy">${esc(r.name)}</span></td>
+          <td>${esc(r.current_shown || "—")}</td>
+          <td><select aria-label="Contact for ${esc(r.name)}">${opts(sel)}</select>${others}</td>
+          <td class="muted">${label}</td></tr>`;
+      }).join("");
+      $$("tr", body).forEach((tr) => {
+        const box = $("input", tr), sel = $("select", tr);
+        sel.addEventListener("change", () => { box.disabled = false; box.checked = sel.value !== ""; });
+        box.addEventListener("change", () => { if (box.checked && sel.value === "") box.checked = false; });
+      });
+      review.hidden = false;
+      review.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("#review-cancel").addEventListener("click", () => { review.hidden = true; body.innerHTML = ""; input.value = ""; contacts = []; });
+    $("#review-save").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      const choices = [];
+      $$("tr", body).forEach((tr) => {
+        const box = $("input", tr), sel = $("select", tr);
+        if (box.checked && sel.value !== "") choices.push({ person: tr.dataset.id, idx: Number(sel.value) });
+      });
+      if (!choices.length) { toast("Nothing ticked", "error"); return; }
+      await save(choices.map((c) => ({ person: c.person, date: contacts[c.idx].date, from: file })),
+        `Saved ${choices.length} birthday${choices.length === 1 ? "" : "s"}`);
+    }));
+  };
+
   /* ---------------------------------------------------------------- home */
   Pages.home = function () {
     const yf = $("#new-years");

@@ -24,7 +24,7 @@ import tempfile
 
 from ..builder import PRINT_PX, data_uri, fetch_print_photo, load_people
 from ..cache import ImageCache
-from ..dates import MONTHS, parse_birth
+from ..dates import MONTHS, birthday_str, has_year, parse_birthday
 from ..pdf import to_pdf
 from ..render_double import BLEED_MM, FORMATS
 from ..render_perpetual import render_double, render_pages, render_poster
@@ -73,7 +73,7 @@ class PerpetualMixin:
         return self.perpetual_view(d["id"])
 
     def _people(self, d):
-        return {pid: {"id": pid, "name": p["name"], "born": parse_birth(p["born"]),
+        return {pid: {"id": pid, "name": p["name"], "born": parse_birthday(p["born"]),
                       "updated": p.get("updated")} for pid, p in d["snapshot"].items()}
 
     def perpetual_view(self, pid):
@@ -89,7 +89,8 @@ class PerpetualMixin:
                            "photos": [{"id": a, "thumb_url": f"/img/thumb/{a}", "pinned": a in pins}
                                       for a in ms.get("photo_ids", [])],
                            "birthdays": [{"id": p["id"], "name": p["name"], "day": p["born"].day,
-                                          "year": p["born"].year} for p in bdays]})
+                                          "year": p["born"].year if has_year(p["born"]) else None}
+                                         for p in bdays]})
         job = self.jobs.active_for(f"perpetual:{pid}")
         cover = d["options"].get("cover", True)
         return {**{k: d[k] for k in ("id", "kind", "name", "created", "options", "excluded",
@@ -137,9 +138,9 @@ class PerpetualMixin:
     def perpetual_choices(self, pid):
         """Everyone with a date of birth, ticked unless left off, and the groups."""
         d = self._perp_store().load(pid)
-        people, missing = load_people(self.api())
+        people, missing = load_people(self.api(), allow_no_year=True)
         g = self.groups.load()
-        out = [{"id": p["id"], "name": p["name"], "born": p["born"].isoformat(),
+        out = [{"id": p["id"], "name": p["name"], "born": birthday_str(p["born"]),
                 "groups": g["members"].get(p["id"], []),
                 "face_url": f"/img/face/{p['id']}?v={p.get('updated') or ''}",
                 "on": p["id"] not in d["excluded"]}
@@ -153,7 +154,7 @@ class PerpetualMixin:
                                 lambda job: self._perpetual_generate(job, pid, fresh))
 
     def _who(self, d, api):
-        people, _missing = load_people(api)
+        people, _missing = load_people(api, allow_no_year=True)
         group = d["options"].get("group")
         if group:
             members = {p for p, gs in self.groups.load()["members"].items() if group in gs}
@@ -171,7 +172,7 @@ class PerpetualMixin:
             people = self._who(d, api)
             if not people:
                 raise ValueError("Nobody to put on the calendar: tick some people with a date of birth")
-            d["snapshot"] = {k: {"name": p["name"], "born": p["born"].isoformat(),
+            d["snapshot"] = {k: {"name": p["name"], "born": birthday_str(p["born"]),
                                  "updated": p.get("updated")} for k, p in people.items()}
             rng = random.Random(d["options"]["seed"])
             used = set()
