@@ -15,6 +15,7 @@
 - **Birthday cards:** folded cards printed at home. The Home page lists **Upcoming birthdays** (the next 60 days), each with **Make a card**, or make one for anyone. Fronts: the age over a collage, then and now, a Through the years strip, or one photo. Type the message inside (or leave it blank), add a photo inside, change the age or colour. A5, A6 (two to a sheet), a one-sided A6 quarter-fold, or 5 × 7 in on Letter, with a "move the inside" adjustment for double-sided printing. See the [guide](docs/birthday-cards.md).
 - **Through the years:** a poster of one person with a photo for every year of their life, labelled with their age and the year: a present for a milestone birthday. The app finds a photo taken between each pair of birthdays (solo photos and favourites first); choose another from that year, pin, or move and zoom so the faces line up. Choose the ages, labels, paper colour, and whether years without a photo show a quiet tile. Print at home on A4 or A3, or as a poster PDF with 3 mm bleed at A2, A1 or 50 × 70 cm. See the [guide](docs/years.md).
 - **Perpetual birthday calendar:** every birthday on its date, with no weekdays and no year, so it hangs on the wall for good. Choose who goes on it (or one group), show or hide birth years, and a cover. Each month gets photos of its birthday people (pin the ones you like, new photos for the rest). Print A4 pages, or all twelve months on a one-page A3 poster. See the [guide](docs/perpetual.md).
+- **Menu order:** Home, People, Calendar, Cards, Export, Settings.
 
 ## 1.4.0
 
