@@ -31,12 +31,13 @@ from ..cards import deck as D
 from ..cards.impose import MODES, home_print_html, printer_html
 from ..cards.render import card_css, render_back, render_face
 from ..cards.sizes import CARD_SIZES, PAPERS, PRINTER_BLEED_MM, card_size
+from ..cards.trumps_render import trump_css
 from ..pdf import to_pdf
 from .config import read_json, write_json
 
 DECK_RE = re.compile(r"^[0-9a-f]{12}$")
 COLOUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-DECK_EXPORT_RE = re.compile(r"^cards-([0-9a-f]{12})-([a-z0-9-]+)-\d{8}-\d{6}\.pdf$")
+DECK_EXPORT_RE = re.compile(r"^cards-([0-9a-f]{12})-([a-z0-9-]+)-\d{8}-\d{6}\.(pdf|zip|csv)$")
 PRINT_PHOTO_PX = 1600  # longest side of card photos in exports (~ 450 DPI on a poker card)
 POOL_SIZE = 200
 
@@ -77,9 +78,14 @@ class DeckStore:
         name = (name or "").strip()
         if not name:
             raise ValueError("Give the deck a name")
-        if kind != "playing":
-            raise ValueError("Only playing-card decks can be made so far")
-        d = default_deck(uuid.uuid4().hex[:12], name, kind)
+        if kind not in ("playing", "trumps"):
+            raise ValueError("A deck is playing cards or Family Trumps")
+        deck_id = uuid.uuid4().hex[:12]
+        if kind == "trumps":
+            from .trumps import default_trumps
+            d = default_trumps(deck_id, name)
+        else:
+            d = default_deck(deck_id, name, kind)
         self.save(d)
         return d
 
@@ -122,10 +128,13 @@ class DeckMixin:
     def list_decks(self):
         return [{"id": d["id"], "kind": d["kind"], "name": d["name"], "created": d["created"],
                  "generated": bool(d.get("generated_at")), "size": d["options"]["size"],
-                 "cards": len(d.get("cards", {}))} for d in self.decks.all()]
+                 "cards": len(d.get("tcards" if d["kind"] == "trumps" else "cards", {}))}
+                for d in self.decks.all()]
 
     def deck_view(self, deck_id):
         d = self.decks.load(deck_id)
+        if d["kind"] == "trumps":
+            return self.trumps_view(d)
         names = {pid: p["name"] for pid, p in d["snapshot"].items()}
         cards = []
         for cid in D.card_ids():
@@ -141,7 +150,8 @@ class DeckMixin:
                 "cards": cards, "back_url": f"/decks/{deck_id}/card/BACK",
                 "sizes": {k: s.label for k, s in CARD_SIZES.items() if k != "trump"},
                 "face_styles": D.FACE_STYLES, "papers": {k: v[0] for k, v in PAPERS.items()},
-                "exports": self.deck_exports(deck_id), "job": self._deck_job(deck_id)}
+                "exports": self.deck_exports(deck_id), "job": self._deck_job(deck_id),
+                "ai": self.deck_ai_view(d)}
 
     def _deck_job(self, deck_id):
         job = self.jobs.active_for(f"deck:{deck_id}")
@@ -177,9 +187,14 @@ class DeckMixin:
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
             o = d["options"]
+            trumps = d["kind"] == "trumps"
             for k, v in values.items():
                 if v is None:
                     continue
+                if trumps and k in ("size", "face_style", "show_names"):
+                    raise ValueError(f"Unknown option: {k}")
+                if not trumps and k in ("colour", "title_card", "rules_card", "codes"):
+                    raise ValueError(f"Unknown option: {k}")
                 if k == "size":
                     if v not in CARD_SIZES or v == "trump":
                         raise ValueError("Size must be poker or bridge")
@@ -196,7 +211,10 @@ class DeckMixin:
                     v = _check_uuid(v, "photo id") if v else None
                 elif k == "back_title":
                     v = str(v).strip()[:60]
-                elif k == "show_names":
+                elif k == "colour":
+                    if not COLOUR_RE.match(v):
+                        raise ValueError("Colour must look like #1f3a5f")
+                elif k in ("show_names", "title_card", "rules_card", "codes"):
                     v = bool(v)
                 elif k == "seed":
                     v = int(v)
@@ -216,6 +234,8 @@ class DeckMixin:
     def set_deck_rules(self, deck_id, rank=None, suit=None):
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
+            if d["kind"] != "playing":
+                raise ValueError("Only playing-card decks have rank and suit rules")
             if rank is not None:
                 bad = [r for r in rank if r not in D.RANKS]
                 if bad:
@@ -242,6 +262,10 @@ class DeckMixin:
                     d["options"]["back_style"] = "photo"
                 self.decks.save(d)
                 return self.deck_view(deck_id)
+        if self.decks.load(deck_id)["kind"] == "trumps":
+            return self.set_trumps_card(deck_id, cid, values)
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
             D.parse(cid)
             c = d["cards"].setdefault(cid, {})
             if "person" in values:
@@ -266,6 +290,8 @@ class DeckMixin:
 
     def cycle_deck_card(self, deck_id, cid):
         """Next photo of the card's person that no other card uses; pins the card."""
+        if self.decks.load(deck_id)["kind"] == "trumps":
+            return self.cycle_trumps_card(deck_id, cid)
         D.parse(cid)
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
@@ -288,6 +314,8 @@ class DeckMixin:
     def deck_candidates(self, deck_id, cid, person_id=None, limit=60):
         """Photos of a person to choose from for one card (or the back), favourites first."""
         d = self.decks.load(deck_id)
+        if d["kind"] == "trumps":
+            return self.trumps_candidates(d, cid, person_id, limit)
         if cid != "BACK":
             D.parse(cid)
         c = d["cards"].get(cid, {})
@@ -329,12 +357,14 @@ class DeckMixin:
     def delete_deck(self, deck_id):
         with self._deck_locked(deck_id):
             self.decks.delete(deck_id)
+            self.drop_deck_ai(deck_id)
 
     # -------------------------------------------------------------- generate
     def start_deck_generate(self, deck_id, fresh=False):
         self.decks.load(deck_id)  # 404 before queueing
-        return self.jobs.submit("deck", f"deck:{deck_id}",
-                                lambda job: self._deck_generate(job, deck_id, fresh))
+        gen = self._trumps_generate if self.decks.load(deck_id)["kind"] == "trumps" \
+            else self._deck_generate
+        return self.jobs.submit("deck", f"deck:{deck_id}", lambda job: gen(job, deck_id, fresh))
 
     def _person_pool(self, api, pid, rng):
         """A person's photos, best first: favourites, then the rest; solo photos first in each."""
@@ -396,9 +426,15 @@ class DeckMixin:
             return {"deck": deck_id, "cards": len(cards), "no_photos": missing}
 
     # -------------------------------------------------------------- render
-    def _deck_photo(self, d, aid, crop, embed):
+    def _deck_photo(self, d, aid, crop, embed, cid=None):
+        """The photo to draw on a card: its chosen AI version if it has one, else the photo."""
         if not aid:
             return None
+        vid = self.chosen_card_variant(d, cid, aid) if cid else None
+        if vid:
+            src = self.deck_variant_src(d, vid, embed, PRINT_PHOTO_PX)
+            if src:
+                return (src, crop)
         if embed:
             blob = self._cached_or_fetch(f"print{PRINT_PHOTO_PX}", ImageCache.key(aid),
                                          self._print_fetch(aid))
@@ -421,11 +457,11 @@ class DeckMixin:
         faces = []
         for cid in D.card_ids():
             c = d["cards"].get(cid, {})
-            photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed) \
+            photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed, cid) \
                 if D.has_photo(cid, o["face_style"]) else None
             name = names.get(c.get("person")) if o.get("show_names") else None
             faces.append(render_face(cid, size, o["face_style"], photo, name, bleed))
-        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed) \
+        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed, "BACK") \
             if o.get("back_style") == "photo" else None
         back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
                            o.get("back_title", ""), back_photo, bleed)
@@ -434,6 +470,8 @@ class DeckMixin:
     def deck_card_html(self, deck_id, cid):
         """One card (or "BACK") as a small HTML page, for previews in the web UI."""
         d = self.decks.load(deck_id)
+        if d["kind"] == "trumps":
+            return self.trumps_card_html(d, cid)
         size = card_size(d["options"]["size"])
         faces, back = self._deck_cards(d)
         if cid == "BACK":
@@ -452,8 +490,10 @@ class DeckMixin:
         d = self.decks.load(deck_id)
         if not d.get("generated_at"):
             raise ValueError("Make the deck first")
-        if layout not in ("home", "printer"):
-            raise ValueError("Layout must be home or printer")
+        if layout not in ("home", "printer", "leaflet", "images", "csv"):
+            raise ValueError("Layout must be home, printer, images, leaflet or csv")
+        if layout in ("leaflet", "csv") and d["kind"] != "trumps":
+            raise ValueError("Only Family Trumps decks have a rules leaflet and stats")
         if layout == "home":
             if paper not in PAPERS:
                 raise ValueError("Paper must be a4 or letter")
@@ -466,11 +506,28 @@ class DeckMixin:
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
             size = card_size(d["options"]["size"])
-            job.update("Getting print-quality photos…")
+            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+            if layout == "images":
+                return self._deck_image_pack(job, d, size, stamp)
+            if layout == "csv":
+                path = os.path.join(self.paths.output, f"cards-{deck_id}-stats-{stamp}.csv")
+                with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                    f.write(self.trumps_csv(d))
+                return {"files": [os.path.basename(path)]}
             bleed = PRINTER_BLEED_MM if layout == "printer" else 0.0
-            faces, back = self._deck_cards(d, embed=True, bleed=bleed)
-            css = card_css(size)
-            if layout == "printer":
+            if layout != "leaflet":
+                job.update("Getting print-quality photos…")
+            if layout == "leaflet":
+                doc, kind = self.trumps_leaflet_html(d), "leaflet-a4"
+            elif d["kind"] == "trumps":
+                faces, back = self._trumps_faces(d, embed=True, bleed=bleed)
+                css = card_css(size) + trump_css(size, d["options"].get("colour") or "#1f3a5f")
+            else:
+                faces, back = self._deck_cards(d, embed=True, bleed=bleed)
+                css = card_css(size)
+            if layout == "leaflet":
+                pass  # doc and kind set above
+            elif layout == "printer":
                 cards = [x for f in faces for x in (f, back)]  # front 1, back 1, front 2…
                 doc = printer_html(cards, size, bleed, css, self.font_css, d["name"])
                 kind = f"printer-{size.key}"
@@ -478,7 +535,6 @@ class DeckMixin:
                 doc = home_print_html(faces, back, size, paper, mode, offset, test_page, css,
                                       self.font_css, d["name"])
                 kind = f"home-{paper}-{mode}"
-            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
             path = os.path.join(self.paths.output, f"cards-{deck_id}-{kind}-{stamp}.pdf")
             job.update("Printing the PDF with Chromium…", 0, 0)
             with tempfile.TemporaryDirectory() as work:
@@ -489,6 +545,35 @@ class DeckMixin:
                 if not to_pdf(html_path, path, log=errors.append):
                     raise RuntimeError("PDF export failed. " + " ".join(errors).strip())
             return {"files": [os.path.basename(path)]}
+
+    def _deck_image_pack(self, job, d, size, stamp):
+        """ZIP of one 300 DPI PNG per card face plus the back, for online card printers."""
+        from ..cards import imagepack
+        job.update("Getting print-quality photos…")
+        bleed = imagepack.IMAGE_BLEED_MM
+        if d["kind"] == "trumps":
+            faces, back = self._trumps_faces(d, embed=True, bleed=bleed)
+            labels = self.trumps_face_labels(d)
+            css = card_css(size) + trump_css(size, d["options"].get("colour") or "#1f3a5f")
+        else:
+            faces, back = self._deck_cards(d, embed=True, bleed=bleed)
+            labels = [(cid, D.card_name(cid)) for cid in D.card_ids()]
+            css = card_css(size)
+        entries, rows = [], []
+        for i, ((tag, what), html) in enumerate(zip(labels, faces), 1):
+            name = f"{i:02d}-{re.sub(r'[^A-Za-z0-9]+', '-', tag).strip('-')}-front.png"
+            entries.append((name, html))
+            rows.append((name, what))
+        entries.append(("back.png", back))
+        rows.append(("back.png", "the back of every card"))
+        path = os.path.join(self.paths.output, f"cards-{d['id']}-images-{size.key}-{stamp}.zip")
+        readme = imagepack.readme_text(d["name"], size, rows, bleed)
+
+        def progress(i, n):
+            job.update(f"Drawing card images… {i}/{n}", i, n)
+        imagepack.build(entries, size, path, css, self.font_css or "", readme, bleed,
+                        progress=progress)
+        return {"files": [os.path.basename(path)]}
 
     def deck_exports(self, deck_id=None):
         try:

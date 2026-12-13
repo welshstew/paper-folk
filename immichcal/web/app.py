@@ -192,6 +192,10 @@ class DeckOptionsIn(BaseModel):
     size: str | None = None
     face_style: str | None = None
     show_names: bool | None = None
+    colour: str | None = None          # Family Trumps
+    title_card: bool | None = None
+    rules_card: bool | None = None
+    codes: bool | None = None
     back_style: str | None = None
     back_colour: str | None = None
     back_title: str | None = None
@@ -212,6 +216,41 @@ class DeckCardIn(BaseModel):
     asset: str | None = None
     pinned: bool | None = None
     crop: dict[str, float] | None = None
+    # Family Trumps cards only
+    title: str | None = None
+    fact: str | None = None
+    stats: dict[str, float | None] | None = None   # a value locks it; null unlocks it
+    good_at: list[str] | None = None
+    super: bool | None = None
+
+
+class TrumpsCategoriesIn(BaseModel):
+    categories: list[dict]
+
+
+class TrumpsAddIn(BaseModel):
+    person: str
+
+
+class TrumpsMoveIn(BaseModel):
+    to: int
+
+
+class DeckAIIn(BaseModel):
+    cards: list[str]
+    prompt: str
+    provider: str
+    variants: int = 1
+    preset: str | None = None
+
+
+class DeckAIChooseIn(BaseModel):
+    card: str
+    variant: str | None = None
+
+
+class KryptoniteIn(BaseModel):
+    card: str | None = None
 
 
 class DeckExportIn(BaseModel):
@@ -543,6 +582,30 @@ def create_app(service: Service | None = None) -> FastAPI:
     def deck_card_candidates(deck_id: str, cid: str, person_id: str | None = None):
         return svc.deck_candidates(deck_id, cid, person_id)
 
+    @app.put("/api/decks/{deck_id}/categories")
+    def trumps_categories(deck_id: str, body: TrumpsCategoriesIn):
+        return svc.set_trumps_categories(deck_id, body.categories)
+
+    @app.post("/api/decks/{deck_id}/rebalance")
+    def trumps_rebalance(deck_id: str):
+        return svc.rebalance_trumps(deck_id)
+
+    @app.post("/api/decks/{deck_id}/cards")
+    def trumps_add(deck_id: str, body: TrumpsAddIn):
+        return svc.add_trumps_card(deck_id, body.person)
+
+    @app.delete("/api/decks/{deck_id}/cards/{cid}")
+    def trumps_delete(deck_id: str, cid: str):
+        return svc.delete_trumps_card(deck_id, cid)
+
+    @app.put("/api/decks/{deck_id}/cards/{cid}/place")
+    def trumps_move(deck_id: str, cid: str, body: TrumpsMoveIn):
+        return svc.move_trumps_card(deck_id, cid, body.to)
+
+    @app.put("/api/decks/{deck_id}/kryptonite")
+    def trumps_kryptonite(deck_id: str, body: KryptoniteIn):
+        return svc.set_kryptonite(deck_id, body.card)
+
     @app.post("/api/decks/{deck_id}/generate")
     def deck_generate(deck_id: str, body: GenerateIn | None = None):
         job, started = svc.start_deck_generate(deck_id, fresh=bool(body and body.fresh))
@@ -554,6 +617,25 @@ def create_app(service: Service | None = None) -> FastAPI:
         job, started = svc.start_deck_export(deck_id, b.layout, b.paper, b.mode,
                                              (b.offset_x, b.offset_y), b.test_page)
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.post("/api/decks/{deck_id}/ai")
+    def deck_ai(deck_id: str, body: DeckAIIn):
+        job, started = svc.start_deck_ai(deck_id, body.cards, body.prompt, body.provider,
+                                         body.variants, body.preset)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.put("/api/decks/{deck_id}/ai/choose")
+    def deck_ai_choose(deck_id: str, body: DeckAIChooseIn):
+        return svc.choose_deck_variant(deck_id, body.card, body.variant)
+
+    @app.delete("/api/decks/{deck_id}/ai/{vid}")
+    def deck_ai_delete(deck_id: str, vid: str):
+        return svc.delete_deck_variant(deck_id, vid)
+
+    @app.get("/img/deck-ai/{deck_id}/{vid}")
+    def deck_ai_image(deck_id: str, vid: str, size: str = "preview"):
+        blob, ctype = svc.deck_variant_image(deck_id, vid, 320 if size == "thumb" else 1440)
+        return Response(blob, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
 
     @app.get("/decks/{deck_id}/card/{cid}", response_class=HTMLResponse)
     def deck_card_page(deck_id: str, cid: str):

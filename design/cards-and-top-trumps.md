@@ -1,6 +1,6 @@
 # Proposal: photo playing cards and a family Top Trumps game
 
-Status: agreed 2026-12-12. Stage 1 (decks, renderer, print layouts) and stage 2 (Cards pages) are built; stages 3–5 follow.
+Status: agreed 2026-12-12. Stage 1 (decks, renderer, print layouts), stage 2 (Cards pages), stage 3 (Family Trumps), stage 4 (AI looks) and stage 5 (image packs, stats CSV, cards guide) are built.
 
 The app today makes one product, the birthday calendar. This proposal adds two more products
 that reuse the same people, groups, photo cache, move-and-zoom framing, AI enhancement and
