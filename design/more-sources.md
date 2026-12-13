@@ -1,6 +1,6 @@
 # Proposal: more photo sources, and birthdays from other places
 
-Status: agreed 2026-12-13 (answers in section 6). Building from stage A.
+Status: agreed 2026-12-13 (answers in section 6). Stage A built.
 
 Today Paper Folk reads everything from Immich: named people, their dates of birth, the
 photos each person is in, where each face is, albums and favourites. This proposal does
@@ -66,8 +66,12 @@ class Source:                      # immichcal/sources/base.py
     features: set[str]             # {"faces", "favourites", "albums", "hidden", "birthdays"}
 ```
 
-`Person`, `Photo`, `FaceBox` and `Album` are small dataclasses with the fields Paper Folk
-uses today. The Immich client becomes `ImmichSource`, with no change in behaviour.
+**As built (stage A):** instead of new dataclasses, a source returns plain dicts in
+Immich's shape, limited to the fields and search filters listed in
+`immichcal/sources/base.py` (`SEARCH_FILTERS`). The rest of the app did not have to
+change, and a new source translates its own data into that shape. The Immich client is
+the first `Source`. `tests/test_sources.py` checks the contract, and fails if the app
+calls a method or search filter that is not in it.
 The page templates check `features`, for example to hide "Frame the faces" when a
 source has no face boxes.
 

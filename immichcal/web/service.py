@@ -15,7 +15,8 @@ from ..builder import (PRINT_PX, calendar_months, data_uri, downscale, fetch_fac
                        featured_people, filler_months, load_people, month_birthdays, photo_count, plan_month,
                        render_calendar, FILLERS)
 from ..cache import ImageCache
-from ..client import AuthError, Immich, UnreachableError
+from ..client import AuthError, UnreachableError
+from ..sources import make_source
 from ..dates import MONTHS, parse_birth
 from ..pdf import to_pdf
 from ..render import crop_style
@@ -121,7 +122,7 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
         insecure = s["insecure"] if insecure is None else insecure
         if not url or not key:
             raise NotConfigured("Set your Immich URL and API key in Settings first.")
-        return Immich(url, key, insecure=insecure, timeout=self.timeout)
+        return make_source(s.get("source", "immich"), url, key, insecure=insecure, timeout=self.timeout)
 
     def test_connection(self, url=None, key=None, insecure=None):
         api = self.api(url, key, insecure)
@@ -152,7 +153,7 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
                 "dismissed": born is None and p["id"] in dismissed,
                 "groups": groups["members"].get(p["id"], []),
                 "selected": born is not None and p["id"] not in excluded,
-                "immich_link": f"{api.web_base}/people/{p['id']}",
+                "immich_link": api.person_link(p["id"]),
                 "face_url": f"/img/face/{p['id']}?v={p.get('updatedAt') or ''}",
             })
         out.sort(key=lambda x: x["name"].lower())
