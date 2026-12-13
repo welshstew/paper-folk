@@ -65,9 +65,10 @@ def _person(name, born, colour, hidden):
             "updatedAt": "2026-01-01T00:00:00.000Z", "color": None, "_colour": colour}
 
 
-def _asset(key, people, favourite, colour):
+def _asset(key, people, favourite, colour, taken="2020-06-01"):
     aid = uid("asset:" + key)
     return {"id": aid, "type": "IMAGE", "isFavorite": favourite, "isArchived": False,
+            "localDateTime": f"{taken}T12:00:00.000Z", "fileCreatedAt": f"{taken}T12:00:00.000Z",
             "isTrashed": False, "visibility": "timeline", "originalFileName": f"{key}.jpg",
             "people": [{"id": p["id"], "name": p["name"]} for p in people],
             "_colour": colour, "_label": key}
@@ -88,7 +89,9 @@ class World:
         for p in self.people:
             for i in range(8):
                 shade = tuple(min(255, int(c * 0.6 + 60 + rnd.randint(-20, 20))) for c in p["_colour"])
-                self.assets.append(_asset(f"{p['name'] or 'unnamed'}-{i}", [p], i < 3, shade))
+                # Taken two years apart, so "then and now" has an earliest and a latest photo.
+                self.assets.append(_asset(f"{p['name'] or 'unnamed'}-{i}", [p], i < 3, shade,
+                                          f"{2010 + 2 * i}-0{1 + i % 9}-15"))
         # Group shots of the two March birthdays.
         for i in range(4):
             self.assets.append(_asset(f"alice-bob-group-{i}", [by["Alice Smith"], by["Bob Smith"]],
@@ -177,6 +180,12 @@ class World:
             in_album = {x["id"] for al in self.albums if al["id"] in body["albumIds"]
                         for x in al["_assets"]}
             items = [a for a in items if a["id"] in in_album]
+        if body.get("takenBefore"):
+            items = [a for a in items if a["localDateTime"] < body["takenBefore"]]
+        if body.get("takenAfter"):
+            items = [a for a in items if a["localDateTime"] >= body["takenAfter"]]
+        if body.get("order") in ("asc", "desc"):
+            items = sorted(items, key=lambda a: a["localDateTime"], reverse=body["order"] == "desc")
         return items
 
 
