@@ -19,7 +19,7 @@
     <ul class="years-grid" id="tiles">
       {% for t in v.tiles %}
       <li><button type="button" class="ytile{% if t.pinned %} pinned{% endif %}{% if not t.asset %} none{% endif %}" data-age="{{ t.age }}" title="Age {{ t.age }} ({{ t.year }}–{{ t.year + 1 }})">
-        {% if t.thumb_url %}<img src="{{ t.thumb_url }}" alt="" loading="lazy">{% endif %}
+        {% if t.thumb_url %}<img src="{{ t.thumb_url }}" alt="" loading="lazy"{% if t.crop %} style="{{ crop_css(t.crop) }}"{% endif %}>{% endif %}
         <span class="lab">{{ t.age }}</span>
       </button></li>
       {% endfor %}
@@ -78,6 +78,10 @@
         <button type="button" class="btn primary" id="generate">{{ 'Update' if v.generated_at else 'Make poster' }}</button>
         {% if v.generated_at %}<button type="button" class="btn" id="fresh" title="Other photos for every year you haven't chosen">{{ icon("shuffle") }} Other photos</button>{% endif %}
       </div>
+      {% if v.generated_at %}
+      <p class="muted small faces-note">{% if v.face_access is false %}To frame photos on faces automatically, add the <code>face.read</code> permission to your Immich API key.{% else %}Photos are framed on {{ v.person_name }}'s face where Immich found it. Ones you moved by hand stay put.{% endif %}</p>
+      <button type="button" class="btn" id="faces">{{ icon("move") }} Frame the faces{% if v.face_access is not false %} again{% endif %}</button>
+      {% endif %}
       <div id="progress" class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
     </section>
     <details class="card opts" open>

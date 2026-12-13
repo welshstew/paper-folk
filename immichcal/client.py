@@ -94,6 +94,10 @@ class Immich:
     def face(self, person_id):
         return self._req("GET", f"/people/{person_id}/thumbnail", raw=True)
 
+    def faces(self, asset_id):
+        """The faces Immich found in a photo, with boxes and people. Needs face.read."""
+        return self._req("GET", "/faces", params={"id": asset_id}) or []
+
     # -- assets ------------------------------------------------------------ #
     def search(self, size=200, **filters):
         body = {"size": size, "page": 1, "type": "IMAGE", **filters}

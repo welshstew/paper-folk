@@ -75,8 +75,9 @@ def _asset(key, people, favourite, colour, taken="2020-06-01"):
 
 
 class World:
-    def __init__(self, key=API_KEY, people_page_cap=3, legacy_album_assets=False):
+    def __init__(self, key=API_KEY, people_page_cap=3, legacy_album_assets=False, face_read=True):
         self.key = key
+        self.face_read = face_read  # False: GET /faces answers 403, like a key without face.read
         self.people_page_cap = people_page_cap
         self.legacy_album_assets = legacy_album_assets
         self.requests = []
@@ -121,6 +122,13 @@ class World:
         self.by_id = {a["id"]: a for a in self.assets}
         self.person_by_id = {p["id"]: p for p in self.people}
         self.photos, self.portraits = family_files()
+        self.face_boxes = {}
+        if self.photos:
+            try:
+                with open(os.path.join(FAMILY, "faces.json"), encoding="utf-8") as f:
+                    self.face_boxes = json.load(f)
+            except FileNotFoundError:
+                pass
         self._img_cache = {}
 
     def real_jpeg(self, path, size, square=False):
@@ -168,6 +176,26 @@ class World:
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=85)
         return buf.getvalue()
+
+    def faces(self, a):
+        """GET /faces for an asset: the boxes the demo Immich found in the family photos,
+        or, for drawn placeholders, the drawn face (30% across, 35% down) for its first person."""
+        w, h = 1440, 1080
+        if a["_label"] in self.photos:
+            by_name = {p["name"]: p for p in self.people}
+            out = []
+            for f in self.face_boxes.get(a["_label"], []):
+                p = by_name.get(f["name"]) if f["name"] else None
+                x1, y1, x2, y2 = f["box"]
+                out.append((p, (x1, y1, x2, y2)))
+        else:
+            r = 0.12
+            out = [(a["people"][0], (0.30 - r * h / w, 0.35 - r, 0.30 + r * h / w, 0.35 + r))] if a["people"] else []
+        return [{"id": uid(f"face:{a['id']}:{i}"), "imageWidth": w, "imageHeight": h, "sourceType": "machine-learning",
+                 "boundingBoxX1": round(x1 * w), "boundingBoxY1": round(y1 * h),
+                 "boundingBoxX2": round(x2 * w), "boundingBoxY2": round(y2 * h),
+                 "person": {"id": p["id"], "name": p["name"]} if p else None}
+                for i, (p, (x1, y1, x2, y2)) in enumerate(out)]
 
     def search(self, body):
         items = [a for a in self.assets if a["type"] == body.get("type", a["type"])]
@@ -259,6 +287,12 @@ def make_handler(world: World):
                 if a["_label"] in world.photos:
                     return self._send(200, world.real_jpeg(world.photos[a["_label"]], dims), "image/jpeg")
                 return self._send(200, world.jpeg(a["_colour"], dims, a["_label"], face=True), "image/jpeg")
+            if method == "GET" and parts == ["faces"]:
+                if not world.face_read:
+                    return self._send(403, {"message": "Missing required permission: face.read",
+                                            "error": "Forbidden", "statusCode": 403})
+                a = world.by_id.get(q.get("id", ""))
+                return self._send(200, world.faces(a) if a else [])
             if method == "GET" and parts == ["albums"]:
                 return self._send(200, [world.public(al) for al in world.albums])
             if method == "GET" and len(parts) == 2 and parts[0] == "albums":

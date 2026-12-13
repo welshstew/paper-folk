@@ -141,3 +141,56 @@ def test_pdfs(app):
     assert c.post(f"/api/years/{pid}/export", json={"layout": "home", "paper": "a1"}).status_code == 400
     labels = [e["label"] for e in c.get(f"/api/years/{pid}").json()["exports"]]
     assert sorted(labels) == ["Home print, A4", "Poster printer, A2"]
+
+
+def _lands(p, pos, span, zoom):
+    """Where photo point p (0–1) lands in the cell, for crop_style's object-position + zoom."""
+    return pos + (p - pos) * span * zoom
+
+
+def test_face_crop_puts_the_face_in_the_middle():
+    from immichcal.faces import FACE_SHARE, FACE_TOP, face_box, face_crop
+    # A 4:3 photo with a small face off to the left, in a square tile.
+    box, ratio = (0.21, 0.23, 0.39, 0.47), 4 / 3
+    c = face_crop(box, ratio)
+    assert c["auto"] and 1 < c["zoom"] <= 2.5
+    x, y, z = c["x"] / 100, c["y"] / 100, c["zoom"]
+    assert abs(_lands(0.30, x, ratio, z) - 0.5) < 0.01
+    assert abs(_lands(0.35, y, 1, z) - FACE_TOP) < 0.01
+    assert abs((0.47 - 0.23) * z - FACE_SHARE) < 0.01
+    # A face at the very edge can't be centred: the photo still fills the tile (0–100%).
+    c = face_crop((0.0, 0.0, 0.1, 0.1), 1.5)
+    assert c["x"] == 0 and c["y"] == 0
+    # A big face isn't zoomed out (zoom never goes under 1).
+    assert face_crop((0.1, 0.1, 0.9, 0.9), 1)["zoom"] == 1
+    # Only the person asked for.
+    faces = [{"person": {"id": "a"}, "imageWidth": 100, "imageHeight": 50,
+              "boundingBoxX1": 10, "boundingBoxY1": 5, "boundingBoxX2": 30, "boundingBoxY2": 25}]
+    assert face_box(faces, "a") == ((0.1, 0.1, 0.3, 0.5), 2.0)
+    assert face_box(faces, "b") is None and face_box([], "a") is None
+
+
+def test_frames_faces(app, mock):  # noqa: F811
+    c, svc = app
+    pid, _job = make(c, svc, from_age=9, to_age=24)
+    v = c.get(f"/api/years/{pid}").json()
+    assert v["face_access"] is True
+    framed = [t for t in v["tiles"] if t["asset"]]
+    assert framed and all(t["crop"] and t["crop"]["auto"] and t["crop"]["zoom"] > 1 for t in framed)
+    assert "scale(" in c.get(f"/years/{pid}/poster").text
+    assert "Frame the faces again" in c.get(f"/years/{pid}").text
+    # A photo moved by hand keeps its crop when the faces are framed again.
+    c.put(f"/api/years/{pid}/ages/14", json={"crop": {"x": 10, "y": 10, "zoom": 1}})
+    job = run(c, svc, f"/api/years/{pid}/faces")
+    assert job["status"] == "done" and job["result"] == {"framed": len(framed) - 1, "photos": len(framed) - 1}
+    t = next(t for t in c.get(f"/api/years/{pid}").json()["tiles"] if t["age"] == 14)
+    assert t["crop"] == {"x": 10, "y": 10, "zoom": 1}
+
+    # Without face.read: the poster is still made, just not framed, and the page says why.
+    mock.world.face_read = False
+    pid2, _job = make(c, svc, from_age=9, to_age=24)
+    v = c.get(f"/api/years/{pid2}").json()
+    assert v["face_access"] is False and not any(t["crop"] for t in v["tiles"])
+    assert "face.read" in c.get(f"/years/{pid2}").text
+    job = run(c, svc, f"/api/years/{pid2}/faces")
+    assert job["status"] == "error" and "face.read" in job["error"]

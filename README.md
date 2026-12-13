@@ -64,6 +64,7 @@ The app is **read-only**: it never changes anything in Immich.
    | `asset.view` | Download photo previews and full-size images |
    | `album.read` | Find `Calendar <year> - <Month>` albums |
    | `user.read` | "Test connection" shows which account the key belongs to |
+   | `face.read` | Optional: frames Through the years photos on the person's face |
 
    ("All" also works, but a read-only key is safer.)
 4. Copy the key. Immich only shows it once.

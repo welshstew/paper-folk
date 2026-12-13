@@ -14,7 +14,7 @@ from .. import __version__
 from ..client import ImmichError
 from ..dates import MONTHS
 from ..ai.providers import CATALOGUE
-from ..render import ACCENTS
+from ..render import ACCENTS, crop_style
 from ..builder import FILLERS
 from ..cards import deck as D
 from ..cards.impose import MODES
@@ -53,7 +53,8 @@ def deck_export_label(kind):
 def register_pages(app, svc):
     templates = Jinja2Templates(directory=os.path.join(HERE, "templates"))
     templates.env.globals.update(version=__version__, MONTHS=MONTHS, ACCENTS=ACCENTS,
-                                 this_month=lambda: dt.date.today().month)
+                                 this_month=lambda: dt.date.today().month,
+                                 crop_css=lambda c: crop_style(c["x"], c["y"], c["zoom"]) if c else "")
     app.mount("/static", StaticFiles(directory=os.path.join(HERE, "static")), name="static")
 
     def next_year():

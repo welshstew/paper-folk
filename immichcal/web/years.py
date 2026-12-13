@@ -7,7 +7,10 @@ One project file per poster in /config/projects/years/<id>.json:
                  "paper": "a3", "colour": "#ffffff", "from_age": 0, "to_age": null (= now), "seed"},
      "snapshot": {"name", "born", "updated"},
      "years": {"<age>": {"asset", "pinned", "crop"}},
-     "generated_at"}
+     "face_access": true|false|null, "generated_at"}
+
+A crop with "auto": true was worked out from the face box Immich found (GET /faces,
+which needs the face.read permission). Moving or zooming a photo by hand replaces it.
 
 For age n the app searches the person's photos taken between their n-th and (n+1)-th
 birthdays: solo photos first, then favourites, then the rest.
@@ -23,7 +26,9 @@ import tempfile
 
 from ..builder import data_uri, fetch_print_photo
 from ..cache import ImageCache
+from ..client import ImmichError
 from ..dates import birthday_in, parse_birth
+from ..faces import face_box, face_crop
 from ..pdf import to_pdf
 from ..render import crop_style
 from ..render_years import BLEED_MM, HOME_PAPERS, LABELS, PAPERS, page_box, render_years
@@ -92,6 +97,19 @@ class YearsMixin:
         to = top if o.get("to_age") is None else min(int(o["to_age"]), top)
         return list(range(int(o.get("from_age") or 0), to + 1))
 
+    def _years_face_crop(self, api, d, aid):
+        """The crop that frames the person's face in photo aid, or None. Notes on d
+        whether the API key may read faces, so the page can say what's missing."""
+        try:
+            faces = api.faces(aid)
+        except ImmichError as e:
+            if e.status in (401, 403):
+                d["face_access"] = False
+            return None
+        d["face_access"] = True
+        found = face_box(faces, d["options"]["person"])
+        return face_crop(*found) if found else None
+
     def years_view(self, pid):
         d = self._years_store().load(pid)
         born = parse_birth(d["snapshot"].get("born")) if d.get("snapshot") else None
@@ -108,6 +126,7 @@ class YearsMixin:
         return {"poster_px": [round(w * 96 / 25.4), round(h * 96 / 25.4)],**{k: d[k] for k in ("id", "kind", "name", "created", "options", "generated_at")},
                 "person_name": d["snapshot"].get("name"), "born": d["snapshot"].get("born"),
                 "tiles": tiles, "found": sum(1 for t in tiles if t["asset"]),
+                "face_access": d.get("face_access"),
                 "papers": {k: v[0] for k, v in PAPERS.items()}, "home_papers": list(HOME_PAPERS),
                 "preview_url": f"/years/{pid}/poster",
                 "exports": self.years_exports(pid), "job": job.to_dict() if job else None}
@@ -224,6 +243,9 @@ class YearsMixin:
                 pick = next((a["id"] for a in best + photos if a["id"] not in used), None)
                 if pick:
                     years[str(n)] = {"asset": pick, "pinned": False}
+                    crop = self._years_face_crop(api, d, pick)
+                    if crop:
+                        years[str(n)]["crop"] = crop
                     used.add(pick)
             d["years"] = years
             d["generated_at"] = dt.datetime.now().isoformat(timespec="seconds")
@@ -258,6 +280,9 @@ class YearsMixin:
                 if values["asset"]:
                     y.update(asset=check_id(values["asset"], "photo id"), pinned=True)
                     y.pop("crop", None)
+                    crop = self._years_face_crop(self.api(), d, y["asset"])
+                    if crop:
+                        y["crop"] = crop
                 else:
                     d["years"].pop(str(age))
                     store.save(d)
@@ -274,6 +299,34 @@ class YearsMixin:
                 d["years"].pop(str(age))
             store.save(d)
             return self.years_view(pid)
+
+    def start_years_faces(self, pid):
+        """Frame every photo on its face again, except ones moved or zoomed by hand."""
+        self._years_store().load(pid)
+        return self.jobs.submit("years", f"years:{pid}", lambda job: self._years_faces(job, pid))
+
+    def _years_faces(self, job, pid):
+        with self._years_locked(pid):
+            store = self._years_store()
+            d = store.load(pid)
+            api = self.api()
+            todo = [(k, y) for k, y in d["years"].items()
+                    if y.get("asset") and (not y.get("crop") or y["crop"].get("auto"))]
+            framed = 0
+            for i, (_k, y) in enumerate(todo, 1):
+                job.update(f"Framing faces… {i}/{len(todo)}", i, len(todo))
+                crop = self._years_face_crop(api, d, y["asset"])
+                if d.get("face_access") is False:
+                    break
+                if crop:
+                    y["crop"] = crop
+                    framed += 1
+                else:
+                    y.pop("crop", None)
+            store.save(d)
+            if d.get("face_access") is False:
+                raise ValueError("The Immich API key can't read faces. Add the face.read permission to it")
+            return {"framed": framed, "photos": len(todo)}
 
     def cycle_years_tile(self, pid, age):
         """The next photo from that year that isn't on another tile."""
