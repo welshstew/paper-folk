@@ -78,12 +78,15 @@ class DeckStore:
         name = (name or "").strip()
         if not name:
             raise ValueError("Give the deck a name")
-        if kind not in ("playing", "trumps"):
-            raise ValueError("A deck is playing cards or Family Trumps")
+        if kind not in ("playing", "trumps", "pairs"):
+            raise ValueError("A deck is playing cards, Family Trumps or Pairs")
         deck_id = uuid.uuid4().hex[:12]
         if kind == "trumps":
             from .trumps import default_trumps
             d = default_trumps(deck_id, name)
+        elif kind == "pairs":
+            from .pairs import default_pairs
+            d = default_pairs(deck_id, name)
         else:
             d = default_deck(deck_id, name, kind)
         self.save(d)
@@ -125,16 +128,28 @@ class DeckMixin:
     """Deck methods for Service (needs self.decks, self.api(), self.cache, self.jobs, fonts)."""
 
     # -------------------------------------------------------------- read
+    @staticmethod
+    def _cover_card(d):
+        """The card that stands for the deck in lists."""
+        if not d.get("generated_at"):
+            return "BACK"
+        if d["kind"] == "pairs":
+            return f"{d['pairs'][0]['id']}-a" if d.get("pairs") else "BACK"
+        return "TITLE" if d["kind"] == "trumps" else "AS"
+
     def list_decks(self):
-        return [{"id": d["id"], "kind": d["kind"], "name": d["name"], "created": d["created"],
+        return [{"cover": self._cover_card(d), "id": d["id"], "kind": d["kind"], "name": d["name"], "created": d["created"],
                  "generated": bool(d.get("generated_at")), "size": d["options"]["size"],
-                 "cards": len(d.get("tcards" if d["kind"] == "trumps" else "cards", {}))}
+                 "cards": (2 * len(d.get("pairs", [])) if d["kind"] == "pairs"
+                           else len(d.get("tcards" if d["kind"] == "trumps" else "cards", {})))}
                 for d in self.decks.all()]
 
     def deck_view(self, deck_id):
         d = self.decks.load(deck_id)
         if d["kind"] == "trumps":
             return self.trumps_view(d)
+        if d["kind"] == "pairs":
+            return self.pairs_view(d)
         names = {pid: p["name"] for pid, p in d["snapshot"].items()}
         cards = []
         for cid in D.card_ids():
@@ -148,7 +163,7 @@ class DeckMixin:
         return {**{k: d[k] for k in ("id", "kind", "name", "created", "options", "people",
                                      "rules", "generated_at")},
                 "cards": cards, "back_url": f"/decks/{deck_id}/card/BACK",
-                "sizes": {k: s.label for k, s in CARD_SIZES.items() if k != "trump"},
+                "sizes": {k: s.label for k, s in CARD_SIZES.items() if k in ("poker", "bridge")},
                 "face_styles": D.FACE_STYLES, "papers": {k: v[0] for k, v in PAPERS.items()},
                 "exports": self.deck_exports(deck_id), "job": self._deck_job(deck_id),
                 "ai": self.deck_ai_view(d)}
@@ -187,17 +202,31 @@ class DeckMixin:
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
             o = d["options"]
-            trumps = d["kind"] == "trumps"
+            kind = d["kind"]
+            own = {"playing": ("size", "face_style", "show_names"),
+                   "trumps": ("colour", "title_card", "rules_card", "codes"),
+                   "pairs": ("size", "pair_kind", "pairs", "show_names", "show_years",
+                             "rules_card", "colour")}[kind]
+            shared = ("back_style", "back_colour", "back_title", "back_photo", "seed")
             for k, v in values.items():
-                if v is None:
+                if v is None and k != "pairs":
                     continue
-                if trumps and k in ("size", "face_style", "show_names"):
-                    raise ValueError(f"Unknown option: {k}")
-                if not trumps and k in ("colour", "title_card", "rules_card", "codes"):
+                if k not in own + shared:
                     raise ValueError(f"Unknown option: {k}")
                 if k == "size":
-                    if v not in CARD_SIZES or v == "trump":
-                        raise ValueError("Size must be poker or bridge")
+                    sizes = ("square", "poker") if kind == "pairs" else ("poker", "bridge")
+                    if v not in sizes:
+                        raise ValueError(f"Size must be {' or '.join(sizes)}")
+                elif k == "pair_kind":
+                    from ..cards.pairs import KINDS
+                    if v not in KINDS:
+                        raise ValueError(f"Kind of pair must be one of: {', '.join(KINDS)}")
+                elif k == "pairs":
+                    from ..cards.pairs import MAX_PAIRS, MIN_PAIRS
+                    if v is not None:
+                        v = int(v)
+                        if not MIN_PAIRS <= v <= MAX_PAIRS:
+                            raise ValueError(f"A deck has {MIN_PAIRS} to {MAX_PAIRS} pairs")
                 elif k == "face_style":
                     if v not in D.FACE_STYLES:
                         raise ValueError("Face style must be photo or classic")
@@ -214,7 +243,7 @@ class DeckMixin:
                 elif k == "colour":
                     if not COLOUR_RE.match(v):
                         raise ValueError("Colour must look like #1f3a5f")
-                elif k in ("show_names", "title_card", "rules_card", "codes"):
+                elif k in ("show_names", "title_card", "rules_card", "codes", "show_years"):
                     v = bool(v)
                 elif k == "seed":
                     v = int(v)
@@ -264,6 +293,8 @@ class DeckMixin:
                 return self.deck_view(deck_id)
         if self.decks.load(deck_id)["kind"] == "trumps":
             return self.set_trumps_card(deck_id, cid, values)
+        if self.decks.load(deck_id)["kind"] == "pairs":
+            return self.set_pairs_card(deck_id, cid, values)
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
             D.parse(cid)
@@ -292,6 +323,8 @@ class DeckMixin:
         """Next photo of the card's person that no other card uses; pins the card."""
         if self.decks.load(deck_id)["kind"] == "trumps":
             return self.cycle_trumps_card(deck_id, cid)
+        if self.decks.load(deck_id)["kind"] == "pairs":
+            return self.cycle_pairs_card(deck_id, cid)
         D.parse(cid)
         with self._deck_locked(deck_id):
             d = self.decks.load(deck_id)
@@ -316,9 +349,11 @@ class DeckMixin:
         d = self.decks.load(deck_id)
         if d["kind"] == "trumps":
             return self.trumps_candidates(d, cid, person_id, limit)
-        if cid != "BACK":
+        if d["kind"] == "pairs" and cid != "BACK":
+            return self.pairs_candidates(d, cid, limit)
+        if cid != "BACK" and d["kind"] == "playing":
             D.parse(cid)
-        c = d["cards"].get(cid, {})
+        c = d.get("cards", {}).get(cid, {})
         pid = _check_uuid(person_id) if person_id else c.get("person")
         if not pid:
             pid = next(iter(d["people"]), None)
@@ -328,7 +363,7 @@ class DeckMixin:
         favs = api.search(size=limit, personIds=[pid], isFavorite=True)
         seen = {a["id"] for a in favs}
         items = favs + [a for a in api.search(size=limit, personIds=[pid]) if a["id"] not in seen]
-        used = {x["asset"]: k for k, x in d["cards"].items() if x.get("asset") and k != cid}
+        used = {x["asset"]: k for k, x in d.get("cards", {}).items() if x.get("asset") and k != cid}
         return {"person_id": pid, "candidates": [
             {"id": a["id"], "thumb_url": f"/img/thumb/{a['id']}",
              "favourite": bool(a.get("isFavorite")),
@@ -362,8 +397,8 @@ class DeckMixin:
     # -------------------------------------------------------------- generate
     def start_deck_generate(self, deck_id, fresh=False):
         self.decks.load(deck_id)  # 404 before queueing
-        gen = self._trumps_generate if self.decks.load(deck_id)["kind"] == "trumps" \
-            else self._deck_generate
+        gen = {"trumps": self._trumps_generate, "pairs": self._pairs_generate}.get(
+            self.decks.load(deck_id)["kind"], self._deck_generate)
         return self.jobs.submit("deck", f"deck:{deck_id}", lambda job: gen(job, deck_id, fresh))
 
     def _person_pool(self, api, pid, rng):
@@ -472,6 +507,8 @@ class DeckMixin:
         d = self.decks.load(deck_id)
         if d["kind"] == "trumps":
             return self.trumps_card_html(d, cid)
+        if d["kind"] == "pairs":
+            return self.pairs_card_html(d, cid)
         size = card_size(d["options"]["size"])
         faces, back = self._deck_cards(d)
         if cid == "BACK":
@@ -522,6 +559,9 @@ class DeckMixin:
             elif d["kind"] == "trumps":
                 faces, back = self._trumps_faces(d, embed=True, bleed=bleed)
                 css = card_css(size) + trump_css(size, d["options"].get("colour") or "#1f3a5f")
+            elif d["kind"] == "pairs":
+                faces, back = self._pairs_faces(d, embed=True, bleed=bleed)
+                css = self.pairs_css(d)
             else:
                 faces, back = self._deck_cards(d, embed=True, bleed=bleed)
                 css = card_css(size)
@@ -555,6 +595,10 @@ class DeckMixin:
             faces, back = self._trumps_faces(d, embed=True, bleed=bleed)
             labels = self.trumps_face_labels(d)
             css = card_css(size) + trump_css(size, d["options"].get("colour") or "#1f3a5f")
+        elif d["kind"] == "pairs":
+            faces, back = self._pairs_faces(d, embed=True, bleed=bleed)
+            labels = self.pairs_face_labels(d)
+            css = self.pairs_css(d)
         else:
             faces, back = self._deck_cards(d, embed=True, bleed=bleed)
             labels = [(cid, D.card_name(cid)) for cid in D.card_ids()]

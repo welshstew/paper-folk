@@ -1,9 +1,10 @@
-# Cards: playing cards and Family Trumps
+# Cards: playing cards, Family Trumps and Pairs
 
-Paper Folk makes two kinds of card deck from the people in your Immich library:
+Paper Folk makes three kinds of card deck from the people in your Immich library:
 
 - **Playing cards:** a 52-card pack with two jokers and a photo on every card (or only on the aces, picture cards and jokers).
 - **Family Trumps:** a card game of stats. Everyone gets a card with silly categories such as *Snack Radar* or *Dishwasher Avoider*. The app balances the numbers so every card has a chance.
+- **Pairs:** the matching game. Turn two cards over to find each person, then and now.
 
 Print them at home on card stock, or send them to an online card printer.
 
@@ -13,7 +14,7 @@ Print them at home on card stock, or send them to an online card printer.
 
 ## Make a deck
 
-1. Open **Cards** and, under **New deck**, choose **Playing cards** or **Family Trumps**. Give the deck a name: it goes on the card backs, so "The Smith Family" or "Office Trumps" both work.
+1. Open **Cards** and, under **New deck**, choose **Playing cards**, **Family Trumps** or **Pairs**. Give the deck a name: it goes on the card backs, so "The Smith Family" or "Office Trumps" both work.
 2. Under **People**, tick who goes in the deck, or click **+ group** to tick a whole group from the People page.
 3. Click **Make deck**. The app picks photos of each person, favourites and solo photos first, with a different photo on every card.
 
@@ -72,6 +73,23 @@ The app spreads each category's values evenly over its range, then swaps them be
 
 The rules card and the **rules leaflet** (Print → Rules leaflet PDF) explain it. In short: deal out all the cards. The first player reads a category from their top card, and everyone compares. The best value wins all the top cards. The last player with cards wins.
 
+## Pairs
+
+![A Pairs deck: each person then and now](images/pairs.jpg)
+
+Shuffle the cards face down, take turns to turn two over, and keep them if they match. The most pairs wins. Under **Card options**, choose what a pair is:
+
+| A pair is | Card 1 | Card 2 | Good for |
+| --- | --- | --- | --- |
+| **Then and now** (default) | The person's earliest photo in Immich | Their latest photo | Everyone: matching the baby to the grown-up is the fun |
+| **Two photos** | A photo | A different photo | Small children |
+| **Name and face** | A photo | Their name in big letters | Learning who's who in a big family |
+
+- **How many:** one pair per person ticked, or choose 6 to 30 pairs. With fewer people than pairs, some people get a second pair with other photos.
+- **Click a card** to step to the **Next photo** or pick one (for then and now, the earliest photos come first on card A and the latest on card B; each shows the year it was taken). **Pin pair** keeps its photos when you update the deck. **+ Another pair** and **Remove pair** change the deck by hand.
+- **Card options:** square 63.5 mm (2.5") cards, or poker size; the year taken on then-and-now photos; names on the photos (makes it easier); a rules card; the name-card colour; and the back, as for playing cards.
+- **Print** as for the other decks: 12 square cards to an A4 page at home, or the printer PDF and card images. MakePlayingCards sells 2.5" square game cards (24 to 240 cards) made from the images. Use thick card or a pattern back, so nobody can see the photos through the back.
+
 ## AI looks
 
 With an AI service switched on in **Settings**, any card (or every card at once) can get a new style, such as Comic-book action or Royal portrait. See [AI enhancements → Cards](ai-guide.md#cards).
@@ -80,7 +98,7 @@ With an AI service switched on in **Settings**, any card (or every card at once)
 
 | Option | What you get | Best for |
 | --- | --- | --- |
-| **Home print PDF** | Cards at actual size with crop marks: 9 playing cards or 6 Trumps cards to an A4 or Letter page | A home printer and card stock |
+| **Home print PDF** | Cards at actual size with crop marks: 9 playing cards, 6 Trumps cards or 12 square Pairs cards to an A4 or Letter page | A home printer and card stock |
 | **Printer PDF** | One card per page with 3 mm bleed, each front followed by its back | UK printers such as Doxzoo or Ivory Graphics |
 | **Card images (ZIP)** | A 300 DPI PNG for each card with 1/8" bleed, the back, and a list of which file is which | MakePlayingCards, PrinterStudio, Printfromyoursofa, The Game Crafter |
 | **Rules leaflet** (Trumps) | One A4 page: how to play, variants, the categories and the card list | Putting in the box |

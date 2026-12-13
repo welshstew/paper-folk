@@ -225,6 +225,9 @@ class DeckOptionsIn(BaseModel):
     title_card: bool | None = None
     rules_card: bool | None = None
     codes: bool | None = None
+    pair_kind: str | None = None       # Pairs
+    pairs: int | None = None
+    show_years: bool | None = None
     back_style: str | None = None
     back_colour: str | None = None
     back_title: str | None = None
@@ -251,6 +254,7 @@ class DeckCardIn(BaseModel):
     stats: dict[str, float | None] | None = None   # a value locks it; null unlocks it
     good_at: list[str] | None = None
     super: bool | None = None
+    year: int | None = None    # Pairs: the year the chosen photo was taken
 
 
 class TrumpsCategoriesIn(BaseModel):
@@ -670,10 +674,14 @@ def create_app(service: Service | None = None) -> FastAPI:
 
     @app.post("/api/decks/{deck_id}/cards")
     def trumps_add(deck_id: str, body: TrumpsAddIn):
+        if svc.decks.load(deck_id)["kind"] == "pairs":
+            return svc.add_pairs_pair(deck_id, body.person)
         return svc.add_trumps_card(deck_id, body.person)
 
     @app.delete("/api/decks/{deck_id}/cards/{cid}")
     def trumps_delete(deck_id: str, cid: str):
+        if svc.decks.load(deck_id)["kind"] == "pairs":
+            return svc.delete_pairs_pair(deck_id, cid)
         return svc.delete_trumps_card(deck_id, cid)
 
     @app.put("/api/decks/{deck_id}/cards/{cid}/place")

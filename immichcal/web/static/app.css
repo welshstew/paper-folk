@@ -522,6 +522,18 @@ dialog.card-dlg { width: min(860px, 94vw); }
   .btn:active, .mini:active, .chip:active { transform: none; }
 }
 
+/* Pairs */
+.pairs-grid { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 18px 16px;
+              grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.pairs-grid .pair { text-align: center; }
+.pairs-grid .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 10px;
+                   background: var(--mat); border: 2px solid transparent; }
+.pairs-grid .two.one { grid-template-columns: 1fr; width: 50%; margin: 0 auto; }
+.pairs-grid .pair.pinned .two { border-color: var(--pin); }
+.pairs-grid .ctile { padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.pairs-grid .who { display: block; margin-top: 6px; font-size: .82rem; font-weight: 700; color: var(--muted); }
+.pairs-grid .who svg { width: 12px; height: 12px; vertical-align: -1px; }
+
 /* Through the years */
 .years-grid { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 8px;
               grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
