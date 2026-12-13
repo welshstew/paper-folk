@@ -24,6 +24,7 @@ from ..selection import find_album_for_month
 from .ai import AIMixin
 from .decks import DECK_EXPORT_RE, DeckMixin, DeckStore
 from .deck_ai import DeckAIMixin
+from .perpetual import PERPETUAL_EXPORT_RE, PerpetualMixin
 from .trumps import TrumpsMixin
 from .config import Paths, SettingsStore
 from .jobs import JobManager
@@ -92,7 +93,7 @@ def keep_pin_positions(old_ids, pinned, new_ids):
     return out[:target]
 
 
-class Service(AIMixin, DeckMixin, TrumpsMixin, DeckAIMixin):
+class Service(AIMixin, DeckMixin, TrumpsMixin, DeckAIMixin, PerpetualMixin):
     def __init__(self, paths: Paths, environ=None, font_css=None, preview_font_css=None,
                  timeout=30):
         self.paths = paths
@@ -820,12 +821,30 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, DeckAIMixin):
         return out
 
     def export_path(self, name):
-        if not (EXPORT_RE.match(name or "") or DECK_EXPORT_RE.match(name or "")):
+        if not (EXPORT_RE.match(name or "") or DECK_EXPORT_RE.match(name or "")
+                or PERPETUAL_EXPORT_RE.match(name or "")):
             raise NotFound("No such export")
         p = os.path.join(self.paths.output, name)
         if not os.path.exists(p):
             raise NotFound("No such export")
         return p
+
+    def recent_calendars(self):
+        """Calendar years that have been generated, newest first."""
+        folder = os.path.join(self.paths.config, "calendars")
+        try:
+            names = os.listdir(folder)
+        except FileNotFoundError:
+            return []
+        out = []
+        for n in names:
+            if re.match(r"^\d{4}\.json$", n):
+                st = self.calendars.load(int(n[:4]))
+                if st.get("generated_at"):
+                    out.append({"year": st["year"], "title": st["options"].get("title") or "",
+                                "generated_at": st["generated_at"],
+                                "finalized": bool(st.get("finalized_at"))})
+        return sorted(out, key=lambda c: c["year"], reverse=True)
 
     # ------------------------------------------------------------------ misc
     def _lock(self, key):

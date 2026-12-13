@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ v.name }}{% endblock %}
+{% block main %}
+<div class="head-row">
+  <h1><a class="back" href="/" aria-label="Home">{{ icon("prev") }}</a><span>{{ v.name }}</span></h1>
+  <div class="row deck-acts">
+    <button type="button" class="btn small" id="rename">{{ icon("edit") }} Rename</button>
+    <button type="button" class="btn small" id="delete">{{ icon("trash") }} Delete</button>
+  </div>
+</div>
+{% if error %}<div class="banner error">{{ error }}</div>{% endif %}
+<p class="muted hint">A birthday calendar for any year: every birthday on its date, with no weekdays.
+  {% if v.options.show_years %}The year each person was born is shown, so anyone can work out their age.{% endif %}</p>
+
+{% if v.generated_at %}
+<ul class="perp-pages" id="pages">
+  {% for p in v.pages %}
+  <li><a href="{{ p.url }}" target="_blank" rel="noopener" class="thumb">
+    <span class="frame card-frame" data-w="794" style="aspect-ratio: 794 / 1123">
+      <iframe src="{{ p.url }}" style="width: 794px; height: 1123px" title="{{ p.label }}" loading="lazy" tabindex="-1"></iframe>
+    </span>
+    <span class="label">{{ p.label }}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<div class="cal-layout">
+  <div class="cal-main">
+    <details class="card opts" id="people-box" {% if not v.generated_at %}open{% endif %}>
+      <summary><h2>People <span class="muted small" id="people-count"></span></h2></summary>
+      <p class="muted">Everyone named in Immich with a date of birth. Untick anyone to leave them off.
+        {% if missing %}{{ missing }} {{ 'person has' if missing == 1 else 'people have' }} no date of birth, so they can't go on; add one in Immich (see the People page).{% endif %}</p>
+      <label class="inline">Only show a group
+        <select id="group">
+          <option value="">Everyone</option>
+          {% for g in groups %}<option value="{{ g.id }}" {% if v.options.group == g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+        </select></label>
+      <ul class="people compact" id="perp-people">
+        {% for p in people %}
+        <li class="person{% if not p.on %} off{% endif %}" data-id="{{ p.id }}" data-groups="{{ p.groups|join(' ') }}">
+          <label class="pick">
+            <input type="checkbox" value="{{ p.id }}" {% if p.on %}checked{% endif %}>
+            <img src="{{ p.face_url }}" alt="" loading="lazy">
+            <span class="name">{{ p.name }}<small class="muted">{{ p.born[8:10]|int }} {{ MONTHS[p.born[5:7]|int - 1][:3] }}</small></span>
+          </label>
+        </li>
+        {% else %}<li class="muted">No named people with a date of birth found in Immich.</li>
+        {% endfor %}
+      </ul>
+    </details>
+
+    {% if v.generated_at %}
+    <details class="card opts" id="photos-box">
+      <summary><h2>Photos</h2></summary>
+      <p class="muted">Each month shows photos of the people with birthdays in it; months without birthdays show favourites.
+        Pin a photo to keep it, and click <b>New photos</b> to change the rest.</p>
+      {% for m in v.months %}
+      <div class="perp-month" data-month="{{ m.month }}">
+        <h3>{{ m.name }} <small class="muted">{% for b in m.birthdays %}{{ b.name }} ({{ b.day }}){% if not loop.last %}, {% endif %}{% else %}no birthdays{% endfor %}</small></h3>
+        <ul class="strip">
+          {% for ph in m.photos %}
+          <li class="{% if ph.pinned %}pinned{% endif %}"><img src="{{ ph.thumb_url }}" alt="" loading="lazy">
+            <button type="button" class="mini pin{% if ph.pinned %} on{% endif %}" data-pin="{{ ph.id }}" title="{{ 'Unpin' if ph.pinned else 'Keep this photo' }}">{{ icon("pin") }}</button></li>
+          {% endfor %}
+        </ul>
+        <button type="button" class="btn small" data-shuffle="{{ m.month }}">{{ icon("shuffle") }} New photos</button>
+      </div>
+      {% endfor %}
+    </details>
+
+    <section class="card" id="print">
+      <h2>Print</h2>
+      <div class="printers">
+        <div>
+          <h3>A4 pages</h3>
+          <p class="muted small">{{ v.pages|length }} pages: {% if v.options.cover %}a cover, then {% endif %}one per month. Print at 100% / actual size,
+            then bind or hang them with a clip.</p>
+          <button type="button" class="btn primary" data-export="a4">A4 PDF</button>
+        </div>
+        <div>
+          <h3>One-page poster</h3>
+          <p class="muted small">All twelve months on one A3 landscape page, with faces on their days.</p>
+          <a class="poster-thumb" href="{{ v.poster_url }}" target="_blank" rel="noopener">
+            <span class="frame card-frame" data-w="1587" style="aspect-ratio: 1587 / 1123">
+              <iframe src="{{ v.poster_url }}?bare=1" style="width: 1587px; height: 1123px" title="Poster" loading="lazy" tabindex="-1"></iframe>
+            </span></a>
+          <button type="button" class="btn" data-export="poster">A3 poster PDF</button>
+        </div>
+      </div>
+      <div id="ex-progress" class="progress" hidden><div class="bar indeterminate"><span></span></div><p class="msg"></p></div>
+    </section>
+
+    <h2>Past exports</h2>
+    {% if v.exports %}
+    <table class="exports">
+      <thead><tr><th>File</th><th>Type</th><th>Size</th><th></th></tr></thead>
+      <tbody>
+      {% for e in v.exports %}
+      <tr><td><code>{{ e.name }}</code></td><td>{{ 'A3 poster' if e.kind == 'poster' else 'A4 pages' }}</td><td>{{ '%.1f'|format(e.size / 1e6) }} MB</td>
+        <td><a class="btn small" href="{{ e.url }}" download>Download</a> <a class="btn small" href="{{ e.url }}" target="_blank" rel="noopener">Open</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No exports yet.</p>{% endif %}
+    {% endif %}
+  </div>
+
+  <aside class="cal-side">
+    <section class="card gen">
+      <h2>{% if v.generated_at %}Update the calendar{% else %}Make the calendar{% endif %}</h2>
+      <p class="muted small">{% if v.generated_at %}Picks up new people and birthdays from Immich. Pinned photos stay.{% else %}Choose the people, then make it.{% endif %}</p>
+      <div class="row">
+        <button type="button" class="btn primary" id="generate">{{ 'Update' if v.generated_at else 'Make calendar' }}</button>
+        {% if v.generated_at %}<button type="button" class="btn" id="fresh" title="New photos everywhere except pinned ones">{{ icon("shuffle") }} New photos</button>{% endif %}
+      </div>
+      <div id="progress" class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+    </section>
+    <details class="card opts" open>
+      <summary><h2>Options</h2></summary>
+      <form id="options">
+        <label class="check"><input type="checkbox" name="show_years" {% if v.options.show_years %}checked{% endif %}> Show the year each person was born</label>
+        <label class="check"><input type="checkbox" name="cover" {% if v.options.cover %}checked{% endif %}> Cover page with everyone's faces</label>
+        <button class="btn">Save options</button>
+      </form>
+    </details>
+  </aside>
+</div>
+{% endblock %}
+{% block script %}<script>Pages.perpetual({{ v|tojson }});</script>{% endblock %}

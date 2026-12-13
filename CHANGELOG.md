@@ -10,6 +10,8 @@
 - **AI looks for cards:** give one card, or every card in a deck, a new style with the same AI services as the calendar: Comic-book action, Trading-card shine, Superhero, Sports star or Film poster for Family Trumps; Royal portrait, Jester or Vintage engraving for playing cards; or your own prompt. Make 1–3 versions, pick one or go back to the original photo. The card back can get a look too, such as an art-deco pattern made from a photo of the dog.
 - **Card images for online printers:** a ZIP with a 300 DPI PNG of every card (1/8" bleed, so poker cards are exactly 825 × 1125 px), the back, and a README listing which file is which. For MakePlayingCards, PrinterStudio, Printfromyoursofa and The Game Crafter. Family Trumps decks can also save their **stats as a CSV**.
 - **Docs:** new [cards guide](docs/cards-guide.md), with screenshots of the test family's decks.
+- **Home page:** "What would you like to print?" with a tile for each printable and your recent calendars, decks and projects. **Home** is now first in the menu; the calendar is one click away.
+- **Perpetual birthday calendar:** every birthday on its date, with no weekdays and no year, so it hangs on the wall for good. Choose who goes on it (or one group), show or hide birth years, and a cover. Each month gets photos of its birthday people (pin the ones you like, new photos for the rest). Print A4 pages, or all twelve months on a one-page A3 poster. See the [guide](docs/perpetual.md).
 
 ## 1.4.0
 

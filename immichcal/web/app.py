@@ -71,6 +71,27 @@ class GenerateIn(BaseModel):
     fresh: bool = False
 
 
+class PerpetualIn(BaseModel):
+    name: str
+
+
+class PerpetualOptionsIn(BaseModel):
+    name: str | None = None
+    show_years: bool | None = None
+    cover: bool | None = None
+    group: str | None = None
+    excluded: list[str] | None = None
+
+
+class PerpetualPinIn(BaseModel):
+    asset: str
+    pinned: bool = True
+
+
+class PerpetualExportIn(BaseModel):
+    layout: str = "a4"
+
+
 class SwapIn(BaseModel):
     index: int
     asset_id: str
@@ -388,6 +409,58 @@ def create_app(service: Service | None = None) -> FastAPI:
     @app.post("/api/calendars/{year}/finalize")
     def finalize(year: int, body: FinalizeIn | None = None):
         return svc.finalize(year, (body or FinalizeIn()).finalized)
+
+    # -- perpetual birthday calendars ----------------------------------------- #
+    @app.get("/api/perpetual")
+    def perpetual_list():
+        return svc.list_perpetual()
+
+    @app.post("/api/perpetual")
+    def perpetual_create(body: PerpetualIn):
+        return JSONResponse(svc.create_perpetual(body.name), status_code=201)
+
+    @app.get("/api/perpetual/{pid}")
+    def perpetual(pid: str):
+        return svc.perpetual_view(pid)
+
+    @app.put("/api/perpetual/{pid}")
+    def perpetual_update(pid: str, body: PerpetualOptionsIn):
+        return svc.update_perpetual(pid, body.model_dump(exclude_unset=True))
+
+    @app.delete("/api/perpetual/{pid}")
+    def perpetual_delete(pid: str):
+        svc.delete_perpetual(pid)
+        return {"ok": True}
+
+    @app.get("/api/perpetual/{pid}/people")
+    def perpetual_people(pid: str):
+        return svc.perpetual_choices(pid)
+
+    @app.post("/api/perpetual/{pid}/generate")
+    def perpetual_generate(pid: str, body: GenerateIn | None = None):
+        job, started = svc.start_perpetual_generate(pid, fresh=bool(body and body.fresh))
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.post("/api/perpetual/{pid}/months/{month}/shuffle")
+    def perpetual_shuffle(pid: str, month: int):
+        return svc.shuffle_perpetual_month(pid, month)
+
+    @app.put("/api/perpetual/{pid}/months/{month}/pin")
+    def perpetual_pin(pid: str, month: int, body: PerpetualPinIn):
+        return svc.pin_perpetual_photo(pid, month, body.asset, body.pinned)
+
+    @app.post("/api/perpetual/{pid}/export")
+    def perpetual_export(pid: str, body: PerpetualExportIn | None = None):
+        job, started = svc.start_perpetual_export(pid, (body or PerpetualExportIn()).layout)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.get("/perpetual/{pid}/page/{page}", response_class=HTMLResponse)
+    def perpetual_page(pid: str, page: int):
+        return svc.perpetual_page_html(pid, page)
+
+    @app.get("/perpetual/{pid}/poster", response_class=HTMLResponse)
+    def perpetual_poster(pid: str, bare: bool = False):
+        return svc.perpetual_poster_html(pid, bare=bare)
 
     # -- card decks -------------------------------------------------------- #
     @app.get("/api/decks")

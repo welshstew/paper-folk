@@ -34,6 +34,10 @@ class Paths:
     def decks(self):
         return os.path.join(self.config, "decks")
 
+    @property
+    def projects(self):
+        return os.path.join(self.config, "projects")
+
     def calendar(self, year):
         return os.path.join(self.config, "calendars", f"{int(year)}.json")
 
