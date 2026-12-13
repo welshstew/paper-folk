@@ -1,0 +1,43 @@
+{# AI looks for deck cards: shared by deck.html and trumps.html. #}
+{% macro card_panel(v) -%}
+<details class="cd-ai">
+  <summary><h3>AI look</h3></summary>
+  <div class="ai-versions" aria-label="Versions of this card"></div>
+  {% if v.ai.providers %}
+  <form class="ai-form">
+    <label>Style <select name="preset"></select></label>
+    <label>Prompt <textarea name="prompt" rows="3" maxlength="2000"></textarea></label>
+    <div class="row">
+      <label>Service <select name="provider">
+        {% for p in v.ai.providers %}<option value="{{ p }}">{{ v.ai.catalogue[p].label }}</option>{% endfor %}
+      </select></label>
+      <label>Versions <select name="variants"><option>1</option><option>2</option><option>3</option></select></label>
+    </div>
+    <p class="muted small ai-est"></p>
+    <button class="btn">Make AI version</button>
+    <div class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+  </form>
+  {% else %}
+  <p class="muted small">Switch on an AI image service in <a href="/settings">Settings</a> to give cards a new look.</p>
+  {% endif %}
+</details>
+{%- endmacro %}
+
+{% macro deck_panel(v) -%}
+{% if v.generated_at and v.ai.providers %}
+<details class="card opts" id="deck-ai">
+  <summary><h2>AI look for every card</h2></summary>
+  <form class="ai-form">
+    <p class="muted small">Gives every card with a photo the same new style. You can go back to the original photo on any card.</p>
+    <label>Style <select name="preset"></select></label>
+    <label>Prompt <textarea name="prompt" rows="3" maxlength="2000"></textarea></label>
+    <label>Service <select name="provider">
+      {% for p in v.ai.providers %}<option value="{{ p }}">{{ v.ai.catalogue[p].label }}</option>{% endfor %}
+    </select></label>
+    <p class="muted small ai-est"></p>
+    <button class="btn">Make AI versions</button>
+    <div class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+  </form>
+</details>
+{% endif %}
+{%- endmacro %}

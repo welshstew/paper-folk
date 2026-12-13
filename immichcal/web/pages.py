@@ -37,7 +37,13 @@ def deck_export_label(kind):
     if parts[0] == "home" and len(parts) == 3:
         return f"Home print, {PAPERS.get(parts[1], (parts[1],))[0]}, {DECK_MODES.get(parts[2], parts[2])}"
     if parts[0] == "printer" and len(parts) == 2:
-        return f"Printer PDF, {parts[1]}"
+        return f"Printer PDF, {'Trumps 62 × 100 mm' if parts[1] == 'trump' else parts[1]}"
+    if parts[0] == "leaflet":
+        return "Rules leaflet, A4"
+    if parts[0] == "images" and len(parts) == 2:
+        return f"Card images (ZIP), {'Trumps 62 × 100 mm' if parts[1] == 'trump' else parts[1]}"
+    if parts[0] == "stats":
+        return "Stats (CSV)"
     return kind
 
 
@@ -156,8 +162,9 @@ def register_pages(app, svc):
     # -- card decks -------------------------------------------------------- #
     @app.get("/cards", response_class=HTMLResponse, include_in_schema=False)
     def cards_page(request: Request):
-        return page(request, "cards.html", "cards", decks=svc.list_decks(),
-                    sizes={k: v.label for k, v in CARD_SIZES.items() if k != "trump"})
+        frames = {k: (round(s.w * 96 / 25.4), round(s.h * 96 / 25.4)) for k, s in CARD_SIZES.items()}
+        return page(request, "cards.html", "cards", decks=svc.list_decks(), frames=frames,
+                    sizes={k: v.label for k, v in CARD_SIZES.items()})
 
     @app.get("/cards/{deck_id}", response_class=HTMLResponse, include_in_schema=False)
     def deck_page(request: Request, deck_id: str):
@@ -173,6 +180,17 @@ def register_pages(app, svc):
         size = CARD_SIZES[v["options"]["size"]]
         px = 96 / 25.4
         in_deck = set(v["people"])
+        if v["kind"] == "trumps":
+            per_person = {}
+            for c in v["cards"]:
+                per_person[c["person"]] = per_person.get(c["person"], 0) + 1
+            return page(request, "trumps.html", "cards", v=v, error=error,
+                        people=choices["people"], groups=choices["groups"],
+                        picked=[p for p in choices["people"] if p["id"] in in_deck],
+                        per_person=per_person,
+                        card_w=round(size.w * px), card_h=round(size.h * px),
+                        papers={k: p[0] for k, p in PAPERS.items()}, modes=MODES,
+                        export_label=deck_export_label)
         return page(request, "deck.html", "cards", v=v, error=error,
                     people=choices["people"], groups=choices["groups"],
                     picked=[p for p in choices["people"] if p["id"] in in_deck],
