@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_deck_ai.html" import card_panel, deck_panel %}
 {% block title %}{{ v.name }}{% endblock %}
 {% macro frame(url, label) -%}
 <span class="frame card-frame" data-w="{{ card_w }}" style="aspect-ratio: {{ card_w }} / {{ card_h }}">
@@ -161,6 +162,7 @@
         <button class="btn">Save options</button>
       </form>
     </details>
+    {{ deck_panel(v) }}
   </aside>
 </div>
 
@@ -197,6 +199,7 @@
         <div class="tabs"></div>
         <ul class="cands"></ul>
       </div>
+      {{ card_panel(v) }}
     </div>
   </div>
 </dialog>

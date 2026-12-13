@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_deck_ai.html" import card_panel, deck_panel %}
 {% block title %}{{ v.name }}{% endblock %}
 {% set pw, ph = v.panel_px %}
 {% macro panel(key, label) -%}
@@ -114,6 +115,7 @@
         <button class="btn">Save</button>
       </form>
     </details>
+    {{ deck_panel(v, "AI look for every photo", "Gives every photo on the card the same new style, such as a superhero or a pirate. You can go back to the original photo on any of them.") }}
   </aside>
 </div>
 
@@ -128,6 +130,7 @@
       <label class="slot-label">Label <input name="label" maxlength="20" placeholder="e.g. Age 7"></label>
     </div>
     <ul class="cands"></ul>
+    {{ card_panel(v) }}
   </div>
 </dialog>
 

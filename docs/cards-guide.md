@@ -92,7 +92,7 @@ Shuffle the cards face down, take turns to turn two over, and keep them if they 
 
 ## AI looks
 
-With an AI service switched on in **Settings**, any card (or every card at once) can get a new style, such as Comic-book action or Royal portrait. See [AI enhancements → Cards](ai-guide.md#cards).
+With an AI service switched on in **Settings**, any card (or every card at once) can get a new style, such as Comic-book action, Royal portrait or, for Pairs, Cartoon. See [AI enhancements → Cards](ai-guide.md#cards).
 
 ## Print
 

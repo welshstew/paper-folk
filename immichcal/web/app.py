@@ -728,6 +728,25 @@ def create_app(service: Service | None = None) -> FastAPI:
         blob, ctype = svc.deck_variant_image(deck_id, vid, 320 if size == "thumb" else 1440)
         return Response(blob, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
 
+    @app.post("/api/bday/{pid}/ai")
+    def bday_ai(pid: str, body: DeckAIIn):
+        job, started = svc.start_deck_ai(pid, body.cards, body.prompt, body.provider,
+                                         body.variants, body.preset, scope="bday")
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.put("/api/bday/{pid}/ai/choose")
+    def bday_ai_choose(pid: str, body: DeckAIChooseIn):
+        return svc.choose_deck_variant(pid, body.card, body.variant, scope="bday")
+
+    @app.delete("/api/bday/{pid}/ai/{vid}")
+    def bday_ai_delete(pid: str, vid: str):
+        return svc.delete_deck_variant(pid, vid, scope="bday")
+
+    @app.get("/img/bday-ai/{pid}/{vid}")
+    def bday_ai_image(pid: str, vid: str, size: str = "preview"):
+        blob, ctype = svc.deck_variant_image(pid, vid, 320 if size == "thumb" else 1440, scope="bday")
+        return Response(blob, media_type=ctype, headers={"Cache-Control": "private, max-age=86400"})
+
     @app.get("/decks/{deck_id}/card/{cid}", response_class=HTMLResponse)
     def deck_card_page(deck_id: str, cid: str):
         return svc.deck_card_html(deck_id, cid)

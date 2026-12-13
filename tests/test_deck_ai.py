@@ -142,3 +142,71 @@ def test_playing_deck_ai_and_pages(ai_app):
     client.put("/api/ai/providers/gemini", json={"enabled": False})
     page = client.get(f"/cards/{did}").text
     assert "AI look for every card" not in page and "Switch on an AI image service" in page
+
+
+def test_pairs_ai(ai_app):
+    from test_pairs import make_pairs
+    client, svc = ai_app
+    did, _ = make_pairs(client, svc, pair_kind="name-face")
+    v = client.get(f"/api/decks/{did}").json()
+    assert v["ai"]["presets"]["cards"][0]["key"] == "cartoon"
+    photo = next(c for c in v["cards"] if c["photo"])
+    name_card = next(c for c in v["cards"] if not c["photo"])
+    assert name_card["asset"] is None
+    # A name card has no photo, so asking for it alone is refused.
+    r = client.post(f"/api/decks/{did}/ai", json={"cards": [name_card["id"]], "prompt": "cartoon", "provider": "gemini"})
+    assert r.status_code == 400
+    job = run(client, svc, f"/api/decks/{did}/ai",
+              {"cards": [photo["id"]], "prompt": CARD_PRESETS["pairs"][0]["prompt"], "provider": "gemini",
+               "preset": "cartoon"})
+    assert job["result"]["made"] == 1, job
+    vid = client.get(f"/api/decks/{did}").json()["ai"]["chosen"][photo["id"]]
+    assert f"/img/deck-ai/{did}/{vid}" in client.get(f"/decks/{did}/card/{photo['id']}").text
+    page = client.get(f"/cards/{did}").text
+    assert "AI look for every card" in page and 'class="cd-ai"' in page
+    # Exports embed it.
+    faces, _ = svc._pairs_faces(svc.decks.load(did), embed=True)
+    i = [c["id"] for c in v["cards"]].index(photo["id"])
+    src = re.search(r"src='data:image/jpeg;base64,([^']+)'", faces[i]).group(1)
+    assert redness(base64.b64decode(src)) > 50
+    # Removing the pair removes its versions.
+    folder = os.path.join(svc.paths.config, "ai", f"deck-{did}")
+    assert len(os.listdir(folder)) == 1
+    v = client.delete(f"/api/decks/{did}/cards/{photo['id']}").json()
+    assert photo["id"] not in v["ai"]["chosen"] and not os.listdir(folder)
+
+
+def test_birthday_card_ai(ai_app):
+    from test_bday import make
+    client, svc = ai_app
+    pid = make(client, svc, person=CAROL, design="photo", inside_photo=True)
+    v = client.get(f"/api/bday/{pid}").json()
+    assert v["ai"]["presets"]["cards"][0]["key"] == "hero"
+    assert [c["id"] for c in v["cards"]] == ["0", "inside"]
+    job = run(client, svc, f"/api/bday/{pid}/ai",
+              {"cards": ["0"], "prompt": CARD_PRESETS["bday"][1]["prompt"], "provider": "gemini", "preset": "pirate"})
+    assert job["status"] == "done" and job["result"]["made"] == 1, job
+    v = client.get(f"/api/bday/{pid}").json()
+    vid = v["ai"]["chosen"]["0"]
+    assert v["ai"]["variants"]["0"][0]["url"] == f"/img/bday-ai/{pid}/{vid}"
+    assert client.get(f"/img/bday-ai/{pid}/{vid}?size=thumb").status_code == 200
+    assert f"/img/bday-ai/{pid}/{vid}" in client.get(f"/bday/{pid}/panel/front").text
+    # The print embeds it.
+    html = svc.bday_html(pid, embed=True)
+    srcs = re.findall(r"src='data:image/jpeg;base64,([^']+)'", html)
+    assert any(redness(base64.b64decode(s)) > 50 for s in srcs)
+    page = client.get(f"/bday/{pid}").text
+    assert "AI look for every photo" in page and 'class="cd-ai"' in page
+    # Back to the photo, then delete the version and the card (its folder goes too).
+    v = client.put(f"/api/bday/{pid}/ai/choose", json={"card": "0", "variant": None}).json()
+    assert "0" not in v["ai"]["chosen"]
+    assert "/img/bday-ai/" not in client.get(f"/bday/{pid}/panel/front").text
+    assert client.put(f"/api/bday/{pid}/ai/choose", json={"card": "inside", "variant": vid}).status_code == 404
+    assert client.post(f"/api/bday/{pid}/ai", json={"cards": ["7"], "prompt": "x y z", "provider": "gemini"}).status_code == 404
+    folder = os.path.join(svc.paths.config, "ai", f"bday-{pid}")
+    assert len(os.listdir(folder)) == 1
+    v = client.delete(f"/api/bday/{pid}/ai/{vid}").json()
+    assert v["ai"]["variants"] == {} and not os.listdir(folder)
+    run(client, svc, f"/api/bday/{pid}/ai", {"cards": ["0", "inside"], "prompt": "party", "provider": "gemini"})
+    assert client.delete(f"/api/bday/{pid}").status_code == 200
+    assert not os.path.exists(folder)

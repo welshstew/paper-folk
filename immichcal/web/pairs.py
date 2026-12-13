@@ -84,7 +84,12 @@ class PairsMixin:
                           "pinned": bool(p.get("pinned")), "cards": sides})
         return {**{k: d[k] for k in ("id", "kind", "name", "created", "options", "people",
                                      "generated_at")},
-                "pairs": pairs, "kinds": {k: {"label": v[0], "about": v[1]} for k, v in P.KINDS.items()},
+                "pairs": pairs,
+                # Flat list of photo cards, as the shared AI panel expects (decks and Trumps).
+                "cards": [{"id": s["cid"], "asset": s["asset"], "photo": s["photo"]}
+                          for p in pairs for s in p["cards"]],
+                "ai": self.deck_ai_view(d),
+                "kinds": {k: {"label": v[0], "about": v[1]} for k, v in P.KINDS.items()},
                 "limits": [P.MIN_PAIRS, P.MAX_PAIRS],
                 "back_url": f"/decks/{d['id']}/card/BACK", "rules_url": f"/decks/{d['id']}/card/RULES",
                 "exports": self.deck_exports(d["id"]), "job": self._deck_job(d["id"])}
@@ -289,6 +294,8 @@ class PairsMixin:
             d["pairs"] = [p for p in d["pairs"] if p["id"] != pid]
             if len(d["pairs"]) == before:
                 raise KeyError("No such card in this deck")
+            for side in ("a", "b"):
+                self.drop_card_ai(d, f"{pid}-{side}")
             self.decks.save(d)
             return self.pairs_view(d)
 
@@ -300,7 +307,7 @@ class PairsMixin:
         name = names.get(p["person"], "")
         if c is None:
             return P.render_name_card(cid, size, name, bleed)
-        photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed)
+        photo = self._deck_photo(d, c.get("asset"), c.get("crop"), embed, cid)
         tag = c.get("year") if o.get("show_years", True) and o["pair_kind"] == "then-now" else None
         shown = name if o.get("show_names") and o["pair_kind"] != "name-face" else None
         return P.render_photo_card(cid, size, photo, shown, tag, bleed)
@@ -314,7 +321,7 @@ class PairsMixin:
                  for p in d["pairs"] for s in ("a", "b")]
         if o.get("rules_card", True):
             faces.append(P.render_rules_card(size, o.get("colour") or "#1f3a5f", bleed, o["pair_kind"]))
-        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed) \
+        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed, "BACK") \
             if o.get("back_style") == "photo" else None
         back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
                            o.get("back_title", ""), back_photo, bleed)

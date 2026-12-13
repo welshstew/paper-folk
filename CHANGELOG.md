@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Through the years: faces framed for you.** Each photo is zoomed and moved so the person's face sits in the middle of its tile at about the same size every year, using the faces Immich found. Needs the optional `face.read` permission on the API key; without it the page says what to add. Photos moved by hand stay put, and **Frame the faces again** reframes the rest.
+- **AI looks for Pairs and birthday cards:** the same AI services as the calendar and decks can restyle a Pairs card (Cartoon, Storybook, Pop art, Pencil sketch) or the photos on a birthday card (Superhero, Pirate, Party, Oil painting, Cartoon), one at a time or all at once. You can go back to the original photo at any time.
+- **Birthday cards:** a photo dated before the person was born no longer shows a negative age in the photo picker.
 - **Family Trumps** (Cards → New deck → Family Trumps): a stats card game starring the people in Immich, 62 × 100 mm like the shop-bought packs.
   - **Cards:** one card per person, with more cards per person to reach the 12-card minimum, or **Add another card** for anyone; up to 60. Each card has a code (A1, A2…), a name you can change and an optional fun fact. Choose the photo, pin it, or move and zoom onto a face, as on playing cards.
   - **Categories:** 4 to 6, from seven packs: Family classics, Party animals, Superpowers, Around the house, **Family roast** (Silent Farter, Dishwasher Avoider, Dad Joke Power…), **Office legends** (Tardiness, Professionalism, Personal Hygiene…) for a deck of work colleagues, and **Real data** from Immich (age, photo count, days to the next birthday). Rename any category, choose whether highest or lowest wins, and set the range and unit, or make your own.
