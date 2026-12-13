@@ -145,7 +145,8 @@ def register_pages(app, svc):
             v = svc.birthdays_view()
         except (ImmichError, NotConfigured) as e:
             error = immich_error(e)
-        return page(request, "birthdays.html", "people", v=v, error=error)
+        return page(request, "birthdays.html", "people", v=v, error=error,
+                    src=svc.settings.birthday_sources_public())
 
     @app.get("/people", response_class=HTMLResponse, include_in_schema=False)
     def people_page(request: Request, year: int | None = None):

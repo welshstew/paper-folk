@@ -1,6 +1,6 @@
 # Proposal: more photo sources, and birthdays from other places
 
-Status: agreed 2026-12-13 (answers in section 6). Stages A and B built.
+Status: agreed 2026-12-13 (answers in section 6). Stages A, B and C built.
 
 Today Paper Folk reads everything from Immich: named people, their dates of birth, the
 photos each person is in, where each face is, albums and favourites. This proposal does

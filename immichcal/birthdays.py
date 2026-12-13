@@ -155,15 +155,83 @@ def read_csv(text):
     return out
 
 
+# --------------------------------------------------------------------------- #
+# Birthday calendars (.ics): Nextcloud's contact birthdays, Google, Outlook
+# --------------------------------------------------------------------------- #
+BIRTHDAY_WORDS = ("birthday", "bday", "b-day", "geburtstag", "anniversaire", "cumpleaños",
+                  "verjaardag", "compleanno", "aniversário", "födelsedag", "fødselsdag",
+                  "syntymäpäivä", "urodziny", "narozeniny")
+_NAME_PATTERNS = [
+    r"^(?:happy\s+)?(?:birthday|bday|b-day|geburtstag|anniversaire)\s*(?:of|von|de|:|-|–)\s*(.+)$",
+    r"^(.+?)['’]s\s+(?:birthday|bday|b-day)$",
+    r"^(.+?)\s*(?:-|–|:)?\s*(?:birthday|bday|b-day|geburtstag|anniversaire|cumpleaños|verjaardag|compleanno)$",
+]
+
+
+def _event_name(summary):
+    s = re.sub(r"[^\w\s'’,.\-–:()]", " ", summary or "")        # emoji such as 🎂
+    s = re.sub(r"\(\s*\*?\s*\d{4}\s*\)|\(\s*\)", " ", s)          # "(1985)", "()"
+    s = " ".join(s.split()).strip(" -–:,")
+    for pat in _NAME_PATTERNS:
+        m = re.match(pat, s, re.I)
+        if m:
+            return m.group(1).strip(" -–:,")
+    return s
+
+
+def read_ics(text):
+    """Birthdays from a calendar file. Takes events marked as birthdays by Nextcloud
+    (X-NEXTCLOUD-BC-FIELD-TYPE:BDAY), or yearly events with "birthday" in the title.
+    The year is only kept when the calendar says it is the birth year (Nextcloud's
+    X-NEXTCLOUD-BC-YEAR, or "(1985)" in the title): elsewhere it is when the event started."""
+    out, ev = [], None
+    for line in _unfold(text):
+        name, params, value = _split_prop(line)
+        if name == "BEGIN" and value.strip().upper() == "VEVENT":
+            ev = {}
+        elif name == "END" and value.strip().upper() == "VEVENT" and ev is not None:
+            out += _ics_event(ev)
+            ev = None
+        elif ev is not None and name:
+            ev.setdefault(name, _unescape(value).strip())
+    return out
+
+
+def _ics_event(ev):
+    summary = ev.get("SUMMARY", "")
+    kind = ev.get("X-NEXTCLOUD-BC-FIELD-TYPE", "").upper()
+    if kind and kind != "BDAY":
+        return []  # Nextcloud also lists anniversaries and dates of death
+    yearly = "FREQ=YEARLY" in ev.get("RRULE", "").upper()
+    if not kind and not (yearly and any(w in summary.casefold() for w in BIRTHDAY_WORDS)):
+        return []
+    start = re.match(r"(\d{4})(\d{2})(\d{2})", ev.get("DTSTART", "").replace("-", ""))
+    if not start:
+        return []
+    y, mo, da = (int(x) for x in start.groups())
+    year = None
+    if kind:
+        if ev.get("X-NEXTCLOUD-BC-UNKNOWN-YEAR", "0") != "1":
+            year = int(ev["X-NEXTCLOUD-BC-YEAR"]) if ev.get("X-NEXTCLOUD-BC-YEAR", "").isdigit() else y
+    else:
+        m = re.search(r"\(\s*\*?\s*(\d{4})\s*\)", summary)
+        year = int(m.group(1)) if m else None
+    date = read_date(f"{year:04d}-{mo:02d}-{da:02d}") if year else read_date(f"--{mo:02d}-{da:02d}")
+    name = _event_name(summary)
+    return [{"name": name, "nicknames": [], "date": date}] if name and date else []
+
+
 def read_contacts(text, filename=""):
-    """Contacts with a birthday from a .vcf or .csv file's text."""
+    """Contacts with a birthday from a .vcf, .csv or .ics file's text."""
     if len(text.encode("utf-8", "replace")) > MAX_BYTES:
         raise ValueError("That file is too big (5 MB at most)")
+    if "BEGIN:VCALENDAR" in text[:20000].upper() or filename.lower().endswith(".ics"):
+        return read_ics(text)
     if "BEGIN:VCARD" in text[:20000].upper() or filename.lower().endswith(".vcf"):
         return read_vcard(text)
     if filename.lower().endswith(".csv") or "," in text[:2000] or ";" in text[:2000]:
         return read_csv(text)
-    raise ValueError("That isn't a contacts file: use a .vcf (vCard) or .csv file")
+    raise ValueError("That isn't a contacts file: use a .vcf (vCard), .csv or .ics (calendar) file")
 
 
 # --------------------------------------------------------------------------- #

@@ -12,7 +12,7 @@
 
 <section class="card" id="import">
   <h2>Import from contacts</h2>
-  <p>Export your contacts as a <b>vCard (.vcf)</b> or <b>CSV</b> file, then choose it here. Paper Folk reads only names and birthdays, shows you who it matched, and saves nothing until you click <b>Save</b>. The file is not kept.</p>
+  <p>Export your contacts as a <b>vCard (.vcf)</b> or <b>CSV</b> file (or a birthday calendar as <b>.ics</b>), then choose it here. Paper Folk reads only names and birthdays, shows you who it matched, and saves nothing until you click <b>Save</b>. The file is not kept.</p>
   <details class="how">
     <summary>How to export your contacts</summary>
     <ul>
@@ -22,7 +22,7 @@
       <li><b>Outlook:</b> People → Manage contacts → <b>Export contacts</b> (CSV).</li>
     </ul>
   </details>
-  <p class="row"><input type="file" id="contacts-file" accept=".vcf,.vcard,.csv,text/vcard,text/csv"></p>
+  <p class="row"><input type="file" id="contacts-file" accept=".vcf,.vcard,.csv,.ics,text/vcard,text/csv,text/calendar"></p>
 
   <div id="review" hidden>
     <p id="review-summary" class="muted"></p>
@@ -34,6 +34,36 @@
       <button type="button" class="btn primary" id="review-save">{{ icon("check") }} Save ticked birthdays</button>
       <button type="button" class="btn" id="review-cancel">Cancel</button>
     </p>
+  </div>
+</section>
+
+<section class="card" id="sources">
+  <h2>From a contacts server or a birthday calendar</h2>
+  <p>Instead of a file, Paper Folk can read your contacts or a birthday calendar straight from a server, whenever you click <b>Check for new birthdays</b>. You see the same list as above, and nothing is saved until you click Save. Paper Folk only reads: it never changes your contacts or calendar.</p>
+  <div class="printers">
+    <form id="carddav" class="src" method="post" action="javascript:void 0">
+      <h3>Contacts server (CardDAV)</h3>
+      <p class="muted">Nextcloud, iCloud, Fastmail, Radicale, Baïkal, Synology and others. The server's address is enough: Paper Folk finds your address books. For iCloud use <code>https://contacts.icloud.com</code> and an app-specific password; for Nextcloud, <code>https://your-cloud/remote.php/dav</code> and an app password.</p>
+      <label>Address <input name="url" type="url" value="{{ src.carddav.url }}" placeholder="https://cloud.example.com/remote.php/dav" autocomplete="off"></label>
+      <label>User name <input name="user" value="{{ src.carddav.user }}" autocomplete="off"></label>
+      <label>Password <input name="password" type="password" placeholder="{{ src.carddav.password_masked or 'App password' }}" autocomplete="new-password"></label>
+      <label class="check"><input name="insecure" type="checkbox" {% if src.carddav.insecure %}checked{% endif %}> Allow a self-signed certificate</label>
+      <p class="row">
+        <button class="btn" type="submit">Save</button>
+        {% if src.carddav.ready %}<button class="btn primary" type="button" data-check="carddav">Check for new birthdays</button>
+        <button class="btn" type="button" data-clear>Remove</button>{% endif %}
+      </p>
+    </form>
+    <form id="ics" class="src" method="post" action="javascript:void 0">
+      <h3>Birthday calendar (.ics)</h3>
+      <p class="muted">A calendar's secret address, such as Nextcloud's <b>Contact birthdays</b> calendar (⋯ → Copy subscription link) or a Google Calendar's <b>Secret address in iCal format</b>. You can also choose a downloaded .ics file above.</p>
+      <label>Secret address <input name="url" type="url" placeholder="{{ src.ics.url_masked or 'https://…/basic.ics' }}" autocomplete="off"></label>
+      <p class="row">
+        <button class="btn" type="submit">Save</button>
+        {% if src.ics.ready %}<button class="btn primary" type="button" data-check="ics">Check for new birthdays</button>
+        <button class="btn" type="button" data-clear>Remove</button>{% endif %}
+      </p>
+    </form>
   </div>
 </section>
 
