@@ -14,12 +14,12 @@
         <span class="frame card-frame" data-w="{{ fw }}" style="aspect-ratio: {{ fw }} / {{ fh }}">
           <iframe src="/decks/{{ d.id }}/card/{{ d.cover }}" style="width: {{ fw }}px; height: {{ fh }}px" title="{{ d.name }}" loading="lazy" tabindex="-1"></iframe>
         </span>
-        <span class="label">{{ d.name }}<small>{% if trumps %}Family Trumps · {{ d.cards }} cards{% elif d.kind == 'pairs' %}Pairs · {{ d.cards // 2 }} pairs{% else %}{{ sizes[d.size] }}{% endif %} · {{ 'ready' if d.generated else 'not made yet' }}</small></span>
+        <span class="label">{{ d.name }}<small>{% if trumps %}Trump Cards · {{ d.cards }} cards{% elif d.kind == 'pairs' %}Pairs · {{ d.cards // 2 }} pairs{% else %}{{ sizes[d.size] }}{% endif %} · {{ 'ready' if d.generated else 'not made yet' }}</small></span>
       </a></li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted">No decks yet. Make a 52-card pack with your family on it, a Family Trumps game or Pairs.</p>
+    <p class="muted">No decks yet. Make a 52-card pack with your family on it, a Trump Cards game or Pairs.</p>
     {% endif %}
   </div>
   <aside class="cal-side">
@@ -28,7 +28,7 @@
       <fieldset class="modes">
         <legend>Kind</legend>
         <label class="check"><input type="radio" name="kind" value="playing" checked> <span>Playing cards <small>52 cards and two jokers, a photo on each.</small></span></label>
-        <label class="check"><input type="radio" name="kind" value="trumps"> <span>Family Trumps <small>A card game of stats: whose Snack Radar is best? 12 to 60 cards.</small></span></label>
+        <label class="check"><input type="radio" name="kind" value="trumps"> <span>Trump Cards <small>A card game of stats, for family or colleagues: whose Snack Radar is best? 12 to 60 cards.</small></span></label>
         <label class="check"><input type="radio" name="kind" value="pairs"> <span>Pairs <small>The matching game: find each person then and now. 6 to 30 pairs.</small></span></label>
       </fieldset>
       <label>Name <input name="name" maxlength="60" required placeholder="e.g. The Smith Family"></label>

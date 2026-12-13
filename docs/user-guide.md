@@ -95,4 +95,4 @@ Changed your mind after finalising? Edit any month; the calendar is un-finalised
 
 ## Next: cards
 
-The same people can go on a deck of photo playing cards, or into a Family Trumps card game. See the [cards guide](cards-guide.md).
+The same people can go on a deck of photo playing cards, or into a Trump Cards game. See the [cards guide](cards-guide.md).

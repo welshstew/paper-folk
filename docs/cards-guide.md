@@ -1,20 +1,20 @@
-# Cards: playing cards, Family Trumps and Pairs
+# Cards: playing cards, Trump Cards and Pairs
 
 Paper Folk makes three kinds of card deck from the people in your Immich library:
 
 - **Playing cards:** a 52-card pack with two jokers and a photo on every card (or only on the aces, picture cards and jokers).
-- **Family Trumps:** a card game of stats. Everyone gets a card with silly categories such as *Snack Radar* or *Dishwasher Avoider*. The app balances the numbers so every card has a chance.
+- **Trump Cards:** a card game of stats, for your family or your colleagues. Everyone gets a card with silly categories such as *Snack Radar*, *Dishwasher Avoider* or *Reply-All Rage*. The app balances the numbers so every card has a chance.
 - **Pairs:** the matching game. Turn two cards over to find each person, then and now.
 
 Print them at home on card stock, or send them to an online card printer.
 
 > The people in these pictures are fictional and AI-generated. See the note in the [user guide](user-guide.md).
 
-![The Cards page with a playing-card deck and a Family Trumps deck](images/cards.jpg)
+![The Cards page with a playing-card deck and a Trump Cards deck](images/cards.jpg)
 
 ## Make a deck
 
-1. Open **Cards** and, under **New deck**, choose **Playing cards**, **Family Trumps** or **Pairs**. Give the deck a name: it goes on the card backs, so "The Smith Family" or "Office Trumps" both work.
+1. Open **Cards** and, under **New deck**, choose **Playing cards**, **Trump Cards** or **Pairs**. Give the deck a name: it goes on the card backs, so "The Smith Family" or "Office Trumps" both work.
 2. Under **People**, tick who goes in the deck, or click **+ group** to tick a whole group from the People page.
 3. Click **Make deck**. The app picks photos of each person, favourites and solo photos first, with a different photo on every card.
 
@@ -28,9 +28,9 @@ Change people later, then click **Update deck**. Cards you pinned keep their pho
 - **Click a card** to choose who is on it, step to the **Next photo**, pick another photo (each photo shows which card already uses it), **Pin** it, or **Move & zoom** onto a face.
 - **Card options:** poker or bridge size; a photo on every card or only on the picture cards; names on the cards; a patterned back in your colour, or a photo back (click the back card to choose the photo).
 
-## Family Trumps
+## Trump Cards
 
-![A Family Trumps deck: cards with stats, a bar under each for how often it wins](images/trumps.jpg)
+![A Trump Cards deck: cards with stats, a bar under each for how often it wins](images/trumps.jpg)
 
 ![A title card and three player cards](images/trumps-cards.jpg)
 

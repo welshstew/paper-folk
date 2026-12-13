@@ -79,7 +79,7 @@ class DeckStore:
         if not name:
             raise ValueError("Give the deck a name")
         if kind not in ("playing", "trumps", "pairs"):
-            raise ValueError("A deck is playing cards, Family Trumps or Pairs")
+            raise ValueError("A deck is playing cards, Trump Cards or Pairs")
         deck_id = uuid.uuid4().hex[:12]
         if kind == "trumps":
             from .trumps import default_trumps
@@ -530,7 +530,7 @@ class DeckMixin:
         if layout not in ("home", "printer", "leaflet", "images", "csv"):
             raise ValueError("Layout must be home, printer, images, leaflet or csv")
         if layout in ("leaflet", "csv") and d["kind"] != "trumps":
-            raise ValueError("Only Family Trumps decks have a rules leaflet and stats")
+            raise ValueError("Only Trump Cards decks have a rules leaflet and stats")
         if layout == "home":
             if paper not in PAPERS:
                 raise ValueError("Paper must be a4 or letter")

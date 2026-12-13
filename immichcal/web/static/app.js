@@ -1319,7 +1319,7 @@
     void common;
   };
 
-  /* ---------------------------------------------------------------- Family Trumps */
+  /* ---------------------------------------------------------------- Trump Cards */
   Pages.trumps = function (V) {
     const base = `/api/decks/${V.id}`;
     const bust = (url) => `${url}?t=${Date.now()}`;

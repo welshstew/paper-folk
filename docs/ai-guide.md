@@ -47,11 +47,11 @@ Even with an original prompt, results can drift towards a famous look. In our te
 
 ## Cards
 
-Playing cards, Family Trumps, Pairs and birthday cards can use AI too, once a provider is switched on in Settings.
+Playing cards, Trump Cards, Pairs and birthday cards can use AI too, once a provider is switched on in Settings.
 
 - **One card:** click the card, open **AI look**, choose a style or write your own prompt, and click **Make AI version**. The card shows the first new version straight away; click **Original** or another version to change it.
 - **Every card:** **AI look for every card** in the side panel gives every card with a photo the same style. You're told how many photos go to which service, and roughly what it costs, before anything is sent.
-- **Styles:** for Family Trumps, Comic-book action, Trading-card shine, Superhero, Sports star and Film poster; for playing cards, Royal portrait, Jester and Vintage engraving; for Pairs, Cartoon, Storybook, Pop art and Pencil sketch; for birthday cards, Superhero, Pirate, Party, Oil painting and Cartoon.
+- **Styles:** for Trump Cards, Comic-book action, Trading-card shine, Superhero, Sports star and Film poster; for playing cards, Royal portrait, Jester and Vintage engraving; for Pairs, Cartoon, Storybook, Pop art and Pencil sketch; for birthday cards, Superhero, Pirate, Party, Oil painting and Cartoon.
 - **Pairs:** click a photo card to give it a look. Name cards have no photo, so they keep their plain style. For a harder game, give only one card of each pair a look.
 - **Birthday cards:** click a photo on the card (or the inside photo) and open **AI look**, or use **AI look for every photo** in the side panel.
 - **The back:** choose a back photo first (click the back card), then give it a look such as **Art-deco pattern**, for example from a photo of the dog.

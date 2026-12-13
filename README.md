@@ -2,7 +2,7 @@
 
 # Paper Folk
 
-Paper Folk turns the people in your [Immich](https://immich.app) library into things you can print: a family birthday calendar, photo playing cards, a Family Trumps card game, a Pairs matching game and more. It's a small web app you run on Unraid (or anywhere with Docker).
+Paper Folk turns the people in your [Immich](https://immich.app) library into things you can print: a family birthday calendar, photo playing cards, a Trump Cards game, a Pairs matching game and more. It's a small web app you run on Unraid (or anywhere with Docker).
 
 **The birthday calendar:**
 
@@ -27,7 +27,7 @@ The app is **read-only**: it never changes anything in Immich.
 
 **Photos in Google Photos, or no photo server yet?** See [Coming from Google Photos](docs/google-photos.md): copy them into Immich once and the calendar works from there.
 
-**Cards:** a 52-card photo deck, a Family Trumps game with balanced stats, or a Pairs matching game, printed at home or by a card printer; see the [cards guide](docs/cards-guide.md).
+**Cards:** a 52-card photo deck, a Trump Cards game with balanced stats, or a Pairs matching game, printed at home or by a card printer; see the [cards guide](docs/cards-guide.md).
 
 **New here? Read the [step-by-step user guide](docs/user-guide.md)** (with screenshots), also on the docs site: **https://welshstew.github.io/paper-folk/**
 

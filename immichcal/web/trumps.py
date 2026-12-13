@@ -1,4 +1,4 @@
-"""Family Trumps decks: cards for people, balanced stats, previews and exports.
+"""Trump Cards decks: cards for people, balanced stats, previews and exports.
 
 Stored in the same /config/decks/<id>.json files as playing-card decks, with kind
 "trumps":
@@ -189,7 +189,7 @@ class TrumpsMixin:
     def _trumps(self, deck_id):
         d = self.decks.load(deck_id)
         if d.get("kind") != "trumps":
-            raise ValueError("That deck isn't a Family Trumps deck")
+            raise ValueError("That deck isn't a Trump Cards deck")
         return d
 
     # -------------------------------------------------------------- generate
