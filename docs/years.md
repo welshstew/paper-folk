@@ -12,6 +12,8 @@ A poster of one person with a photo for every year of their life, each labelled 
 2. Click **Make poster**. For each age the app looks at the photos of them taken between that birthday and the next: photos of them alone first, then favourites.
 3. Click a year to change it: pick another photo **from that year**, step to the **Next photo**, **Pin** it, or **Move & zoom** so the faces line up from tile to tile. **No photo for this year** clears it.
 
+**Faces framed for you:** each photo is zoomed and moved so their face is in the middle of its tile and about the same size every year, using the faces Immich found. This needs the `face.read` permission on your Immich API key. Without it the page says so, and the photos are simply centred. A photo you move or zoom by hand stays as you left it; **Frame the faces again** reframes the rest (for example after adding the permission, or naming the person on more photos in Immich).
+
 ![Choosing photos year by year](images/years.jpg)
 
 **Photo dates:** the app goes by the date each photo was taken. A scanned old photo carries the date it was scanned unless someone fixed the date in Immich (open the photo in Immich, then Info → the date). Fix the dates of old childhood photos first, then click **Update**.

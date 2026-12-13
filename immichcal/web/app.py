@@ -595,6 +595,11 @@ def create_app(service: Service | None = None) -> FastAPI:
         job, started = svc.start_years_generate(pid, fresh=bool(body and body.fresh))
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
 
+    @app.post("/api/years/{pid}/faces")
+    def years_faces(pid: str):
+        job, started = svc.start_years_faces(pid)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
     @app.get("/api/years/{pid}/ages/{age}/candidates")
     def years_candidates(pid: str, age: int):
         return svc.years_candidates(pid, age)

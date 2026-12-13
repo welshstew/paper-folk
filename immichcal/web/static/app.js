@@ -1783,6 +1783,13 @@
     if (fresh) fresh.addEventListener("click", (e) => {
       if (window.confirm("Other photos for every year? Photos you chose or framed stay.")) run(e.currentTarget, true);
     });
+    const faces = $("#faces");
+    if (faces) faces.addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      const { data } = await api("POST", `${base}/faces`);
+      const job = await follow(data, box);
+      toast(`Framed ${job.result.framed} of ${job.result.photos} photos on the face. Photos you moved by hand stay as they are.`);
+      location.reload();
+    }));
     if (V.job && V.job.kind === "years") busy($("#generate"), async () => { await follow(V.job, box); location.reload(); });
 
     $$("[data-export]").forEach((b) => b.addEventListener("click", () => busy(b, async () => {
