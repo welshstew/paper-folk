@@ -1,4 +1,7 @@
-"""Read-only Immich API client (standard library only): Paper Folk's Immich source."""
+"""Immich API client (standard library only): Paper Folk's Immich source.
+
+It only reads, except set_birthday(), used only when "Also save birthdays in Immich" is
+switched on in Settings (off by default; needs the person.update permission)."""
 
 import http.client
 import json
@@ -18,7 +21,7 @@ __all__ = ["AuthError", "Immich", "ImmichError", "UnreachableError"]
 class Immich(Source):
     kind = "immich"
     label = "Immich"
-    features = frozenset({"faces", "favourites", "albums", "hidden", "birthdays", "random"})
+    features = frozenset({"faces", "favourites", "albums", "hidden", "birthdays", "random", "save_birthdays"})
 
     def __init__(self, url, key, insecure=False, timeout=60):
         url = url.rstrip("/")
@@ -91,6 +94,10 @@ class Immich(Source):
 
     def face(self, person_id):
         return self._req("GET", f"/people/{person_id}/thumbnail", raw=True)
+
+    def set_birthday(self, person_id, date):
+        """Set a person's date of birth in Immich (needs the person.update permission)."""
+        self._req("PUT", f"/people/{person_id}", {"birthDate": date})
 
     def faces(self, asset_id):
         """The faces Immich found in a photo, with boxes and people. Needs face.read."""

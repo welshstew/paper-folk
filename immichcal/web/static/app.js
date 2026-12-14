@@ -162,6 +162,7 @@
       immich_url: form.immich_url.disabled ? null : form.immich_url.value.trim(),
       api_key: !form.api_key || form.api_key.disabled ? null : form.api_key.value.trim() || null,
       insecure: form.insecure ? form.insecure.checked : null,
+      write_birthdays: form.write_birthdays ? form.write_birthdays.checked : null,
     });
     const show = (text, ok) => {
       out.hidden = false;
@@ -1634,9 +1635,24 @@
   Pages.birthdays = function () {
     const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const save = async (items, msg) => {
-      await api("PUT", "/api/birthdays", { items });
-      toast(msg);
-      setTimeout(() => location.reload(), 600);
+      const { data } = await api("PUT", "/api/birthdays", { items });
+      const im = data.immich;  // set when "Also save birthdays in Immich" is on
+      let wait = 600;
+      if (im && im.error) {
+        toast(msg);
+        toast(im.error, "error");
+        wait = 6000;
+      } else if (im && (im.written || im.no_year)) {
+        const parts = [];
+        const n = (k, one) => (k === 1 ? `1 ${one}` : `${k} ${one}s`);
+        if (im.written) parts.push(`${n(im.written, "date")} also saved in Immich`);
+        if (im.no_year) parts.push(`${n(im.no_year, "date")} without a year kept in Paper Folk only`);
+        toast(`${msg}. ${parts.join("; ")}.`);
+        wait = 2500;
+      } else {
+        toast(msg);
+      }
+      setTimeout(() => location.reload(), wait);
     };
 
     /* Set one birthday by hand */

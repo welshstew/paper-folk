@@ -41,5 +41,5 @@ def _delegate(name):
 
 
 for _name in ("check", "person_link", "face", "faces", "search", "count", "random", "preview",
-              "fullsize", "thumbnail", "albums", "album_assets"):
+              "fullsize", "thumbnail", "albums", "album_assets", "set_birthday"):
     setattr(WithBirthdays, _name, _delegate(_name))

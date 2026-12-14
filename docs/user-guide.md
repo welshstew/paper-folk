@@ -34,7 +34,7 @@ The **People** page lists everyone you've named in Immich, with their face and d
 
 ### Birthdays
 
-Click **Birthdays** on the People page to set birthdays in Paper Folk instead of Immich. They stay in Paper Folk and Immich is not changed. A birthday set here is used instead of the one in Immich, and the list says where each date came from. **Use Immich's** goes back to the Immich date.
+Click **Birthdays** on the People page to set birthdays in Paper Folk instead of Immich. They stay in Paper Folk and Immich is not changed, unless you tick **Settings → Also save birthdays in Immich** (the API key then also needs the `person.update` permission): then each birthday you save with a year is set in Immich too. A birthday set here is used instead of the one in Immich, and the list says where each date came from. **Use Immich's** goes back to the Immich date.
 
 - **Set one by hand:** click the pencil next to a person. Leave the year empty if you don't know it.
 - **Import from your phone's contacts:** export them as a vCard (.vcf) or CSV file (the page says how for iPhone, Android, Google Contacts and Outlook), then choose the file. Paper Folk reads only names and birthdays, and matches them to the people in Immich:

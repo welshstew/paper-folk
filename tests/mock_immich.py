@@ -75,9 +75,11 @@ def _asset(key, people, favourite, colour, taken="2020-06-01"):
 
 
 class World:
-    def __init__(self, key=API_KEY, people_page_cap=3, legacy_album_assets=False, face_read=True, team=False):
+    def __init__(self, key=API_KEY, people_page_cap=3, legacy_album_assets=False, face_read=True, team=False,
+                 person_update=True):
         self.key = key
         self.face_read = face_read  # False: GET /faces answers 403, like a key without face.read
+        self.person_update = person_update  # False: PUT /people/{id} answers 403
         self.people_page_cap = people_page_cap
         self.legacy_album_assets = legacy_album_assets
         self.requests = []
@@ -264,7 +266,7 @@ def make_handler(world: World):
                 return self._send(401, {"message": "Invalid API key", "error": "Unauthorized",
                                         "statusCode": 401})
             body = {}
-            if method == "POST":
+            if method in ("POST", "PUT"):
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(n) or b"{}")
             parts = path.strip("/").split("/")[1:]  # drop "api"
@@ -289,6 +291,18 @@ def make_handler(world: World):
                 if key in world.portraits:
                     return self._send(200, world.real_jpeg(world.portraits[key], (250, 250), True), "image/jpeg")
                 return self._send(200, world.jpeg(p["_colour"], (250, 250)), "image/jpeg")
+            if method == "PUT" and len(parts) == 2 and parts[0] == "people":
+                if not world.person_update:
+                    return self._send(403, {"message": "Missing required permission: person.update",
+                                            "error": "Forbidden", "statusCode": 403})
+                p = world.person_by_id.get(parts[1])
+                if not p:
+                    return self._send(400, {"message": "Not found or no person.update access"})
+                with world.lock:
+                    for k in ("birthDate", "name", "isHidden"):
+                        if k in body:
+                            p[k] = body[k]
+                return self._send(200, world.public(p))
             if method == "POST" and parts == ["search", "metadata"]:
                 items = world.search(body)
                 size, page = int(body.get("size", 250)), int(body.get("page", 1))
