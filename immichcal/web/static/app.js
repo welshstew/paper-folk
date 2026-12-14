@@ -157,10 +157,11 @@
   Pages.settings = function () {
     aiProviders();
     const form = $("#settings"), out = $("#result");
+    // A photo folder has a path only: no key, no certificate box.
     const values = () => ({
       immich_url: form.immich_url.disabled ? null : form.immich_url.value.trim(),
-      api_key: form.api_key.disabled ? null : form.api_key.value.trim() || null,
-      insecure: form.insecure.checked,
+      api_key: !form.api_key || form.api_key.disabled ? null : form.api_key.value.trim() || null,
+      insecure: form.insecure ? form.insecure.checked : null,
     });
     const show = (text, ok) => {
       out.hidden = false;
@@ -178,7 +179,7 @@
         e.target.textContent = "Testing…";
         try {
           const { data } = await api("POST", "/api/settings/test", values());
-          show(`Connected to ${data.server} as ${data.user}. ${data.named_people} named people found.`, true);
+          show(data.message || `Connected to ${data.server} as ${data.user}. ${data.named_people} named people found.`, true);
         } catch (err) {
           show(`✗ ${err.message}`, false);
         }
@@ -188,8 +189,10 @@
       e.preventDefault();
       busy($("button[type=submit]", form), async () => {
         const { data } = await api("POST", "/api/settings", values());
-        form.api_key.value = "";
-        form.api_key.placeholder = data.api_key_masked || form.api_key.placeholder;
+        if (form.api_key) {
+          form.api_key.value = "";
+          form.api_key.placeholder = data.api_key_masked || form.api_key.placeholder;
+        }
         show("Saved.", true);
         toast("Settings saved");
       });

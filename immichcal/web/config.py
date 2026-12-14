@@ -94,6 +94,10 @@ class SettingsStore:
         "immich": {"label": "Immich", "url_env": "IMMICH_URL", "key_env": "IMMICH_API_KEY"},
         "photoprism": {"label": "PhotoPrism", "url_env": "PHOTOPRISM_URL",
                        "key_env": "PHOTOPRISM_APP_PASSWORD"},
+        # A folder has a path instead of an address, and no key. "phrase" is how pages
+        # name it in a sentence ("photos from your photo folder").
+        "folder": {"label": "Folder of photos", "phrase": "your photo folder", "url_env": "PHOTO_FOLDER",
+                   "key_env": None, "default_url": "/photos"},
     }
 
     def source_kind(self, saved=None):
@@ -114,14 +118,17 @@ class SettingsStore:
         s = self._saved()
         kind = self.source_kind(s)
         meta, c = self.SOURCES[kind], self._conn(s, kind)
-        url_env, key_env = self.env.get(meta["url_env"]), self.env.get(meta["key_env"])
+        url_env = self.env.get(meta["url_env"])
+        key_env = self.env.get(meta["key_env"]) if meta["key_env"] else None
         return {
             "source": kind,
             "source_label": meta["label"],
+            "source_phrase": meta.get("phrase", meta["label"]),
+            "needs_key": bool(meta["key_env"]),
             "source_from_env": bool(self.env.get("PHOTO_SOURCE")),
             "url_env": meta["url_env"],
             "key_env": meta["key_env"],
-            "immich_url": url_env or c["url"],
+            "immich_url": url_env or c["url"] or meta.get("default_url", ""),
             "api_key": key_env or c["key"],
             "insecure": c["insecure"],
             "url_from_env": bool(url_env),
@@ -253,7 +260,10 @@ class SettingsStore:
             c = s if kind == "immich" else s.setdefault("sources", {}).setdefault(kind, {})
             names = ("immich_url", "api_key", "insecure") if kind == "immich" else ("url", "key", "insecure")
             if immich_url is not None:
-                c[names[0]] = immich_url.strip()
+                url = immich_url.strip()
+                if kind == "folder" and url and not url.startswith("/"):
+                    raise ValueError("The photo folder must be a full path, such as /photos")
+                c[names[0]] = url
             # A blank or masked key from the form means "keep the current key".
             if api_key and "•" not in api_key:
                 c[names[1]] = api_key.strip()

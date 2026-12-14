@@ -17,7 +17,7 @@
   <p>They can't go on the calendar without a birthday. <a href="/birthdays">Set their birthdays in Paper Folk</a> (by hand or from your phone's contacts){% if src_kind == 'immich' %}, or click a name to set it in Immich and reload this page{% endif %}. Hide anyone who will never have one.</p>
   <ul class="missing-list">
   {% for p in missing %}
-    <li data-id="{{ p.id }}"><a href="{{ p.immich_link }}" target="_blank" rel="noopener"><img src="{{ p.face_url }}" alt="" loading="lazy">{{ p.name }} ↗</a><button type="button" class="mini" data-dismiss="1" title="Hide {{ p.name }}" aria-label="Hide {{ p.name }}">{{ icon("x") }}</button></li>
+    <li data-id="{{ p.id }}">{% if p.immich_link %}<a href="{{ p.immich_link }}" target="_blank" rel="noopener"><img src="{{ p.face_url }}" alt="" loading="lazy">{{ p.name }} ↗</a>{% else %}<span class="who"><img src="{{ p.face_url }}" alt="" loading="lazy">{{ p.name }}</span>{% endif %}<button type="button" class="mini" data-dismiss="1" title="Hide {{ p.name }}" aria-label="Hide {{ p.name }}">{{ icon("x") }}</button></li>
   {% endfor %}
   </ul>
   {% if missing|length > 1 %}<p class="bulk"><button type="button" class="btn small" data-dismiss-all="1">{{ icon("x") }} Hide all {{ missing|length }}</button></p>{% endif %}
@@ -79,7 +79,7 @@
   <summary>{{ dismissed|length }} hidden {{ 'person' if dismissed|length == 1 else 'people' }} without a date of birth</summary>
   <ul class="missing-list">
   {% for p in dismissed %}
-    <li data-id="{{ p.id }}"><a href="{{ p.immich_link }}" target="_blank" rel="noopener"><img src="{{ p.face_url }}" alt="" loading="lazy">{{ p.name }} ↗</a><button type="button" class="mini" data-dismiss="0">Show again</button></li>
+    <li data-id="{{ p.id }}">{% if p.immich_link %}<a href="{{ p.immich_link }}" target="_blank" rel="noopener"><img src="{{ p.face_url }}" alt="" loading="lazy">{{ p.name }} ↗</a>{% else %}<span class="who"><img src="{{ p.face_url }}" alt="" loading="lazy">{{ p.name }}</span>{% endif %}<button type="button" class="mini" data-dismiss="0">Show again</button></li>
   {% endfor %}
   </ul>
   {% if dismissed|length > 1 %}<p class="bulk"><button type="button" class="btn small" data-dismiss-all="0">Show all {{ dismissed|length }} again</button></p>{% endif %}

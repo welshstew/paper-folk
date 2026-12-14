@@ -126,17 +126,27 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
         url = (url or "").strip() or s["immich_url"]
         key = key if key and "•" not in key else s["api_key"]
         insecure = s["insecure"] if insecure is None else insecure
-        if not url or not key:
+        if not url or (s["needs_key"] and not key):
             raise NotConfigured(f"Set your {s['source_label']} address and key in Settings first.")
-        src = make_source(s["source"], url, key, insecure=insecure, timeout=self.timeout)
+        src = make_source(s["source"], url, key, insecure=insecure, timeout=self.timeout,
+                          data_dir=os.path.join(self.paths.config, "sources"))
         return WithBirthdays(src, self.birthdays.load())
 
     def test_connection(self, url=None, key=None, insecure=None):
         api = self.api(url, key, insecure)
         user = api.check()
         people = [p for p in api.people() if (p.get("name") or "").strip()]
-        return {"ok": True, "user": user.get("name") or user.get("email"),
-                "named_people": len(people), "server": api.web_base}
+        out = {"ok": True, "user": user.get("name") or user.get("email"),
+               "named_people": len(people), "server": api.web_base}
+        if "photos" in user:  # a folder: say what Paper Folk read in it
+            msg = f"Read {user['photos']} photos in {user['folder']}: {len(people)} named people found."
+            if user.get("unreadable"):
+                msg += (f" {user['unreadable']} HEIC or RAW files were skipped: Paper Folk reads JPEG, "
+                        "PNG, TIFF and WebP.")
+            if user.get("scanning"):
+                msg += " Still reading the folder: test again in a minute for the full count."
+            out["message"] = msg
+        return out
 
     # ------------------------------------------------------------------ people
     def people_overview(self, year):

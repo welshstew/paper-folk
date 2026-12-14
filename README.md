@@ -141,7 +141,18 @@ Paper Folk can read people and photos from [PhotoPrism](https://www.photoprism.a
 - **Birthdays:** PhotoPrism has no birthday field, so set them on Paper Folk's **Birthdays** page: by hand, from your phone's contacts, from a contacts server (CardDAV) or from a birthday calendar.
 - Favourites, albums, face boxes (for "Frame the faces") and the photo dates all come from PhotoPrism. For print, Paper Folk downloads the original when it is a JPEG or PNG, and otherwise PhotoPrism's largest rendition.
 
-Immich and PhotoPrism each keep their own address and key, so you can switch back. Calendars and decks made from one source keep that source's photo ids, so they won't find their photos after a switch; make them again from the new source.
+### Using a folder of photos
+
+If you organise photos with **digiKam, Lightroom Classic, Picasa, Mylio, ACDSee or Windows Photo Gallery**, Paper Folk can read the folder itself. Mount it into the container read-only (`-v /mnt/user/photos:/photos:ro`), then choose **Photo source → Folder of photos** on the Settings page (or set `PHOTO_SOURCE=folder` and `PHOTO_FOLDER=/photos`).
+
+- **People** come from the face names those programs save as XMP: in the photo, or in a sidecar beside it (`photo.jpg.xmp` or `photo.xmp`). Paper Folk reads MWG face regions (Lightroom, digiKam, Picasa, Mylio), Microsoft face regions (Windows Photo Gallery) and "person shown" names (IPTC PersonInImage). In digiKam, tick *Settings → Metadata → Write face tags to the file* (or sidecars); in Lightroom Classic, *Metadata → Save Metadata to File*.
+- **Favourites** are photos with 4 or 5 stars. **Albums** are sub-folders: a sub-folder called `Calendar 2027 - March` supplies March's photos.
+- **Dates** come from the XMP or EXIF date taken, or else the file's date.
+- **Birthdays:** set them on Paper Folk's **Birthdays** page.
+- Paper Folk reads JPEG, PNG, TIFF and WebP. HEIC and RAW files are skipped (their JPEG copies are read, if you keep them).
+- Paper Folk **never changes the folder**. It keeps an index in `/config/sources/folder/` and reads only new and changed files again: every 10 minutes when in use, and when you click **Read the folder** in Settings. The first read of a big library takes a few minutes.
+
+Immich, PhotoPrism and the folder each keep their own settings, so you can switch back. Calendars and decks made from one source keep that source's photo ids, so they won't find their photos after a switch; make them again from the new source.
 
 ## 3. Install with Docker Compose / Podman
 
@@ -217,9 +228,10 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 |---|---|---|
 | `IMMICH_URL` | *(none)* | Immich address. Overrides the Settings page. |
 | `IMMICH_API_KEY` | *(none)* | Immich API key. Overrides the Settings page. Never logged. |
-| `PHOTO_SOURCE` | `immich` | `immich` or `photoprism`. Overrides the Settings page. |
+| `PHOTO_SOURCE` | `immich` | `immich`, `photoprism` or `folder`. Overrides the Settings page. |
 | `PHOTOPRISM_URL` | *(none)* | PhotoPrism address, when the source is PhotoPrism. |
 | `PHOTOPRISM_APP_PASSWORD` | *(none)* | A PhotoPrism app password. Never logged. |
+| `PHOTO_FOLDER` | `/photos` | The photo folder inside the container, when the source is a folder. |
 | `PORT` | `8080` | Port the web app listens on inside the container. |
 | `PUID` / `PGID` | `99` / `100` | User and group the app runs as (Unraid's `nobody:users`). The container starts as root only to fix the ownership of `/config` and `/output`, then drops to this user. |
 | `TZ` | `Europe/London` | Time zone, used for export timestamps. |
@@ -278,7 +290,7 @@ The end-to-end script starts the mock, runs the image, generates and exports, an
 | `immichcal/web/` | FastAPI app, background jobs, pages, exports |
 | `tests/mock_immich.py` | Fake Immich (v3 API shapes) used by the tests |
 
-**Test family and demo Immich:** `tools/testdata/generate_family.py` makes the fictional family's photos with Gemini (key `GEMINI_API_KEY` in `.env`; the photos are already committed, so you only need it to change them). `podman compose -f demo/immich/compose.yml up -d` then `python tools/testdata/seed_immich.py` gives a real Immich v3.3.5 on `http://localhost:2284` full of them, with faces found by Immich itself and names and birthdays set. `python tools/docs/screenshots.py` refreshes the guide's screenshots from a running app. For PhotoPrism: `podman compose -f demo/photoprism/compose.yml up -d` then `python tools/testdata/seed_photoprism.py` gives a PhotoPrism on `http://localhost:2343` with the same photos, its own face detection, the faces named from `faces.json`, and an app password for Paper Folk; `tests/mock_photoprism.py` is the mock the tests use.
+**Test family and demo Immich:** `tools/testdata/generate_family.py` makes the fictional family's photos with Gemini (key `GEMINI_API_KEY` in `.env`; the photos are already committed, so you only need it to change them). `podman compose -f demo/immich/compose.yml up -d` then `python tools/testdata/seed_immich.py` gives a real Immich v3.3.5 on `http://localhost:2284` full of them, with faces found by Immich itself and names and birthdays set. `python tools/docs/screenshots.py` refreshes the guide's screenshots from a running app. For PhotoPrism: `podman compose -f demo/photoprism/compose.yml up -d` then `python tools/testdata/seed_photoprism.py` gives a PhotoPrism on `http://localhost:2343` with the same photos, its own face detection, the faces named from `faces.json`, and an app password for Paper Folk; `tests/mock_photoprism.py` is the mock the tests use. For the folder source, `python tools/testdata/make_photo_folder.py /some/empty/folder` makes the family's photos with XMP face regions, ratings and dates, written three ways (Lightroom-style sidecar, digiKam-style sidecar, embedded).
 
 **CI:** `.gitea/workflows/ci.yml` runs the tests and builds the image on every push to the Gitea repo; pushes to `main` are then **deployed on tower** ([`deploy/tower.sh`](deploy/tower.sh)): it replaces the `paper-folk` container (port 8095, `/mnt/user/appdata/paper-folk`), finds the running Immich server container and connects to it (by name on its custom network, or through its published port on the default bridge), waits for the healthcheck and runs the app's Immich connection test. The Immich key comes from the repository secret `IMMICH_API_KEY` (*Settings → Actions → Secrets*). `.github/workflows/publish.yml` publishes the multi-arch image to GHCR when a `v*.*.*` tag is pushed (`:1.2.3`, `:1.2`, `:1`, `:latest`), or `:edge` when run by hand.
 
