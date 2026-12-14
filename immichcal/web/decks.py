@@ -334,7 +334,7 @@ class DeckMixin:
                 raise ValueError("This card has nobody on it yet. Make the deck first")
             pool = self._person_pool(self.api(), pid, random.Random(d["options"]["seed"]))
             if not pool:
-                raise ValueError("No photos of this person in Immich")
+                raise ValueError("No photos of this person in your photo library")
             used = {x.get("asset") for k, x in d["cards"].items() if k != cid}
             start = pool.index(c["asset"]) + 1 if c.get("asset") in pool else 0
             ring = pool[start:] + pool[:start]
@@ -382,7 +382,7 @@ class DeckMixin:
             if pid not in d["snapshot"]:
                 p = next((p for p in api.people() if p["id"] == pid), None)
                 if not p or not (p.get("name") or "").strip():
-                    raise KeyError("No such person in Immich")
+                    raise KeyError("No such person in your photo library")
                 d["snapshot"][pid] = {"name": p["name"].strip(), "updated": p.get("updatedAt")}
             if pick_photo:
                 pool = self._person_pool(api, pid, random.Random(d["options"]["seed"]))
@@ -423,7 +423,7 @@ class DeckMixin:
                 for c in d["cards"].values():
                     if not c.get("chosen"):
                         c["pinned"] = False
-            job.update("Reading people from Immich…")
+            job.update("Reading people…")
             known = {p["id"]: p for p in api.people() if (p.get("name") or "").strip()}
             wanted = [p for p in d["people"] if p in known]
             rules = d["rules"]

@@ -17,6 +17,8 @@ Open the app (for example `http://tower:8080`) and go to **Settings**.
 3. Click **Test connection**. You should see *Connected … as <your name>* and how many named people were found.
 4. Click **Save**. The key is stored on the server and only ever shown masked.
 
+**Using PhotoPrism instead:** choose **Photo source → PhotoPrism** at the top of Settings. Enter the address you open PhotoPrism at (such as `http://192.168.1.20:2342`) and an **app password** from PhotoPrism (*Settings → Account → Apps and Devices → Add*, scope `*`). People are the faces you have named in PhotoPrism. PhotoPrism has no birthdays, so set them on the [Birthdays](#birthdays) page. Each source keeps its own settings, so you can switch back to Immich. Calendars and decks made from one source don't find their photos in the other.
+
 ## 2. Choose who goes on the calendar
 
 The **People** page lists everyone you've named in Immich, with their face and date of birth. People you've hidden in Immich are left out everywhere in the app.

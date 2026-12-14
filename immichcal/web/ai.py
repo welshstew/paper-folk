@@ -198,7 +198,7 @@ class AIMixin:
                 src = self._cached_or_fetch(f"print{SOURCE_PX}", ImageCache.key(a),
                                             lambda a=a: downscale(api.fullsize(a), SOURCE_PX))
                 if not src:
-                    s["errors"][a] = "Could not download this photo from Immich."
+                    s["errors"][a] = "Could not download this photo."
                     done += s["variants"]
                     continue
                 for _ in range(s["variants"]):

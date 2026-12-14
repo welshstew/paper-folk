@@ -60,7 +60,7 @@
             <span class="name">{{ p.name }}{% if per_person.get(p.id, 0) > 1 %} <small class="muted">×{{ per_person[p.id] }}</small>{% endif %}</span>
           </label>
         </li>
-        {% else %}<li class="muted">No named people found in Immich.</li>
+        {% else %}<li class="muted">No named people found in {{ src }}.</li>
         {% endfor %}
       </ul>
     </details>
@@ -68,7 +68,7 @@
     <details class="card opts" id="cats-box" open>
       <summary><h2>Categories <span class="muted small" id="cat-count">{{ v.categories|length }} chosen ({{ v.limits.categories[0] }} to {{ v.limits.categories[1] }})</span></h2></summary>
       <p class="muted">Rename them, choose which way wins and set the range. ▲ means the highest number wins; ▼ means the lowest wins.
-        <b>Real data</b> categories come from Immich: ages, photo counts and birthdays.</p>
+        <b>Real data</b> categories come from {{ src }} and Paper Folk: ages, photo counts and birthdays.</p>
       <div class="row pack-row">
         <span class="muted small">Start from a pack:</span>
         {% for k, p in v.packs.items() if k != 'real' %}<button type="button" class="chip" data-pack="{{ k }}">{{ p.label }}</button>{% endfor %}

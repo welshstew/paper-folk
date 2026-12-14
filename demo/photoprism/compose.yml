@@ -1,0 +1,39 @@
+# Local, throwaway PhotoPrism (release 261029) for demos and end-to-end tests of the
+# PhotoPrism photo source. SQLite, no MariaDB; the test family's photos are mounted
+# read-only as originals. Its own project name and port so it never touches a real one.
+#
+#   podman compose -f demo/photoprism/compose.yml up -d      (or docker compose)
+#   python tools/testdata/seed_photoprism.py                  # index, name the faces
+#   podman compose -f demo/photoprism/compose.yml down -v     # delete everything
+#
+# Sign in at http://localhost:2343 as admin / demo-only-password.
+name: photoprism-demo
+
+services:
+  photoprism:
+    container_name: photoprism_demo
+    image: docker.io/photoprism/photoprism:261029
+    ports:
+      - "2343:2342"
+    environment:
+      PHOTOPRISM_ADMIN_USER: admin
+      PHOTOPRISM_ADMIN_PASSWORD: demo-only-password
+      PHOTOPRISM_AUTH_MODE: password
+      PHOTOPRISM_SITE_URL: http://localhost:2343/
+      PHOTOPRISM_DATABASE_DRIVER: sqlite
+      PHOTOPRISM_READONLY: "true"
+      PHOTOPRISM_DISABLE_TENSORFLOW: "false"
+      PHOTOPRISM_DISABLE_FACES: "false"
+      PHOTOPRISM_DISABLE_CLASSIFICATION: "true"
+      PHOTOPRISM_DETECT_NSFW: "false"
+      PHOTOPRISM_UPLOAD_NSFW: "true"
+      PHOTOPRISM_DISABLE_PLACES: "true"
+      PHOTOPRISM_JPEG_QUALITY: 90
+      TZ: Europe/London
+    volumes:
+      - ../../tests/assets/family/photos:/photoprism/originals:ro
+      - storage:/photoprism/storage
+    restart: "no"
+
+volumes:
+  storage:

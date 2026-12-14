@@ -88,13 +88,42 @@ class SettingsStore:
     def _saved(self):
         return read_json(self.paths.settings, {})
 
+    # Where each photo source's address and key come from. Immich keeps its original
+    # top-level keys so settings files from before 1.6 still work.
+    SOURCES = {
+        "immich": {"label": "Immich", "url_env": "IMMICH_URL", "key_env": "IMMICH_API_KEY"},
+        "photoprism": {"label": "PhotoPrism", "url_env": "PHOTOPRISM_URL",
+                       "key_env": "PHOTOPRISM_APP_PASSWORD"},
+    }
+
+    def source_kind(self, saved=None):
+        s = self._saved() if saved is None else saved
+        kind = (self.env.get("PHOTO_SOURCE") or s.get("source") or "immich").strip().lower()
+        return kind if kind in self.SOURCES else "immich"
+
+    def _conn(self, s, kind):
+        if kind == "immich":
+            return {"url": s.get("immich_url", ""), "key": s.get("api_key", ""),
+                    "insecure": bool(s.get("insecure", False))}
+        c = (s.get("sources") or {}).get(kind) or {}
+        return {"url": c.get("url", ""), "key": c.get("key", ""), "insecure": bool(c.get("insecure", False))}
+
     def effective(self):
+        """The chosen photo source's connection. The keys keep their Immich names
+        (immich_url, api_key) whatever the source, as the rest of the app uses them."""
         s = self._saved()
-        url_env, key_env = self.env.get("IMMICH_URL"), self.env.get("IMMICH_API_KEY")
+        kind = self.source_kind(s)
+        meta, c = self.SOURCES[kind], self._conn(s, kind)
+        url_env, key_env = self.env.get(meta["url_env"]), self.env.get(meta["key_env"])
         return {
-            "immich_url": url_env or s.get("immich_url", ""),
-            "api_key": key_env or s.get("api_key", ""),
-            "insecure": bool(s.get("insecure", False)),
+            "source": kind,
+            "source_label": meta["label"],
+            "source_from_env": bool(self.env.get("PHOTO_SOURCE")),
+            "url_env": meta["url_env"],
+            "key_env": meta["key_env"],
+            "immich_url": url_env or c["url"],
+            "api_key": key_env or c["key"],
+            "insecure": c["insecure"],
             "url_from_env": bool(url_env),
             "key_from_env": bool(key_env),
         }
@@ -103,8 +132,11 @@ class SettingsStore:
         """Settings safe to show in the UI / return from the API (key masked)."""
         e = self.effective()
         key = e.pop("api_key")
-        e["api_key_masked"] = mask_key(key)
+        # An Immich API key shows its last 4 characters, to tell keys apart; a
+        # PhotoPrism app password is a password, so only dots.
+        e["api_key_masked"] = mask_key(key) if e["source"] == "immich" else ("••••••••" if key else "")
         e["has_key"] = bool(key)
+        e["sources"] = {k: v["label"] for k, v in self.SOURCES.items()}
         return e
 
     # -- AI image providers ---------------------------------------------- #
@@ -208,15 +240,24 @@ class SettingsStore:
             write_json(self.paths.settings, s, mode=0o600)
         return self.birthday_sources_public()
 
-    def save(self, immich_url=None, api_key=None, insecure=None):
+    def save(self, immich_url=None, api_key=None, insecure=None, source=None):
+        """Save the connection of the chosen source (or of `source`, which becomes the
+        chosen one)."""
         with self.lock:
             s = self._saved()
+            if source is not None:
+                if source not in self.SOURCES:
+                    raise ValueError(f"Unknown photo source: {source}")
+                s["source"] = source
+            kind = self.source_kind(s)
+            c = s if kind == "immich" else s.setdefault("sources", {}).setdefault(kind, {})
+            names = ("immich_url", "api_key", "insecure") if kind == "immich" else ("url", "key", "insecure")
             if immich_url is not None:
-                s["immich_url"] = immich_url.strip()
+                c[names[0]] = immich_url.strip()
             # A blank or masked key from the form means "keep the current key".
             if api_key and "•" not in api_key:
-                s["api_key"] = api_key.strip()
+                c[names[1]] = api_key.strip()
             if insecure is not None:
-                s["insecure"] = bool(insecure)
+                c[names[2]] = bool(insecure)
             write_json(self.paths.settings, s, mode=0o600)
         return self.public()

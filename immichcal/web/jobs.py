@@ -15,9 +15,11 @@ log = logging.getLogger("immichcal.jobs")
 
 def friendly_error(e):
     if isinstance(e, AuthError):
+        if getattr(e, "source", "Immich") == "PhotoPrism":
+            return "PhotoPrism rejected the app password. Check it in Settings (it may be wrong or revoked)."
         return "Immich rejected the API key. Check it in Settings (it may be wrong or revoked)."
     if isinstance(e, UnreachableError):
-        return f"{e} — check the Immich URL in Settings and that the server is running."
+        return f"{e} — check the {getattr(e, 'source', 'Immich')} address in Settings and that the server is running."
     return str(e) or e.__class__.__name__
 
 
