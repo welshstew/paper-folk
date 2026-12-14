@@ -2,16 +2,16 @@
 folder index and its rescans, Settings, and a calendar made from a folder with birthdays
 set in Paper Folk."""
 
-import importlib.util
 import io
 import json
 import os
 import shutil
 
 import pytest
-from conftest import ROOT
 from fastapi.testclient import TestClient
 from PIL import Image
+
+import photo_folder as maker
 
 from immichcal.sources import Source, SourceError, make_source, xmp
 from immichcal.sources import folder as folder_mod
@@ -20,10 +20,6 @@ from immichcal.web.config import Paths
 from immichcal.web.service import Service
 
 YEAR = 2027
-_spec = importlib.util.spec_from_file_location(
-    "make_photo_folder", os.path.join(ROOT, "tools", "testdata", "make_photo_folder.py"))
-maker = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(maker)
 MANIFEST = json.load(open(os.path.join(maker.FAMILY, "manifest.json"), encoding="utf-8"))
 FACES = json.load(open(os.path.join(maker.FAMILY, "faces.json"), encoding="utf-8"))
 NAMED = {f["name"] for faces in FACES.values() for f in faces if f["name"]}
