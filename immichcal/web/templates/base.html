@@ -29,7 +29,7 @@
   {% endif %}
 </header>
 {% if not configured and active != 'settings' %}
-<div class="banner warn">{% if src_kind == 'folder' %}No photo folder yet. <a href="/settings">Choose your photo folder</a>.{% else %}{{ src }} isn't connected yet. <a href="/settings">Add your {{ src }} address and {{ 'app password' if src_kind == 'photoprism' else 'API key' }}</a>.{% endif %}</div>
+<div class="banner warn">{% if src_kind == 'folder' %}No photo folder yet. <a href="/settings">Choose your photo folder</a>.{% else %}{{ src }} isn't connected yet. <a href="/settings">Add your {{ src }} address and {{ 'app password' if src_kind == 'photoprism' else ('user name and password' if src_kind == 'librephotos' else 'API key') }}</a>.{% endif %}</div>
 {% endif %}
 <main>{% block main %}{% endblock %}</main>
 <div id="toasts" aria-live="polite"></div>

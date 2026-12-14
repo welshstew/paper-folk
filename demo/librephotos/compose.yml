@@ -1,0 +1,35 @@
+# Local, throwaway LibrePhotos (1.8.0, single container, SQLite) for demos and end-to-end
+# tests of the LibrePhotos photo source. The test family's photos are mounted read-only.
+# Its own project name and port so it never touches a real one.
+#
+#   podman compose -f demo/librephotos/compose.yml up -d      (or docker compose)
+#   python tools/testdata/seed_librephotos.py                 # account, scan, name the faces
+#   podman compose -f demo/librephotos/compose.yml down -v    # delete everything
+#
+# The seed script makes the account (demo-admin / a password it saves in the git-ignored
+# demo/librephotos/.secrets.json). Open http://localhost:2345.
+name: librephotos-demo
+
+services:
+  librephotos:
+    container_name: librephotos_demo
+    image: docker.io/reallibrephotos/librephotos-unified:1.8.0
+    ports:
+      - "2345:8001"
+    stop_grace_period: 35s
+    environment:
+      SERVE_FRONTEND: "true"
+      DB_BACKEND: sqlite
+      ALLOW_UPLOAD: "false"
+      TZ: Europe/London
+    volumes:
+      - ../../tests/assets/family/photos:/data:ro
+      - db:/db
+      - media:/protected_media
+      - logs:/logs
+    restart: "no"
+
+volumes:
+  db:
+  media:
+  logs:

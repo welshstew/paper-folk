@@ -29,6 +29,7 @@ class SettingsIn(BaseModel):
     api_key: str | None = None
     insecure: bool | None = None
     write_birthdays: bool | None = None
+    user: str | None = None
 
 
 class SelectionIn(BaseModel):
@@ -379,12 +380,12 @@ def create_app(service: Service | None = None) -> FastAPI:
     @app.post("/api/settings")
     def save_settings(body: SettingsIn):
         return svc.settings.save(body.immich_url, body.api_key, body.insecure, body.source,
-                                 body.write_birthdays)
+                                 body.write_birthdays, body.user)
 
     @app.post("/api/settings/test")
     def test_settings(body: SettingsIn):
         """Test the given (unsaved) values, falling back to the saved ones."""
-        return svc.test_connection(body.immich_url, body.api_key, body.insecure)
+        return svc.test_connection(body.immich_url, body.api_key, body.insecure, body.user)
 
     # -- people & groups --------------------------------------------------- #
     @app.get("/api/people")

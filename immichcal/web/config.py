@@ -98,7 +98,12 @@ class SettingsStore:
         # name it in a sentence ("photos from your photo folder").
         "folder": {"label": "Folder of photos", "phrase": "your photo folder", "url_env": "PHOTO_FOLDER",
                    "key_env": None, "default_url": "/photos"},
+        # LibrePhotos has no API keys: a user name and password.
+        "librephotos": {"label": "LibrePhotos", "url_env": "LIBREPHOTOS_URL", "key_env": "LIBREPHOTOS_PASSWORD",
+                        "user_env": "LIBREPHOTOS_USER"},
     }
+    # Sources that can take birthdays back (Settings -> Also save birthdays in ...).
+    WRITE_BACK = ("immich", "librephotos")
 
     def source_kind(self, saved=None):
         s = self._saved() if saved is None else saved
@@ -110,7 +115,8 @@ class SettingsStore:
             return {"url": s.get("immich_url", ""), "key": s.get("api_key", ""),
                     "insecure": bool(s.get("insecure", False))}
         c = (s.get("sources") or {}).get(kind) or {}
-        return {"url": c.get("url", ""), "key": c.get("key", ""), "insecure": bool(c.get("insecure", False))}
+        return {"url": c.get("url", ""), "key": c.get("key", ""), "insecure": bool(c.get("insecure", False)),
+                "user": c.get("user", "")}
 
     def effective(self):
         """The chosen photo source's connection. The keys keep their Immich names
@@ -120,6 +126,7 @@ class SettingsStore:
         meta, c = self.SOURCES[kind], self._conn(s, kind)
         url_env = self.env.get(meta["url_env"])
         key_env = self.env.get(meta["key_env"]) if meta["key_env"] else None
+        user_env = self.env.get(meta["user_env"]) if meta.get("user_env") else None
         return {
             "source": kind,
             "source_label": meta["label"],
@@ -131,8 +138,13 @@ class SettingsStore:
             "immich_url": url_env or c["url"] or meta.get("default_url", ""),
             "api_key": key_env or c["key"],
             "insecure": c["insecure"],
-            # Optional write-back of birthdays (stage G), off by default; Immich only.
-            "write_birthdays": kind == "immich" and bool(s.get("write_birthdays")),
+            "needs_user": bool(meta.get("user_env")),
+            "user_env": meta.get("user_env"),
+            "user": user_env or c.get("user", ""),
+            "user_from_env": bool(user_env),
+            # Optional write-back of birthdays (stage G), off by default.
+            "can_write_birthdays": kind in self.WRITE_BACK,
+            "write_birthdays": kind in self.WRITE_BACK and bool(s.get("write_birthdays")),
             "url_from_env": bool(url_env),
             "key_from_env": bool(key_env),
         }
@@ -249,7 +261,7 @@ class SettingsStore:
             write_json(self.paths.settings, s, mode=0o600)
         return self.birthday_sources_public()
 
-    def save(self, immich_url=None, api_key=None, insecure=None, source=None, write_birthdays=None):
+    def save(self, immich_url=None, api_key=None, insecure=None, source=None, write_birthdays=None, user=None):
         """Save the connection of the chosen source (or of `source`, which becomes the
         chosen one)."""
         with self.lock:
@@ -271,6 +283,8 @@ class SettingsStore:
                 c[names[1]] = api_key.strip()
             if insecure is not None:
                 c[names[2]] = bool(insecure)
+            if user is not None and kind != "immich":
+                c["user"] = user.strip()
             if write_birthdays is not None:
                 s["write_birthdays"] = bool(write_birthdays)
             write_json(self.paths.settings, s, mode=0o600)

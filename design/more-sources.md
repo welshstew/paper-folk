@@ -1,6 +1,6 @@
 # Proposal: more photo sources, and birthdays from other places
 
-Status: agreed 2026-12-13 (answers in section 6). Stages A, B, C, D, E and G built (F waits for LibrePhotos).
+Status: agreed 2026-12-13 (answers in section 6). Stages A to G built.
 
 Today Paper Folk reads everything from Immich: named people, their dates of birth, the
 photos each person is in, where each face is, albums and favourites. This proposal does
@@ -37,7 +37,7 @@ a contacts server or a calendar.
 | **Immich** | yes | yes | yes | yes | yes | REST API, API key | today |
 | **PhotoPrism** | yes ("subjects") | no | yes (markers) | yes | yes | REST API, app password | stage D |
 | **Folder of photos** (digiKam, Lightroom, Picasa, Mylio and others) | yes, from XMP face regions in the files or sidecars | no | yes (MWG regions) | yes, from the XMP rating | yes, one sub-folder = one album | reads a mounted folder | stage E |
-| **LibrePhotos** | yes (`/api/persons/`) | being added upstream | yes | yes | yes | REST API, token | stage F, after its birthday field is released |
+| **LibrePhotos** | yes (`/api/persons/`) | yes, from 1.5 (`birth_date`) | yes | yes | yes | REST API, user name and password (JWT) | stage F |
 | Nextcloud Photos / Memories (Recognize) | yes | no | yes | yes | yes | WebDAV and app APIs | later, if people ask |
 | Ente | yes | yes | only on the phone | yes | yes | end-to-end encrypted: the server cannot see the photos | no |
 | Photoview, Piwigo, Lychee | few or no named people | no | mostly no | some | yes | | no |
@@ -187,7 +187,7 @@ Each stage is one pull request, and each one is useful on its own.
 | **C. CardDAV and birthday calendars** | Contacts server and .ics import, "Check for new birthdays" | Tested with Radicale in podman. |
 | **D. PhotoPrism** | PhotoPrismSource, Settings choice, README and Unraid template changes | Test with a mock, and a demo PhotoPrism in podman loaded with the test family. |
 | **E. Folder of photos** | XMP reader (face regions, rating), index and rescan | The test family photos get XMP face regions from `faces.json`. |
-| **F. LibrePhotos** | LibrePhotosSource, including its birthday field | When its birthday field is in a release. |
+| **F. LibrePhotos** | LibrePhotosSource, including its birthday field | Built against 1.8.0. No API keys, so a user name and password. LibrePhotos can't search by several people, date and favourite at once, so the source reads a small index (the sync feed, and each person's faces) and searches it. Write-back from G works here too. |
 | **G. Write birthdays back to Immich** | An optional switch in Settings, off by default. Saving a birthday in Paper Folk also sets it in Immich. | Needs `person.update` on the API key; the README says so. Only for sources that have a birthday field. |
 
 The name "Paper Folk" already works with any source. From stage D, the README, the

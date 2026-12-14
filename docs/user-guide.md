@@ -19,6 +19,8 @@ Open the app (for example `http://tower:8080`) and go to **Settings**.
 
 **Using PhotoPrism instead:** choose **Photo source → PhotoPrism** at the top of Settings. Enter the address you open PhotoPrism at (such as `http://192.168.1.20:2342`) and an **app password** from PhotoPrism (*Settings → Account → Apps and Devices → Add*, scope `*`). People are the faces you have named in PhotoPrism. PhotoPrism has no birthdays, so set them on the [Birthdays](#birthdays) page. Each source keeps its own settings, so you can switch back to Immich. Calendars and decks made from one source don't find their photos in the other.
 
+**Using LibrePhotos instead:** choose **Photo source → LibrePhotos** at the top of Settings. Enter the address you open LibrePhotos at (such as `http://192.168.1.20:3000`), your LibrePhotos **user name** and **password** (LibrePhotos has no API keys). People are the faces you have named in LibrePhotos, and their birth dates come from LibrePhotos too. To also save the birthdays you set in Paper Folk in LibrePhotos, tick **Also save birthdays in LibrePhotos**.
+
 **Using a folder of photos:** if you name faces in digiKam, Lightroom, Picasa, Mylio or Windows Photo Gallery, choose **Photo source → Folder of photos** and enter the folder as Paper Folk sees it (usually `/photos`, mounted read-only). Click **Read the folder**: Paper Folk reads the face names, star ratings and dates those programs saved, and tells you how many photos and people it found. Photos with 4 or 5 stars are favourites, and each sub-folder is an album. Paper Folk never changes your photos. Set birthdays on the [Birthdays](#birthdays) page.
 
 ## 2. Choose who goes on the calendar

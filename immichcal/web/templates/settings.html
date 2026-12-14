@@ -22,30 +22,41 @@
       sub-folder is an album. Paper Folk never changes the folder. Birthdays: set them on the Birthdays page.</small>
   </label>
   {% else %}
+  {% set lp = settings.source == "librephotos" %}
   <label>{{ settings.source_label }} address
-    <input name="immich_url" type="url" required placeholder="{{ 'http://192.168.1.20:2342' if pp else 'http://192.168.1.20:2283' }}"
+    <input name="immich_url" type="url" required placeholder="{{ 'http://192.168.1.20:2342' if pp else ('http://192.168.1.20:3000' if lp else 'http://192.168.1.20:2283') }}"
            value="{{ settings.immich_url }}" {% if settings.url_from_env %}disabled{% endif %}>
     {% if settings.url_from_env %}<small>Set by the {{ settings.url_env }} environment variable.</small>
     {% elif pp %}<small>The address you open PhotoPrism at, e.g. http://photoprism:2342 on the same Docker network.</small>
+    {% elif lp %}<small>The address you open LibrePhotos at, e.g. http://librephotos:8001 on the same Docker network.</small>
     {% else %}<small>The address you open Immich at, e.g. http://immich_server:2283 on the same Docker network.</small>{% endif %}
   </label>
-  <label>{{ "App password" if pp else "API key" }}
+  {% if lp %}
+  <label>User name
+    <input name="user" type="text" autocomplete="off" spellcheck="false" value="{{ settings.user }}"
+           {% if settings.user_from_env %}disabled{% endif %}>
+    {% if settings.user_from_env %}<small>Set by the {{ settings.user_env }} environment variable.</small>
+    {% else %}<small>The LibrePhotos account whose people and photos Paper Folk reads.</small>{% endif %}
+  </label>
+  {% endif %}
+  <label>{{ "App password" if pp else ("Password" if lp else "API key") }}
     <input name="api_key" type="password" autocomplete="new-password"
-           placeholder="{{ settings.api_key_masked or ('Paste a PhotoPrism app password' if pp else 'Paste your Immich API key') }}"
+           placeholder="{{ settings.api_key_masked or ('Paste a PhotoPrism app password' if pp else ('The account\'s password' if lp else 'Paste your Immich API key')) }}"
            {% if settings.key_from_env %}disabled{% endif %}>
     {% if settings.key_from_env %}<small>Set by the {{ settings.key_env }} environment variable ({{ settings.api_key_masked }}).</small>
     {% elif settings.has_key %}<small>Saved: {{ settings.api_key_masked }}. Leave blank to keep it.</small>
     {% elif pp %}<small>PhotoPrism → Settings → Account → Apps and Devices → Add, with the scope <b>*</b> or <b>photos albums subjects</b>. Paper Folk only reads. PhotoPrism has no birthdays: set them on the Birthdays page.</small>
+    {% elif lp %}<small>LibrePhotos has no API keys, so Paper Folk signs in like you do. The password is stored like the other keys and never shown again. Birthdays come from LibrePhotos (person ⋮ → Add birth date) or from the Birthdays page.</small>
     {% else %}<small>Immich → Account Settings → API Keys → New API Key. Read access to people, assets and albums is enough.</small>{% endif %}
   </label>
   <label class="check"><input name="insecure" type="checkbox" {% if settings.insecure %}checked{% endif %}>
     Accept a self-signed HTTPS certificate</label>
-  {% if settings.source == "immich" %}
+  {% if settings.can_write_birthdays %}
   <label class="check"><input name="write_birthdays" type="checkbox" {% if settings.write_birthdays %}checked{% endif %}>
-    Also save birthdays in Immich</label>
-  <small class="muted">Off: Paper Folk only reads Immich, and keeps the birthdays you set or import in Paper Folk.
-    On: saving a birthday with a year on the Birthdays page also sets it in Immich. The API key then needs the
-    <b>person.update</b> permission as well.</small>
+    Also save birthdays in {{ settings.source_label }}</label>
+  <small class="muted">Off: Paper Folk only reads {{ settings.source_label }}, and keeps the birthdays you set or import in Paper Folk.
+    On: saving a birthday with a year on the Birthdays page also sets it in {{ settings.source_label }}.
+    {% if lp %}Only for people the account owns.{% else %}The API key then needs the <b>person.update</b> permission as well.{% endif %}</small>
   {% endif %}
   {% endif %}
   <div class="row">
