@@ -11,6 +11,17 @@
     {% if settings.source_from_env %}<small>Set by the PHOTO_SOURCE environment variable.</small>
     {% else %}<small>Where your photos and people are. Each source keeps its own address and key, so you can switch back.</small>{% endif %}
   </label>
+  {% if settings.source == "folder" %}
+  <label>Photo folder
+    <input name="immich_url" type="text" required placeholder="/photos" spellcheck="false"
+           value="{{ settings.immich_url }}" {% if settings.url_from_env %}disabled{% endif %}>
+    {% if settings.url_from_env %}<small>Set by the {{ settings.url_env }} environment variable.</small>
+    {% else %}<small>The folder as Paper Folk's container sees it. Mount your photos there read-only, e.g. <code>-v /mnt/user/photos:/photos:ro</code>.</small>{% endif %}
+    <small>People come from the face names that digiKam, Lightroom, Picasa, Mylio or Windows Photo Gallery
+      save in the photos or in <code>.xmp</code> files beside them. 4 or 5 stars make a favourite, and each
+      sub-folder is an album. Paper Folk never changes the folder. Birthdays: set them on the Birthdays page.</small>
+  </label>
+  {% else %}
   <label>{{ settings.source_label }} address
     <input name="immich_url" type="url" required placeholder="{{ 'http://192.168.1.20:2342' if pp else 'http://192.168.1.20:2283' }}"
            value="{{ settings.immich_url }}" {% if settings.url_from_env %}disabled{% endif %}>
@@ -29,8 +40,9 @@
   </label>
   <label class="check"><input name="insecure" type="checkbox" {% if settings.insecure %}checked{% endif %}>
     Accept a self-signed HTTPS certificate</label>
+  {% endif %}
   <div class="row">
-    <button type="button" class="btn" id="test">Test connection</button>
+    <button type="button" class="btn" id="test">{{ 'Read the folder' if settings.source == 'folder' else 'Test connection' }}</button>
     <button type="submit" class="btn primary">Save</button>
   </div>
   <p id="result" class="result" hidden></p>

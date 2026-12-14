@@ -19,6 +19,8 @@ Open the app (for example `http://tower:8080`) and go to **Settings**.
 
 **Using PhotoPrism instead:** choose **Photo source → PhotoPrism** at the top of Settings. Enter the address you open PhotoPrism at (such as `http://192.168.1.20:2342`) and an **app password** from PhotoPrism (*Settings → Account → Apps and Devices → Add*, scope `*`). People are the faces you have named in PhotoPrism. PhotoPrism has no birthdays, so set them on the [Birthdays](#birthdays) page. Each source keeps its own settings, so you can switch back to Immich. Calendars and decks made from one source don't find their photos in the other.
 
+**Using a folder of photos:** if you name faces in digiKam, Lightroom, Picasa, Mylio or Windows Photo Gallery, choose **Photo source → Folder of photos** and enter the folder as Paper Folk sees it (usually `/photos`, mounted read-only). Click **Read the folder**: Paper Folk reads the face names, star ratings and dates those programs saved, and tells you how many photos and people it found. Photos with 4 or 5 stars are favourites, and each sub-folder is an album. Paper Folk never changes your photos. Set birthdays on the [Birthdays](#birthdays) page.
+
 ## 2. Choose who goes on the calendar
 
 The **People** page lists everyone you've named in Immich, with their face and date of birth. People you've hidden in Immich are left out everywhere in the app.

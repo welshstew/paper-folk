@@ -18,9 +18,14 @@ services:
       # PHOTO_SOURCE: "photoprism"
       # PHOTOPRISM_URL: "http://photoprism:2342"
       # PHOTOPRISM_APP_PASSWORD: "an-app-password"
+      # Or read a folder of photos (with digiKam/Lightroom face tags):
+      # PHOTO_SOURCE: "folder"
+      # PHOTO_FOLDER: "/photos"
     volumes:
       - ./config:/config
       - ./output:/output
+      # For a folder of photos, mount it read-only:
+      # - /path/to/photos:/photos:ro
     restart: unless-stopped
     # To reach Immich by container name, join its network:
     # networks: [immich_default]

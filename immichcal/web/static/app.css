@@ -294,7 +294,7 @@ dialog.adjust { width: auto; max-width: 94vw; }
 .missing { background: var(--warn-bg); border-color: var(--warn-line); }
 .missing h2 { display: inline-flex; align-items: center; gap: .4em; color: var(--warn); }
 .missing-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.missing-list a { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px;
+.missing-list a, .missing-list .who { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px;
                   background: var(--raised); border: 1px solid var(--warn-line); text-decoration: none; font-weight: 600; }
 .missing-list img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
 .missing-list li { display: flex; align-items: center; gap: 4px; }
@@ -303,7 +303,7 @@ dialog.adjust { width: auto; max-width: 94vw; }
 .missing .bulk, .dismissed .bulk { margin: 14px 0 0; }
 .dismissed summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 .dismissed[open] summary { margin-bottom: 12px; }
-.dismissed .missing-list a { border-color: var(--line); }
+.dismissed .missing-list a, .dismissed .missing-list .who { border-color: var(--line); }
 .group-list { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: center; }
 .group { display: inline-flex; gap: 6px; align-items: center; }
 .toolbar { display: flex; gap: 8px; align-items: center; margin: 6px 0 12px; }

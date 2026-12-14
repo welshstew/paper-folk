@@ -107,7 +107,7 @@
     <small>Its photos are split between the months, so none repeat.</small></label>
   <label>Album prefix
     <input name="album_prefix" value="{{ o.album_prefix or '' }}" placeholder="Calendar {{ year }}">
-    <small>An {{ src }} album called "<i>{{ o.album_prefix or ('Calendar ' ~ year) }} - March</i>" supplies March's photos.</small>
+    <small>{{ 'A sub-folder' if src_kind == 'folder' else 'An ' ~ src ~ ' album' }} called "<i>{{ o.album_prefix or ('Calendar ' ~ year) }} - March</i>" supplies March's photos.</small>
   </label>
   <div class="row">
     <button class="btn" type="submit">Save options</button>

@@ -1,6 +1,6 @@
 # Proposal: more photo sources, and birthdays from other places
 
-Status: agreed 2026-12-13 (answers in section 6). Stages A, B, C and D built.
+Status: agreed 2026-12-13 (answers in section 6). Stages A, B, C, D and E built.
 
 Today Paper Folk reads everything from Immich: named people, their dates of birth, the
 photos each person is in, where each face is, albums and favourites. This proposal does
@@ -46,6 +46,15 @@ a contacts server or a calendar.
 photo once, keeps a small index in `/config/sources/<id>/index.json` (people, dates,
 face boxes and ratings), and rescans for new and changed files. The photo folder is
 mounted read-only in the container. Paper Folk never writes sidecar files.
+
+**As built (stage E):** `immichcal/sources/xmp.py` reads MWG regions (elements or
+attributes, normalised or pixel units), Microsoft regions, PersonInImage, `xmp:Rating` and
+the date taken; a sidecar's faces win only when it has a region list (as PhotoPrism does).
+Boxes are turned with the EXIF orientation unless AppliedToDimensions shows they were
+written on the upright photo. The index is `/config/sources/folder/index.json`, kept for
+every source on the same folder, refreshed in the background after 10 minutes and by
+"Read the folder" in Settings. Ids are short hashes (path for photos and albums, name for
+people). 4 or 5 stars make a favourite. Only JPEG, PNG, TIFF and WebP are read.
 
 ## 3. A source layer in the code
 
