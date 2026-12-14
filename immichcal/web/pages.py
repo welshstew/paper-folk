@@ -69,7 +69,7 @@ def register_pages(app, svc):
         return templates.TemplateResponse(request, name, {
             "active": active, "year": year or next_year(), "configured": bool(
                 s["immich_url"] and (s["has_key"] or not s["needs_key"])), "src": s["source_phrase"],
-            "src_kind": s["source"],
+            "src_kind": s["source"], "write_back": s["write_birthdays"],
             **ctx})
 
     def immich_error(e):

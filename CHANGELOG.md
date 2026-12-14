@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Also save birthdays in Immich** (Settings, off by default): when ticked, a birthday with a year that you set or import on the Birthdays page is also set in Immich. Needs `person.update` on the API key; without it, Paper Folk says so and keeps the birthday itself. Birthdays without a year, and removals, stay in Paper Folk.
+
 - **A folder of photos as a photo source**: Settings → **Photo source → Folder of photos**, for people who name faces in digiKam, Lightroom, Picasa, Mylio or Windows Photo Gallery. Paper Folk reads the face names, star ratings (4 or 5 stars = favourite) and dates from the XMP in the photos or in sidecar files, and each sub-folder is an album. The folder is only read; an index in `/config/sources/folder/` keeps rereads quick. Also `PHOTO_SOURCE=folder` and `PHOTO_FOLDER`.
 
 - **PhotoPrism as a photo source**: Settings → **Photo source → PhotoPrism**, with an app password. People, photos, favourites, albums and face boxes come from PhotoPrism; birthdays come from Paper Folk's Birthdays page, as PhotoPrism has none. Immich and PhotoPrism keep their own settings, so you can switch back. Also `PHOTO_SOURCE`, `PHOTOPRISM_URL` and `PHOTOPRISM_APP_PASSWORD`.

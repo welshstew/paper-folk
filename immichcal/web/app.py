@@ -28,6 +28,7 @@ class SettingsIn(BaseModel):
     immich_url: str | None = None
     api_key: str | None = None
     insecure: bool | None = None
+    write_birthdays: bool | None = None
 
 
 class SelectionIn(BaseModel):
@@ -377,7 +378,8 @@ def create_app(service: Service | None = None) -> FastAPI:
 
     @app.post("/api/settings")
     def save_settings(body: SettingsIn):
-        return svc.settings.save(body.immich_url, body.api_key, body.insecure, body.source)
+        return svc.settings.save(body.immich_url, body.api_key, body.insecure, body.source,
+                                 body.write_birthdays)
 
     @app.post("/api/settings/test")
     def test_settings(body: SettingsIn):

@@ -28,7 +28,8 @@ SEARCH_FILTERS = frozenset({
 })
 
 # Optional abilities. Pages hide what a source cannot do.
-FEATURES = frozenset({"faces", "favourites", "albums", "hidden", "birthdays", "random"})
+FEATURES = frozenset({"faces", "favourites", "albums", "hidden", "birthdays", "random",
+                      "save_birthdays"})  # save_birthdays: set_birthday() works
 
 
 class SourceError(RuntimeError):
@@ -80,6 +81,11 @@ class Source:
     def face(self, person_id):
         """The person's face thumbnail: (bytes, mime)."""
         raise NotImplementedError
+
+    def set_birthday(self, person_id, date):
+        """Write a birthday ("YYYY-MM-DD") to the source. Only with "save_birthdays": the
+        optional write-back in Settings (off by default). Paper Folk otherwise only reads."""
+        raise NotSupported(f"{self.label} has no birthdays to set")
 
     def faces(self, asset_id):
         """The faces in a photo (see Face above). Raises NotSupported without "faces"."""

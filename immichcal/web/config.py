@@ -131,6 +131,8 @@ class SettingsStore:
             "immich_url": url_env or c["url"] or meta.get("default_url", ""),
             "api_key": key_env or c["key"],
             "insecure": c["insecure"],
+            # Optional write-back of birthdays (stage G), off by default; Immich only.
+            "write_birthdays": kind == "immich" and bool(s.get("write_birthdays")),
             "url_from_env": bool(url_env),
             "key_from_env": bool(key_env),
         }
@@ -247,7 +249,7 @@ class SettingsStore:
             write_json(self.paths.settings, s, mode=0o600)
         return self.birthday_sources_public()
 
-    def save(self, immich_url=None, api_key=None, insecure=None, source=None):
+    def save(self, immich_url=None, api_key=None, insecure=None, source=None, write_birthdays=None):
         """Save the connection of the chosen source (or of `source`, which becomes the
         chosen one)."""
         with self.lock:
@@ -269,5 +271,7 @@ class SettingsStore:
                 c[names[1]] = api_key.strip()
             if insecure is not None:
                 c[names[2]] = bool(insecure)
+            if write_birthdays is not None:
+                s["write_birthdays"] = bool(write_birthdays)
             write_json(self.paths.settings, s, mode=0o600)
         return self.public()

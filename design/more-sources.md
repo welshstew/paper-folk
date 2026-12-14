@@ -1,6 +1,6 @@
 # Proposal: more photo sources, and birthdays from other places
 
-Status: agreed 2026-12-13 (answers in section 6). Stages A, B, C, D and E built.
+Status: agreed 2026-12-13 (answers in section 6). Stages A, B, C, D, E and G built (F waits for LibrePhotos).
 
 Today Paper Folk reads everything from Immich: named people, their dates of birth, the
 photos each person is in, where each face is, albums and favourites. This proposal does
@@ -116,6 +116,12 @@ Paper Folk gets its own small birthday list, `/config/birthdays.json`:
 **Writing back to Immich** (so Immich shows the same date) would need the
 `person.update` permission and would end "read-only". Agreed: a later, optional switch
 (stage G), off by default. Without it, Paper Folk stays read-only.
+
+**As built (stage G):** Settings → "Also save birthdays in Immich" (`write_birthdays`, Immich
+only). `Source.set_birthday()` and the `save_birthdays` feature; Immich does
+`PUT /people/{id} {"birthDate"}`. Only dates with a year are written; removals are not.
+The Paper Folk save comes first, so a refusal (HTTP 403, no `person.update`) is only
+reported, and stops the rest of that save's write-back.
 
 ### 4.2 Where birthdays can come from
 

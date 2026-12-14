@@ -18,7 +18,7 @@
 - Review every month in the browser: click a photo to cycle it, pin, swap, or move and zoom onto a face; approve each month and finalise.
 - Export a self-contained HTML file and A4 PDF, A4/A3 Double (middle-binding) calendars, a Vistaprint upload pack, or print-ready PDFs for YouLovePrint and Doxzoo.
 
-Needs an Immich API key with read access to people, assets and albums (person.read, asset.read, asset.view, album.read, user.read; optionally face.read to frame Through the years photos on faces). The app never changes anything in Immich.
+Needs an Immich API key with read access to people, assets and albums (person.read, asset.read, asset.view, album.read, user.read; optionally face.read to frame Through the years photos on faces). The app never changes anything in Immich, unless you switch on "Also save birthdays in Immich" in Settings (off by default; needs person.update).
 
 Documentation and screenshots: https://welshstew.github.io/paper-folk/</Description>
   <Category>MediaApp:Photos Productivity: Tools:</Category>

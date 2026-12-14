@@ -8,7 +8,7 @@
 </div>
 {% if error %}<div class="banner error">{{ error }}</div>{% endif %}
 
-<p class="muted">Set a birthday here, or import them from your phone's contacts. A birthday set in Paper Folk is used instead of the one in {{ v.source }}, and stays in Paper Folk: {{ v.source }} is not changed. A birthday without a year goes on the calendars, without an age.</p>
+<p class="muted">Set a birthday here, or import them from your phone's contacts. A birthday set in Paper Folk is used instead of the one in {{ v.source }}{% if v.write_back %}. <b>Saving a birthday with a year also sets it in {{ v.source }}</b> (Settings → Also save birthdays in Immich).{% else %}, and stays in Paper Folk: {{ v.source }} is not changed.{% endif %} A birthday without a year goes on the calendars, without an age.</p>
 
 <section class="card" id="import">
   <h2>Import from contacts</h2>

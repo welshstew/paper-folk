@@ -40,6 +40,13 @@
   </label>
   <label class="check"><input name="insecure" type="checkbox" {% if settings.insecure %}checked{% endif %}>
     Accept a self-signed HTTPS certificate</label>
+  {% if settings.source == "immich" %}
+  <label class="check"><input name="write_birthdays" type="checkbox" {% if settings.write_birthdays %}checked{% endif %}>
+    Also save birthdays in Immich</label>
+  <small class="muted">Off: Paper Folk only reads Immich, and keeps the birthdays you set or import in Paper Folk.
+    On: saving a birthday with a year on the Birthdays page also sets it in Immich. The API key then needs the
+    <b>person.update</b> permission as well.</small>
+  {% endif %}
   {% endif %}
   <div class="row">
     <button type="button" class="btn" id="test">{{ 'Read the folder' if settings.source == 'folder' else 'Test connection' }}</button>

@@ -5,7 +5,9 @@ and sources.overlay.WithBirthdays lays them over the photo source's people."""
 import urllib.parse
 
 from ..birthdays import match, read_contacts
+from ..sources import SourceError
 from ..dates import birthday_text, has_year, parse_birth, parse_birthday
+from .jobs import friendly_error
 
 
 def _shown(value):
@@ -33,7 +35,8 @@ class BirthdaysMixin:
                         "face_url": f"/img/face/{p['id']}?v={p.get('updatedAt') or ''}",
                         "link": api.person_link(p["id"])})
         out.sort(key=lambda x: x["name"].casefold())
-        return {"people": out, "source": api.label}
+        return {"people": out, "source": api.label,
+                "write_back": self.settings.effective()["write_birthdays"] and "save_birthdays" in api.features}
 
     def set_birthdays(self, items):
         """items: [{"person", "date" ("YYYY-MM-DD", "--MM-DD" or None to remove), "from"}]."""
@@ -43,7 +46,36 @@ class BirthdaysMixin:
             clean.append({"person": check_id(str(it.get("person") or ""), "person"),
                           "date": it.get("date") or None, "from": it.get("from") or "manual"})
         self.birthdays.set_many(clean)
-        return {"saved": len(clean)}
+        return {"saved": len(clean), "immich": self._write_back(clean)}
+
+    def _write_back(self, items):
+        """With "Also save birthdays in Immich" on, also set each date that has a year in
+        the source (stage G). A date without a year, or a removed one, stays in Paper Folk
+        only. The Paper Folk save already happened, so a failure here is only reported."""
+        if not self.settings.effective()["write_birthdays"]:
+            return None
+        api = self.api()
+        if "save_birthdays" not in api.features:
+            return None
+        out = {"written": 0, "no_year": 0, "error": None}
+        for it in items:
+            d = parse_birthday(it["date"]) if it["date"] else None
+            if not d:
+                continue
+            if not has_year(d):
+                out["no_year"] += 1
+                continue
+            try:
+                api.set_birthday(it["person"], d.isoformat())
+            except SourceError as e:
+                if e.status == 403:
+                    out["error"] = (f"{api.label} refused: the API key needs the person.update permission "
+                                    "to save birthdays. They are saved in Paper Folk.")
+                else:
+                    out["error"] = f"Could not save the birthday in {api.label}: {friendly_error(e)}"
+                break
+            out["written"] += 1
+        return out
 
     def read_birthdays_file(self, text, filename=""):
         """Read a contacts file and match it to people. Nothing is saved: the browser shows
