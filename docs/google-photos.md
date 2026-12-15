@@ -1,10 +1,10 @@
 # Coming from Google Photos
 
-This app makes calendars from [Immich](https://immich.app), a photo server you run at home. It doesn't connect to Google Photos. If your photos are in Google Photos, copy them into Immich once, and from then on the calendar works from your own copy, offline.
+Paper Folk makes calendars, cards and posters from a photo library you run at home: [Immich](https://immich.app), PhotoPrism, LibrePhotos, or a folder of photos. It doesn't connect to Google Photos. If your photos are in Google Photos, copy them into Immich once, and from then on Paper Folk works from your own copy, offline. This page uses Immich, the simplest choice if you don't have a photo server yet.
 
 **Why not connect to Google Photos directly?** Since March 2025, Google only lets other apps see photos you pick by hand, one at a time, and it has never shared its face groups (the "People" in Google Photos) with other apps. The calendar depends on finding photos of each person automatically, so it needs a photo server that recognises faces. Immich does, and it's free.
 
-The same goes if your photos are just in folders or on your phone: put them in Immich first (see [No Google Photos?](#no-google-photos) below).
+If your photos are in folders, on your phone or in another photo server, see [No Google Photos?](#no-google-photos) below.
 
 ## What you'll need
 
@@ -72,7 +72,7 @@ After the upload, Immich detects and groups faces in the background. On a big li
 Then, in Immich:
 
 1. Open **People** and give each person you want on the calendar a **name**. Searching for the tags from step 4 helps you find who's who.
-2. Click each person and set their **date of birth**. This is what puts their face on their birthday.
+2. Click each person and set their **date of birth**. This is what puts their face on their birthday. (You can also set birthdays in Paper Folk later, by hand or from your phone's contacts: see the [user guide](user-guide.md#birthdays).)
 3. Star some **favourites**: the calendar prefers them. Check that favourites came across from Google; if they didn't, star your best photos in Immich.
 
 ## 6. Make the calendar
@@ -83,8 +83,10 @@ New photos you take later can go straight to Immich with its phone app, so you o
 
 ## No Google Photos?
 
-- **Photos in folders** (on a PC, a NAS or a backup drive): `immich-go upload from-folder` uploads them, or use Immich's own [external library](https://immich.app) feature to index them where they are.
+- **PhotoPrism or LibrePhotos**: Paper Folk reads them directly. Choose them under **Settings → Photo source** (see the [user guide](user-guide.md)).
+- **Photos in folders, with faces named in digiKam, Lightroom, Picasa or Mylio**: Paper Folk can read the folder itself, using the face names those programs saved. Choose **Settings → Photo source → Folder of photos**.
+- **Photos in folders without face names** (on a PC, a NAS or a backup drive): put them in Immich to have the faces found. `immich-go upload from-folder` uploads them, or use Immich's own [external library](https://immich.app) feature to index them where they are.
 - **Photos on your phone**: the Immich app for Android and iPhone backs them up.
-- **Another photo server** (PhotoPrism, Synology Photos, Nextcloud): the calendar only reads from Immich for now. You can run Immich alongside your current server and point it at the same folders.
+- **Another photo server** (Synology Photos, Nextcloud): Paper Folk can't read these yet. You can run Immich alongside your current server and point it at the same folders.
 
-Either way, Immich does the face recognition and keeps the names and birthdays, and the calendar reads them from there.
+Wherever the faces are named, Paper Folk reads the people from there. Birthdays can come from Immich or LibrePhotos, or be set in Paper Folk itself.
