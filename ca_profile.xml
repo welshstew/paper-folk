@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <CommunityApplications>
-  <Profile>Paper Folk: print things made from the people in your Immich library, starting with a family birthday calendar. Everyone with a date of birth gets their face on their birthday, and each month's picture is a collage of that month's birthday people. Review every month in the browser, then export an A4 PDF, A4/A3 Double calendars, a Vistaprint upload pack, or print-ready PDFs for YouLovePrint and Doxzoo. Read-only access to Immich. Documentation: https://welshstew.github.io/paper-folk/ - for help, open an issue on GitHub.</Profile>
+  <Profile>Paper Folk for Immich: print things made from the people in your photo library. A family birthday calendar with everyone's face on their birthday, a perpetual birthday calendar, playing cards, Trump Cards, Pairs, a Through the years poster and birthday cards. Print at home or export print-ready PDFs for YouLovePrint, Doxzoo, Vistaprint and card printers. Reads Immich, PhotoPrism, LibrePhotos or a folder of photos; read-only unless you switch on saving birthdays back. Documentation: https://welshstew.github.io/paper-folk/ - for help, open an issue on GitHub.</Profile>
   <Icon>https://raw.githubusercontent.com/welshstew/paper-folk/main/docs/icon.png</Icon>
   <WebPage>https://welshstew.github.io/paper-folk/</WebPage>
 </CommunityApplications>
