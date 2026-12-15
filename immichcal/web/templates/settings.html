@@ -54,7 +54,8 @@
   {% if settings.can_write_birthdays %}
   <label class="check"><input name="write_birthdays" type="checkbox" {% if settings.write_birthdays %}checked{% endif %}>
     Also save birthdays in {{ settings.source_label }}</label>
-  <small class="muted">Off: Paper Folk only reads {{ settings.source_label }}, and keeps the birthdays you set or import in Paper Folk.
+  <small class="muted">Off: Paper Folk only reads {{ settings.source_label }}, and keeps the birthdays you set or import in Paper Folk
+    (the Birthdays page can still copy them to {{ settings.source_label }} once, when you ask).
     On: saving a birthday with a year on the Birthdays page also sets it in {{ settings.source_label }}.
     {% if lp %}Only for people the account owns.{% else %}The API key then needs the <b>person.update</b> permission as well.{% endif %}</small>
   {% endif %}

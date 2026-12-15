@@ -416,6 +416,11 @@ def create_app(service: Service | None = None) -> FastAPI:
     def birthday_sources_save(body: BirthdaySourcesIn):
         return svc.settings.save_birthday_sources(body.carddav, body.ics)
 
+    @app.post("/api/birthdays/copy")
+    def birthdays_copy():
+        """Copy the birthdays kept in Paper Folk to the photo source (Immich, LibrePhotos)."""
+        return svc.copy_birthdays()
+
     @app.post("/api/birthdays/check")
     def birthdays_check(body: BirthdayCheckIn):
         return svc.check_birthday_source(body.source)

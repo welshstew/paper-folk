@@ -1684,6 +1684,27 @@
         ? `${tr.dataset.name} uses the date from your photos again` : `Removed ${tr.dataset.name}'s birthday`);
     })));
 
+    /* Copy the birthdays kept here to the photo source, after a confirmation in the page */
+    const copyStart = $("#copy-start");
+    if (copyStart) {
+      const ask = $("#copy-ask"), confirmBox = $("#copy-confirm");
+      copyStart.addEventListener("click", () => { ask.hidden = true; confirmBox.hidden = false; });
+      $("#copy-cancel").addEventListener("click", () => { confirmBox.hidden = true; ask.hidden = false; });
+      const go = $("#copy-go");
+      go.addEventListener("click", () => busy(go, async () => {
+        const { data } = await api("POST", "/api/birthdays/copy", {});
+        const n = (k, one) => (k === 1 ? `1 ${one}` : `${k} ${one}s`);
+        if (data.error) {
+          if (data.written) toast(`${n(data.written, "birthday")} copied to ${data.label}`);
+          toast(data.error, "error");
+          setTimeout(() => location.reload(), 6000);
+        } else {
+          toast(`${n(data.written, "birthday")} copied to ${data.label}`);
+          setTimeout(() => location.reload(), 1500);
+        }
+      }));
+    }
+
     /* Import from a contacts file */
     const input = $("#contacts-file"), review = $("#review"), body = $("#review-table tbody");
     let file = "", contacts = [];  // only in this page, never stored
