@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.6.1
+
+**Upgrading from 1.6.0:** nothing to do.
 
 - **Copy these birthdays to Immich** (or LibrePhotos), on the Birthdays page: copies the birthdays you set or imported in Paper Folk that Immich doesn't have yet, in one go, after you confirm. Useful for birthdays set before you switched on "Also save birthdays". Needs `person.update` on the API key; dates without a year stay in Paper Folk.
 
