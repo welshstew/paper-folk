@@ -23,7 +23,7 @@ In the web app you choose who goes on the calendar (sort people into groups and 
 | Vistaprint pack | ZIP of 300 DPI images + face stickers + instructions for Vistaprint's A4/A3 Double designer |
 | YouLovePrint / Doxzoo | Print-ready PDFs with 3 mm bleed, binding clearance and pages in the order they ask for |
 
-The app is **read-only**: it never changes anything in Immich, unless you switch on **Also save birthdays in Immich** (off by default, see below).
+The app is **read-only**: it never changes anything in Immich, unless you switch on **Also save birthdays in Immich** (off by default, see below) or click **Copy these birthdays to Immich** on the Birthdays page.
 
 **Photos in Google Photos, or no photo server yet?** See [Coming from Google Photos](docs/google-photos.md): copy them into Immich once and the calendar works from there.
 
@@ -68,7 +68,7 @@ The app is **read-only**: it never changes anything in Immich, unless you switch
 
    ("All" also works, but a read-only key is safer.)
 
-   **Optional:** to let Paper Folk save the birthdays you set or import into Immich too, add `person.update` and tick **Settings → Also save birthdays in Immich**. Then saving a birthday with a year on the Birthdays page also sets it in Immich. Birthdays without a year stay in Paper Folk only (Immich needs a year), and removing a birthday in Paper Folk does not remove it from Immich. If the key lacks `person.update`, Paper Folk says so and still keeps the birthday itself.
+   **Optional:** to let Paper Folk save the birthdays you set or import into Immich too, add `person.update` and tick **Settings → Also save birthdays in Immich**. Then saving a birthday with a year on the Birthdays page also sets it in Immich. Birthdays without a year stay in Paper Folk only (Immich needs a year), and removing a birthday in Paper Folk does not remove it from Immich. If the key lacks `person.update`, Paper Folk says so and still keeps the birthday itself. To copy birthdays you set before, use **Copy these birthdays to Immich** on the Birthdays page (it asks first, and also needs `person.update`).
 4. Copy the key. Immich only shows it once.
 
 While you're in Immich, open **People**, click each person and set their **name** and **date of birth**. People with a name but no birthday are listed in the app with a link straight to them in Immich.

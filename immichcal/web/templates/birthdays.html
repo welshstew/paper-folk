@@ -67,6 +67,28 @@
   </div>
 </section>
 
+{% if v.can_copy and v.to_copy %}
+<section class="card" id="copy">
+  <h2>Copy these birthdays to {{ v.source }}</h2>
+  {% set n = v.to_copy|length %}
+  <p>{{ n }} {{ "birthday" if n == 1 else "birthdays" }} set in Paper Folk {{ "isn't" if n == 1 else "aren't" }} in {{ v.source }} yet:
+    {% for p in v.to_copy %}<b>{{ p.name }}</b> ({{ p.date }}{% if p.was %}, {{ v.source }} has {{ p.was }}{% endif %}){{ ", " if not loop.last else "." }}{% endfor %}
+    Copy {{ "it" if n == 1 else "them" }} once, so {{ v.source }} and your other apps have {{ "it" if n == 1 else "them" }} too. Paper Folk keeps its own copy either way.</p>
+  {% if v.copy_no_year %}<p class="muted">{{ v.copy_no_year|length }} without a year ({{ v.copy_no_year|map(attribute="name")|join(", ") }}) can't be copied: {{ v.source }} needs the year. They stay in Paper Folk.</p>{% endif %}
+  <p class="row" id="copy-ask">
+    <button type="button" class="btn" id="copy-start">Copy {{ n }} {{ "birthday" if n == 1 else "birthdays" }} to {{ v.source }}</button>
+  </p>
+  <div id="copy-confirm" hidden>
+    <p><b>This changes {{ n }} {{ "person" if n == 1 else "people" }} in {{ v.source }}.</b>{% if v.to_copy|selectattr("was")|list %} Dates {{ v.source }} already has are replaced.{% endif %}
+      {% if src_kind == "immich" %}The API key needs the <b>person.update</b> permission.{% else %}Only people the account owns can be changed.{% endif %}</p>
+    <p class="row">
+      <button type="button" class="btn primary" id="copy-go">{{ icon("check") }} Copy to {{ v.source }}</button>
+      <button type="button" class="btn" id="copy-cancel">Cancel</button>
+    </p>
+  </div>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Everyone</h2>
   <table class="exports" id="everyone">

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Copy these birthdays to Immich** (or LibrePhotos), on the Birthdays page: copies the birthdays you set or imported in Paper Folk that Immich doesn't have yet, in one go, after you confirm. Useful for birthdays set before you switched on "Also save birthdays". Needs `person.update` on the API key; dates without a year stay in Paper Folk.
+
 ## 1.6.0
 
 **Upgrading from 1.5.0:** nothing to do; Immich keeps working as before. The Unraid template is now called **Paper Folk for Immich** (container name `Paper-Folk-for-Immich` for new installs); existing containers keep their name and keep updating.

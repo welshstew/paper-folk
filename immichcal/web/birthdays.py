@@ -35,8 +35,41 @@ class BirthdaysMixin:
                         "face_url": f"/img/face/{p['id']}?v={p.get('updatedAt') or ''}",
                         "link": api.person_link(p["id"])})
         out.sort(key=lambda x: x["name"].casefold())
+        can_copy = "save_birthdays" in api.features
+        copy, no_year = self._to_copy(out, api.kind) if can_copy else ([], [])
         return {"people": out, "source": api.label,
-                "write_back": self.settings.effective()["write_birthdays"] and "save_birthdays" in api.features}
+                "write_back": self.settings.effective()["write_birthdays"] and can_copy,
+                "can_copy": can_copy, "to_copy": copy, "copy_no_year": no_year}
+
+    @staticmethod
+    def _to_copy(people, kind):
+        """The birthdays kept in Paper Folk that the photo source doesn't have yet: those
+        with a year, which the source can store, and those without, which it can't."""
+        copy, no_year = [], []
+        for p in people:
+            if p["from"] in (None, kind) or not p["date"]:
+                continue   # no date, or the date is the source's own
+            d = parse_birthday(p["date"])
+            if not d:
+                continue
+            if not has_year(d):
+                no_year.append({"id": p["id"], "name": p["name"]})
+            elif d.isoformat() != (p["source_date"] or "")[:10]:
+                copy.append({"id": p["id"], "name": p["name"], "date": d.isoformat(), "was": p["source_date"]})
+        return copy, no_year
+
+    def copy_birthdays(self):
+        """"Copy these birthdays to <source>": set every Paper Folk birthday with a year that
+        the source doesn't have yet. Asked for by a click (with a confirmation in the page),
+        so it works whether or not "Also save birthdays" is on. Paper Folk keeps its own
+        dates either way."""
+        api = self.api()
+        if "save_birthdays" not in api.features:
+            raise ValueError(f"{api.label} can't store birthdays")
+        view = self.birthdays_view()
+        out = self._write(api, [{"person": p["id"], "date": p["date"]} for p in view["to_copy"]])
+        out["no_year"] = len(view["copy_no_year"])
+        return out
 
     def set_birthdays(self, items):
         """items: [{"person", "date" ("YYYY-MM-DD", "--MM-DD" or None to remove), "from"}]."""
@@ -57,6 +90,12 @@ class BirthdaysMixin:
         api = self.api()
         if "save_birthdays" not in api.features:
             return None
+        return self._write(api, items)
+
+    @staticmethod
+    def _write(api, items):
+        """Set each date that has a year in the source; count the ones without. Stops at
+        the first refusal and says why."""
         out = {"written": 0, "no_year": 0, "error": None, "label": api.label}
         for it in items:
             d = parse_birthday(it["date"]) if it["date"] else None

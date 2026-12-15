@@ -245,3 +245,16 @@ def test_calendar_from_librephotos(app, lp):
     assert any(b["name"] == "Alice Smith" for b in months[3]["birthdays"])
     ids = [p.get("id") or p.get("asset_id") or p.get("asset") for p in months[3]["photos"]]
     assert ids and all(i in lp.world.w.by_id for i in ids), months[3]["photos"][:1]
+
+
+def test_copy_birthdays_to_librephotos(app, lp):
+    client, _svc, _tmp, _im = app
+    client.post("/api/settings", json={"source": "librephotos"})
+    client.post("/api/settings", json={"immich_url": lp.url, "api_key": PASSWORD, "user": USER})
+    frank = next(p["id"] for p in client.get("/api/birthdays").json()["people"] if p["name"] == "Frank Nodob")
+    client.put("/api/birthdays", json={"items": [{"person": frank, "date": "1960-06-01"}]})
+    assert "Copy 1 birthday to LibrePhotos" in client.get("/birthdays").text
+    r = client.post("/api/birthdays/copy").json()
+    assert r["written"] == 1 and r["label"] == "LibrePhotos"
+    assert lp.world.people[int(frank.rsplit("-", 1)[1])]["birthDate"] == "1960-06-01"
+    assert client.get("/api/birthdays").json()["to_copy"] == []
