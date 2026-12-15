@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <Container version="2">
-  <Name>paper-folk</Name>
+  <Name>Paper-Folk-for-Immich</Name>
   <Repository>ghcr.io/welshstew/paper-folk:latest</Repository>
   <Registry>https://github.com/welshstew/paper-folk/pkgs/container/paper-folk</Registry>
   <Network>bridge</Network>
@@ -9,16 +9,17 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/welshstew/paper-folk/issues</Support>
   <Project>https://github.com/welshstew/paper-folk</Project>
-  <Overview>Paper Folk: print things made from the people in your Immich library. Makes a printable family birthday calendar. Everyone in Immich People with a date of birth gets their face on their birthday, and each month's picture is a collage of photos of that month's birthday people (favourites first, group shots preferred). Months without birthdays use your favourites, and an album called "Calendar 2027 - March" hand-picks a month. In the web UI you tick who goes on the calendar (with groups), preview every month, reshuffle, swap and pin photos, then export a self-contained HTML file and an A4 PDF. Also makes A4/A3 "Double" (middle-binding) calendars, a Vistaprint upload pack, and print-ready PDFs for YouLovePrint and Doxzoo. Read-only: it never changes anything in Immich.</Overview>
-  <Description>Paper Folk: print things made from the people in your Immich library. Makes a printable family birthday calendar.
+  <Overview>Paper Folk for Immich: print things made from the people in your photo library. A family birthday calendar (everyone with a date of birth gets their face on their birthday, and each month's picture is a collage of that month's birthday people), a perpetual birthday calendar, playing cards, Trump Cards, Pairs, a Through the years poster and birthday cards. Review everything in the browser, then print at home or export print-ready PDFs for YouLovePrint, Doxzoo, Vistaprint and card printers. Reads Immich, or PhotoPrism, LibrePhotos or a folder of photos tagged in digiKam or Lightroom. Birthdays come from Immich or LibrePhotos, or set them in Paper Folk by hand, from your phone's contacts, a CardDAV server or a birthday calendar. Read-only unless you switch on saving birthdays back.</Overview>
+  <Description>Paper Folk for Immich: print things made from the people in your photo library.
 
-- Everyone in Immich People with a date of birth gets their face on their birthday square.
-- Each month's main picture is a collage of that month's birthday people (group shots first, favourites first). Months without birthdays use your favourites; an album named "Calendar 2027 - March" hand-picks a month.
-- Tick who goes on the calendar, sorted into groups; people without a birthday are flagged with a link to fix them in Immich.
-- Review every month in the browser: click a photo to cycle it, pin, swap, or move and zoom onto a face; approve each month and finalise.
-- Export a self-contained HTML file and A4 PDF, A4/A3 Double (middle-binding) calendars, a Vistaprint upload pack, or print-ready PDFs for YouLovePrint and Doxzoo.
+- Family birthday calendar: everyone with a date of birth gets their face on their birthday, and each month's picture is a collage of that month's birthday people (favourites and group shots first). An album named "Calendar 2027 - March" hand-picks a month.
+- More printables: a perpetual birthday calendar, playing cards, Trump Cards, Pairs, a Through the years poster for a milestone birthday, and folded birthday cards.
+- Review in the browser: tick who goes on, sorted into groups; cycle, swap, pin, or move and zoom onto a face; optional AI looks.
+- Print: at home on A4, A3 or Letter, or print-ready PDFs and images for YouLovePrint, Doxzoo, Vistaprint and online card printers.
+- Photo sources: Immich (an API key with person.read, asset.read, asset.view, album.read and user.read), PhotoPrism (an app password), LibrePhotos (a user name and password), or a folder of photos with face names from digiKam, Lightroom, Picasa or Mylio, mounted read-only.
+- Birthdays: from Immich or LibrePhotos, or set in Paper Folk by hand, from your phone's contacts, a CardDAV server or a birthday calendar.
 
-Needs an Immich API key with read access to people, assets and albums (person.read, asset.read, asset.view, album.read, user.read; optionally face.read to frame Through the years photos on faces). The app never changes anything in Immich, unless you switch on "Also save birthdays in Immich" in Settings (off by default; needs person.update).
+Paper Folk only reads your library, unless you switch on "Also save birthdays" in Settings (off by default; in Immich it needs person.update).
 
 Documentation and screenshots: https://welshstew.github.io/paper-folk/</Description>
   <Category>MediaApp:Photos Productivity: Tools:</Category>

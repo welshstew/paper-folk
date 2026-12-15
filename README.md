@@ -77,7 +77,7 @@ While you're in Immich, open **People**, click each person and set their **name*
 
 ### Community Applications
 
-Once the app is listed in Community Applications, search the **Apps** tab for **Paper Folk**, click **Install**, fill in the fields below and **Apply**. Until then, use option A or B.
+Once the app is listed in Community Applications, search the **Apps** tab for **Paper Folk** (it is listed as **Paper Folk for Immich**, and also reads PhotoPrism, LibrePhotos or a folder), click **Install**, fill in the fields below and **Apply**. Until then, use option A or B.
 
 ### Already installed as `immich-family-calendar`?
 
