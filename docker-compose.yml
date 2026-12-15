@@ -18,6 +18,11 @@ services:
       # PHOTO_SOURCE: "photoprism"
       # PHOTOPRISM_URL: "http://photoprism:2342"
       # PHOTOPRISM_APP_PASSWORD: "an-app-password"
+      # Or from LibrePhotos (it has no API keys: a user name and password):
+      # PHOTO_SOURCE: "librephotos"
+      # LIBREPHOTOS_URL: "http://librephotos:8001"
+      # LIBREPHOTOS_USER: "your-user-name"
+      # LIBREPHOTOS_PASSWORD: "your-password"
       # Or read a folder of photos (with digiKam/Lightroom face tags):
       # PHOTO_SOURCE: "folder"
       # PHOTO_FOLDER: "/photos"

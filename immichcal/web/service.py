@@ -121,19 +121,21 @@ class Service(AIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, Perpetua
         self._pools = {}  # year -> {month key: (time, {pool name: [asset ids]})} for cycling
 
     # ------------------------------------------------------------------ immich
-    def api(self, url=None, key=None, insecure=None):
+    def api(self, url=None, key=None, insecure=None, user=None):
         s = self.settings.effective()
         url = (url or "").strip() or s["immich_url"]
         key = key if key and "•" not in key else s["api_key"]
+        user = (user or "").strip() or s["user"]
         insecure = s["insecure"] if insecure is None else insecure
-        if not url or (s["needs_key"] and not key):
-            raise NotConfigured(f"Set your {s['source_label']} address and key in Settings first.")
+        if not url or (s["needs_key"] and not key) or (s["needs_user"] and not user):
+            what = "address, user name and password" if s["needs_user"] else "address and key"
+            raise NotConfigured(f"Set your {s['source_label']} {what} in Settings first.")
         src = make_source(s["source"], url, key, insecure=insecure, timeout=self.timeout,
-                          data_dir=os.path.join(self.paths.config, "sources"))
+                          data_dir=os.path.join(self.paths.config, "sources"), user=user)
         return WithBirthdays(src, self.birthdays.load())
 
-    def test_connection(self, url=None, key=None, insecure=None):
-        api = self.api(url, key, insecure)
+    def test_connection(self, url=None, key=None, insecure=None, user=None):
+        api = self.api(url, key, insecure, user)
         user = api.check()
         people = [p for p in api.people() if (p.get("name") or "").strip()]
         out = {"ok": True, "user": user.get("name") or user.get("email"),

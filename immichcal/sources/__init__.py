@@ -3,12 +3,12 @@
 from .base import (FEATURES, SEARCH_FILTERS, AuthError, NotSupported, Source, SourceError,
                    UnreachableError)
 
-KINDS = ("immich", "photoprism", "folder")
+KINDS = ("immich", "photoprism", "folder", "librephotos")
 
 
-def make_source(kind, url, key, insecure=False, timeout=60, data_dir=None):
+def make_source(kind, url, key, insecure=False, timeout=60, data_dir=None, user=None):
     """The source for the settings. url is the folder's path for "folder"; data_dir is
-    where a source keeps its own files (the folder's index)."""
+    where a source keeps its own files (the folder's index); user is LibrePhotos' user name."""
     kind = kind or "immich"
     if kind == "immich":
         from ..client import Immich
@@ -16,6 +16,9 @@ def make_source(kind, url, key, insecure=False, timeout=60, data_dir=None):
     if kind == "photoprism":
         from .photoprism import PhotoPrism
         return PhotoPrism(url, key, insecure=insecure, timeout=timeout)
+    if kind == "librephotos":
+        from .librephotos import LibrePhotos
+        return LibrePhotos(url, user, key, insecure=insecure, timeout=timeout)
     if kind == "folder":
         from .folder import Folder
         if not data_dir:

@@ -49,7 +49,7 @@ class BirthdaysMixin:
         return {"saved": len(clean), "immich": self._write_back(clean)}
 
     def _write_back(self, items):
-        """With "Also save birthdays in Immich" on, also set each date that has a year in
+        """With "Also save birthdays in <source>" on, also set each date that has a year in
         the source (stage G). A date without a year, or a removed one, stays in Paper Folk
         only. The Paper Folk save already happened, so a failure here is only reported."""
         if not self.settings.effective()["write_birthdays"]:
@@ -57,7 +57,7 @@ class BirthdaysMixin:
         api = self.api()
         if "save_birthdays" not in api.features:
             return None
-        out = {"written": 0, "no_year": 0, "error": None}
+        out = {"written": 0, "no_year": 0, "error": None, "label": api.label}
         for it in items:
             d = parse_birthday(it["date"]) if it["date"] else None
             if not d:
@@ -68,9 +68,12 @@ class BirthdaysMixin:
             try:
                 api.set_birthday(it["person"], d.isoformat())
             except SourceError as e:
-                if e.status == 403:
+                if e.status == 403 and api.kind == "immich":
                     out["error"] = (f"{api.label} refused: the API key needs the person.update permission "
                                     "to save birthdays. They are saved in Paper Folk.")
+                elif e.status in (403, 404):
+                    out["error"] = (f"{api.label} refused to change that person (only people the account "
+                                    "owns can be changed). The birthdays are saved in Paper Folk.")
                 else:
                     out["error"] = f"Could not save the birthday in {api.label}: {friendly_error(e)}"
                 break

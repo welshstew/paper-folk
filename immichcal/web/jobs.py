@@ -17,6 +17,8 @@ def friendly_error(e):
     if isinstance(e, AuthError):
         if getattr(e, "source", "Immich") == "PhotoPrism":
             return "PhotoPrism rejected the app password. Check it in Settings (it may be wrong or revoked)."
+        if getattr(e, "source", "Immich") == "LibrePhotos":
+            return f"{e} Check the user name and password in Settings."
         return "Immich rejected the API key. Check it in Settings (it may be wrong or revoked)."
     if isinstance(e, UnreachableError):
         return f"{e} — check the {getattr(e, 'source', 'Immich')} address in Settings and that the server is running."

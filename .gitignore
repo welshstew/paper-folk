@@ -11,6 +11,7 @@ family-calendar-*.pdf
 .env
 .env.*
 demo/immich/.secrets.json
+demo/librephotos/.secrets.json
 _site_src/
 deploy/local-gpu/models/
 gpu-test-output/

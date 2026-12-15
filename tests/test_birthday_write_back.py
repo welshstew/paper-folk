@@ -61,7 +61,8 @@ def test_switched_on_dates_with_a_year_go_to_immich(app):
         {"person": ids["Frank Nodob"], "date": "1970-06-01"},   # a year: to Immich too
         {"person": ids["Alice Smith"], "date": "--03-14"},      # no year: Paper Folk only
         {"person": ids["Bob Smith"], "date": None}]})           # removed here, not in Immich
-    assert r.json() == {"saved": 3, "immich": {"written": 1, "no_year": 1, "error": None}}
+    assert r.json() == {"saved": 3, "immich": {"written": 1, "no_year": 1, "error": None,
+                                                    "label": "Immich"}}
     assert _puts(im) == [f"PUT /api/people/{ids['Frank Nodob']}"]
     assert im.world.person_by_id[ids["Frank Nodob"]]["birthDate"] == "1970-06-01"
     assert im.world.person_by_id[ids["Bob Smith"]]["birthDate"] == "1987-03-22"   # unchanged
