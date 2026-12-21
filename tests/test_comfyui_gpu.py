@@ -2,9 +2,9 @@
 
     COMFYUI_URL=http://tower:8188 GPU_TEST_OUT=gpu-test-output python -m pytest -v tests/test_comfyui_gpu.py
 
-COMFYUI_WORKFLOW picks the edit workflow (default: the built-in default); COMFYUI_UPSCALE and
-COMFYUI_CUTOUT pick the others, e.g. COMFYUI_CUTOUT=cutout-rembg. COMFYUI_OVERRIDES is
-JSON in the Settings format, {workflow id: {box id: {input: value}}}, for a server whose model
+COMFYUI_WORKFLOW picks the edit workflow (default: the built-in default); COMFYUI_UPSCALE,
+COMFYUI_CUTOUT, COMFYUI_FILL and COMFYUI_GENERATE pick the others, e.g. COMFYUI_CUTOUT=cutout-rembg.
+COMFYUI_OVERRIDES is JSON in the Settings format, {workflow id: {box id: {input: value}}}, for a server whose model
 files have other names, e.g. on tower:
 
     COMFYUI_WORKFLOW=edit-qwen-image-2.1 \\
@@ -102,3 +102,33 @@ def test_cut_out_sticker(comfy, out_dir):
     s = Image.open(io.BytesIO(sticker(out)))
     assert s.mode == "RGBA" and s.getpixel((0, 0))[3] == 0
     s.save(os.path.join(out_dir, "comfyui-sticker.png"))
+
+
+def test_card_back(comfy, out_dir):
+    """Z-Image-Turbo from a description: card-shaped, with nothing round the edge."""
+    from immichcal.web.deck_ai import BACK_ART_PRESETS, NO_TEXT, same_either_way_up
+    out = comfy.run(task_workflow(comfy, "generate"), prompt=BACK_ART_PRESETS[6]["prompt"] + NO_TEXT, size=(896, 1248))
+    img = Image.open(io.BytesIO(out)).convert("RGB")
+    assert img.size == (896, 1248)
+    corners = [img.getpixel(p) for p in ((2, 2), (893, 2), (2, 1245), (893, 1245))]
+    assert not all(min(c) > 235 for c in corners), "white corners: the model drew a card on paper"
+    blob, _ = same_either_way_up(out)
+    with open(os.path.join(out_dir, "comfyui-card-back.jpg"), "wb") as f:
+        f.write(blob)
+
+
+def test_fill_to_fit(comfy, out_dir):
+    """A 4:3 photo filled out to a two-photo month's tall cell; the photo itself is unchanged."""
+    from immichcal.ai.comfyui import edit_size
+    from immichcal.ai.providers import fit_jpeg
+    from immichcal.web.print_ai import FILL_PROMPT, cell_ratios, fill_pad, paste_back
+    photo = fit_jpeg(open(os.path.join(FAMILY, "alice-smith-2.jpg"), "rb").read(), 1536)[0]
+    w, h = Image.open(io.BytesIO(photo)).size
+    cell = cell_ratios(2)[0]
+    pad = fill_pad(w, h, cell)
+    out = comfy.run(task_workflow(comfy, "fill"), image=photo, prompt=FILL_PROMPT, pad=pad,
+                    size=edit_size(w + pad[0] + pad[2], h + pad[1] + pad[3], 1.0))
+    filled = Image.open(io.BytesIO(paste_back(photo, out, pad)))
+    assert abs(filled.width / filled.height - cell) < 0.02
+    filled.save(os.path.join(out_dir, "comfyui-filled.jpg"), quality=90)
+    side_by_side(photo, paste_back(photo, out, pad), os.path.join(out_dir, "comfyui-fill-before-after.jpg"))

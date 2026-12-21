@@ -114,28 +114,54 @@ BACK_ART_PRESETS = [
     {"key": "seaside", "name": "Seaside", "prompt": "A pattern of seashells, starfish and little waves in soft "
      "blue and sand colours for the back of a family card game."},
 ]
-NO_TEXT = " Flat design, evenly filled to every edge, no text, no letters, no numbers, no people."
+# Models like to draw a whole card, with white rounded corners that would show once cut.
+NO_TEXT = (" Flat design. The pattern fills the whole picture right to every edge and corner, like a "
+           "close-up of printed paper: no card outline, no rounded corners, no white border, no "
+           "background around it. No text, no letters, no numbers, no people.")
 BACK_ART_CARD = "BACK-ART"
 
 
-def same_either_way_up(blob, blend=0.06):
-    """A card back that looks the same upside down: the top half, and the top half turned
-    round for the bottom, blended across the middle."""
-    from PIL import Image
+def same_either_way_up(blob, lowest=0.38, blend=0.012, quiet=0.33):
+    """A card back that looks the same upside down: the picture down to a seam row, and that
+    part turned round below it. The seam goes on the quietest row (closest to the plain
+    background) between `lowest` and half-way, so it cuts through as few shapes as it can; the
+    result is cropped and scaled evenly back to the picture's shape.
+
+    Returns (jpeg, mirrored). A picture with no quiet row (a dense pattern, which the model
+    usually draws symmetrically anyway) is kept as made: any seam would cut its shapes."""
+    from PIL import Image, ImageChops, ImageStat
     im = Image.open(io.BytesIO(blob)).convert("RGB")
     w, h = im.size
-    half = h // 2
-    band = max(2, int(h * blend))
-    top = im.crop((0, 0, w, half + band))
-    out = Image.new("RGB", (w, h))
-    out.paste(top.rotate(180), (0, h - half - band))
-    mask = Image.linear_gradient("L").resize((w, band))   # 0 at the top of the band, 255 at the bottom
-    mask = mask.transpose(Image.FLIP_TOP_BOTTOM)          # keep the top copy above, fade into the turned one
-    out.paste(top.crop((0, 0, w, half)), (0, 0))
-    out.paste(top.crop((0, half, w, half + band)), (0, half), mask)
+    small = im.resize((max(8, w // 8), max(8, h // 8)))
+    bg = tuple(int(v) for v in ImageStat.Stat(small).median)
+    diff = ImageChops.difference(small, Image.new("RGB", small.size, bg)).convert("L")
+    sh = small.height
+    band = max(1, sh // 60)
+
+    def busy(y):
+        return ImageStat.Stat(diff.crop((0, max(0, y - band), small.width, min(sh, y + band + 1)))).mean[0]
+    rows = range(int(sh * lowest), sh // 2 + 1)
+    best = min(rows, key=lambda y: (busy(y), -y))              # quietest; nearer the middle on ties
+    if busy(best) > max(4.0, quiet * ImageStat.Stat(diff).mean[0]):
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=92)
+        return buf.getvalue(), False
+    seam = best * h // sh
+    top = im.crop((0, 0, w, seam))
+    out = Image.new("RGB", (w, 2 * seam))
+    out.paste(top, (0, 0))
+    turned = top.rotate(180)
+    b = max(2, int(h * blend))
+    mask = Image.linear_gradient("L").resize((w, b))      # fade the turned half in over a thin strip
+    out.paste(turned, (0, seam))
+    out.paste(turned.crop((0, 0, w, b)).transpose(Image.FLIP_TOP_BOTTOM).rotate(180), (0, seam - b),
+              mask.transpose(Image.FLIP_TOP_BOTTOM).point(lambda v: v // 2))
+    # back to the picture's shape: crop the sides to match, then scale evenly
+    keep = round(w * out.height / h)
+    out = out.crop(((w - keep) // 2, 0, (w - keep) // 2 + keep, out.height)).resize((w, h), Image.LANCZOS)
     buf = io.BytesIO()
     out.save(buf, "JPEG", quality=92)
-    return buf.getvalue()
+    return buf.getvalue(), True
 
 
 def _deck_ai(d):
@@ -407,8 +433,12 @@ class DeckAIMixin:
         wf = p.workflow(self.comfy_task_workflow("generate"), "generate")
         job.update(f"Making the card back with {wf.name}…", 0, 1)
         w, h = edit_size(size.w, size.h, 1.1)
-        out = p.run(wf, prompt=prompt + NO_TEXT, size=(w, h))
-        out = same_either_way_up(out) if mirror else fit_jpeg(out, 4096, quality=92)[0]
+        full = prompt if prompt[-1] in ".!?" else prompt + "."
+        out = p.run(wf, prompt=full + NO_TEXT, size=(w, h))
+        if mirror:
+            out, mirror = same_either_way_up(out)
+        else:
+            out = fit_jpeg(out, 4096, quality=92)[0]
         vid = uuid.uuid4().hex[:12]
         folder = self._ai_folder(deck_id)
         os.makedirs(folder, exist_ok=True)

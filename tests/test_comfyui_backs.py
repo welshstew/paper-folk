@@ -16,16 +16,37 @@ def comfy():
     f.close()
 
 
-def test_same_either_way_up():
-    im = Image.linear_gradient("L").resize((60, 100)).convert("RGB")   # dark at the top, light below
+def png(im):
     buf = io.BytesIO()
     im.save(buf, "PNG")
-    out = Image.open(io.BytesIO(same_either_way_up(buf.getvalue()))).convert("L")
-    assert out.size == (60, 100)
+    return buf.getvalue()
+
+
+def test_same_either_way_up():
+    # scattered shapes on a plain background, with a plain band below the middle for the seam
+    from PIL import ImageDraw
+    im = Image.new("RGB", (240, 400), (180, 230, 200))
+    d = ImageDraw.Draw(im)
+    for x, y in ((20, 20), (150, 60), (60, 140), (170, 300), (40, 330)):
+        d.ellipse([x, y, x + 40, y + 40], fill=(30, 90, 40))
+    d.rectangle([100, 0, 120, 30], fill=(200, 40, 40))          # a red mark only at the top
+    blob, mirrored = same_either_way_up(png(im))
+    out = Image.open(io.BytesIO(blob)).convert("RGB")
+    assert mirrored and out.size == (240, 400)
     turned = out.rotate(180)
-    diff = max(abs(out.getpixel((x, y)) - turned.getpixel((x, y))) for x in range(0, 60, 7) for y in range(0, 100, 7))
-    assert diff < 24                                       # JPEG noise only
-    assert out.getpixel((30, 2)) < 40 and out.getpixel((30, 97)) < 40
+    diff = max(abs(a - b) for x in range(0, 240, 9) for y in range(0, 400, 9)
+               for a, b in zip(out.getpixel((x, y)), turned.getpixel((x, y))))
+    assert diff < 40                                             # JPEG noise only
+    assert out.getpixel((out.width // 2, 395))[0] > 150          # the red mark, turned round at the bottom
+
+
+def test_dense_patterns_are_kept_as_made():
+    im = Image.new("RGB", (240, 400))
+    for y in range(400):
+        for x in range(0, 240, 2):
+            im.putpixel((x, y), (255, 200, 0) if (x // 10 + y // 10) % 2 else (10, 20, 80))
+    blob, mirrored = same_either_way_up(png(im))
+    assert not mirrored and Image.open(io.BytesIO(blob)).size == (240, 400)
 
 
 def test_back_art_needs_comfyui(app):  # noqa: F811
@@ -53,7 +74,7 @@ def test_make_choose_print_and_delete_back_art(app, comfy, kind):  # noqa: F811
     assert job["status"] == "done", job
     sent = list(comfy.prompts.values())[-1]["graph"]
     texts = [n["inputs"].get("text") for n in sent.values() if n["_meta"]["title"] == "PF Prompt"]
-    assert texts[0].startswith("Gold stars on navy") and "no text" in texts[0]
+    assert texts[0].startswith("Gold stars on navy. Flat design.") and "No text" in texts[0]
     size = next(n["inputs"] for n in sent.values() if n["_meta"]["title"] == "PF Size")
     assert size["height"] > size["width"] if kind != "pairs" else size["height"] == size["width"]  # card-shaped
 

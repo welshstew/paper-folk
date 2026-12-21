@@ -62,8 +62,10 @@ Check the new edges before printing: the model can add odd things at the very ed
 Playing cards, Trump Cards and Pairs have **AI art for the back** under **Card options** once a Make-a-picture workflow is ready. Pick an idea (Art deco, Damask, Retro shapes, Stars and moons, Botanical, Tartan, Dinosaurs, Seaside) or describe your own, then **Make back art**. Each one made is kept beside the form; click one to use it, or ✕ to delete it. **Back → AI art** switches between it and the pattern or photo.
 
 - Only the description is sent, never a photo.
-- **The same either way up** (on by default) mirrors the top half into the bottom half, like a real deck, so no card shows which way up it was dealt.
+- **The same either way up** (on by default) turns the top half round into the bottom half, like a real deck, so no card shows which way up it was dealt. The seam goes on the quietest strip near the middle, so it doesn't cut through shapes. A busy all-over pattern with no quiet strip is kept as it's made: the model usually draws those symmetrically anyway.
 - The description always asks for no text: AI models garble letters.
+
+Tested on the RX 6750 XT: a card back takes about 3 minutes once Z-Image-Turbo is loaded (15 minutes for the first one, loading from the array). The built-in workflow stores Z-Image-Turbo as fp8. In bf16 (12.3 GB) it ran out of memory alongside the text encoder with ComfyUI capped at 16 GB. With more memory, set its **weight_dtype** to **default** in Settings for a little more detail.
 
 ## Your own workflows
 

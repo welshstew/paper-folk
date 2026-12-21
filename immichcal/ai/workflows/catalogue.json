@@ -209,9 +209,9 @@
       "file": "generate-z-image-turbo.json",
       "name": "Z-Image-Turbo",
       "task": "generate",
-      "about": "Makes card backs, borders and cover art from a prompt. Quick (8 steps), and the licence allows any use.",
+      "about": "Makes card backs, borders and cover art from a prompt. Quick (8 steps), and the licence allows any use. Stored as fp8 so it fits a 12 GB card with ComfyUI capped at 16 GB of memory; with more memory, set weight_dtype to default for a little more detail.",
       "licence": "Apache 2.0",
-      "speed": "8 steps",
+      "speed": "8 steps. On a 12 GB RX 6750 XT about 3 minutes a picture once loaded",
       "settings": {},
       "models": [
         {

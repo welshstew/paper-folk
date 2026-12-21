@@ -1,5 +1,5 @@
 {
-  "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "z_image_turbo_bf16.safetensors", "weight_dtype": "default"}, "_meta": {"title": "Load Z-Image-Turbo"}},
+  "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "z_image_turbo_bf16.safetensors", "weight_dtype": "fp8_e4m3fn"}, "_meta": {"title": "Load Z-Image-Turbo (stored as fp8: half the memory)"}},
   "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b.safetensors", "type": "lumina2", "device": "default"}, "_meta": {"title": "Load text encoder (on the CPU it needs about 16 GB of RAM)"}},
   "3": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}, "_meta": {"title": "Load VAE"}},
   "4": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": 3.0}, "_meta": {"title": "Shift 3"}},

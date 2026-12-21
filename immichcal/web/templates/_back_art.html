@@ -14,7 +14,7 @@
   {% if ba.ready %}
   <div class="chips">{% for p in ba.presets %}<button type="button" class="chip" data-art-preset="{{ p.key }}" data-prompt="{{ p.prompt }}">{{ p.name }}</button>{% endfor %}</div>
   <label>Describe the back <textarea name="art_prompt" maxlength="1000" rows="3" placeholder="A pattern of seashells and starfish in soft blue…"></textarea></label>
-  <label class="check"><input type="checkbox" name="art_mirror" checked> The same either way up <small class="muted">(like a real deck: no right way up when the cards are dealt)</small></label>
+  <label class="check"><input type="checkbox" name="art_mirror" checked> The same either way up <small class="muted">(like a real deck: no right way up when the cards are dealt. A busy all-over pattern is kept as it's made, since the model usually draws those symmetrically.)</small></label>
   <div class="row"><button type="button" class="btn small primary" data-art-make>Make back art</button></div>
   <div class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
   <p class="muted small">Made on your ComfyUI server from the description alone: no photos are sent. Text in AI pictures comes out garbled, so the description asks for none.</p>
