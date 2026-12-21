@@ -8,6 +8,11 @@ Nothing new is invented: the built-in workflow is Real-ESRGAN, with no prompt.
 
 Stickers: the Vistaprint pack can add cut-out faces (transparent background, white edge)
 next to its round faces, made by the cut-out workflow.
+
+Fill to fit: on a Double page a portrait photo in a wide collage cell loses half of
+itself to the crop (heads first). The fill workflow pads the photo to the cell's shape and
+makes up the new edges; Paper Folk then puts the original back over the middle at full
+size, so nothing inside the photo changes. Saved as a version with kind "filled".
 """
 
 from __future__ import annotations
@@ -39,6 +44,80 @@ def slot_mm(fmt, n):
 
 def dpi_for(px_long, fmt, n):
     return round(px_long / (slot_mm(fmt, n) / 25.4))
+
+
+CROP_LOSS = 0.3         # flag photos that lose this much of themselves to the crop
+MAX_FILL = 2.5          # never make a photo more than this much wider or taller
+FILL_PX = 1536          # long side of the photo sent to the fill workflow
+FILL_PROMPT = ("Fill the plain grey border by continuing the scene outwards naturally, with the same light, "
+               "colours and style. Keep everything inside the border exactly the same. Add no people.")
+
+
+def cell_ratios(n, fmt="a4-double"):
+    """width/height of each photo's cell in an n-photo Double collage (render.py's grids)."""
+    w, h = PHOTO_AREA_MM[fmt]
+    if n <= 0:
+        return []
+    grids = {  # (cols fr, rows), then each photo's (col fr span, row span)
+        1: ((1,), 1, [(1, 1)]),
+        2: ((1, 1), 1, [(1, 1), (1, 1)]),
+        3: ((2, 1), 2, [(2, 2), (1, 1), (1, 1)]),
+        4: ((2, 1, 1), 2, [(2, 2), (1, 1), (1, 1), (2, 1)]),
+        5: ((2, 1, 1), 2, [(2, 2)] + [(1, 1)] * 4),
+        6: ((1, 1, 1), 3, [(2, 2)] + [(1, 1)] * 5),
+    }
+    if n in grids:
+        cols, rows, spans = grids[n]
+    else:
+        rows = math.ceil((n + 3) / 4)
+        cols, spans = (1, 1, 1, 1), [(2, 2)] + [(1, 1)] * (n - 1)
+    fr = w / sum(cols)
+    return [round((cw * fr) / (rh * h / rows), 3) for cw, rh in spans]
+
+
+def crop_loss(photo_ratio, cell_ratio):
+    """How much of a photo object-fit: cover cuts off (0-1)."""
+    return 1 - min(photo_ratio / cell_ratio, cell_ratio / photo_ratio)
+
+
+def fill_pad(w, h, cell_ratio):
+    """(left, top, right, bottom) px that pad a w x h photo to the cell's shape, centred,
+    at most MAX_FILL times the photo."""
+    if w / h < cell_ratio:
+        new_w = min(round(h * cell_ratio), round(w * MAX_FILL))
+        extra = new_w - w
+        return (extra // 2, 0, extra - extra // 2, 0)
+    new_h = min(round(w / cell_ratio), round(h * MAX_FILL))
+    extra = new_h - h
+    return (0, extra // 2, 0, extra - extra // 2)
+
+
+def paste_back(original, filled, pad, feather=0.03):
+    """The filled picture at the original's full size, with the original put back over the
+    middle and blended in over a thin strip, so only the new edges are made up."""
+    from PIL import Image, ImageDraw, ImageFilter
+    im = Image.open(io.BytesIO(original)).convert("RGB")
+    left, top, right, bottom = pad
+    size = (im.width + left + right, im.height + top + bottom)
+    out = Image.open(io.BytesIO(filled)).convert("RGB").resize(size, Image.LANCZOS)
+    f = max(2, int(max(im.size) * feather))
+    mask = Image.new("L", im.size, 0)
+    # fully the original inside, fading out towards the sides that were padded
+    inset = (f if left else 0, f if top else 0, im.width - (f if right else 0), im.height - (f if bottom else 0))
+    ImageDraw.Draw(mask).rectangle([inset[0], inset[1], inset[2] - 1, inset[3] - 1], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(f / 2))
+    if not left:
+        mask.paste(255, (0, 0, f, im.height))
+    if not right:
+        mask.paste(255, (im.width - f, 0, im.width, im.height))
+    if not top:
+        mask.paste(255, (0, 0, im.width, f))
+    if not bottom:
+        mask.paste(255, (0, im.height - f, im.width, im.height))
+    out.paste(im, (left, top), mask)
+    buf = io.BytesIO()
+    out.save(buf, "JPEG", quality=92)
+    return buf.getvalue()
 
 
 def image_size(path):
@@ -109,7 +188,128 @@ class PrintAIMixin:
                         out[fmt].append({"month": m, "month_name": MONTHS[m - 1], "asset": a, "variant": vid,
                                          "px": size, "dpi": dpi})
         out["ready"] = self.comfy_ready("upscale")
+        out["cropped"] = self.crop_check(year, st)
+        out["fill_ready"] = self.comfy_ready("fill")
         return out
+
+    def crop_check(self, year, st=None):
+        """Photos that lose a lot to the crop on a Double page: [{month, month_name, asset,
+        variant, loss (%), cell, filled: [{id, url, chosen}]}]. Empty on other formats."""
+        from ..render_double import FORMATS
+        st = st or self._generated(year)
+        if st["options"].get("format") not in FORMATS:
+            return []
+        chosen = self.chosen_variants(st)
+        ai = _ai_state(st)
+        folder = os.path.join(self.paths.config, "ai", str(int(year)))
+        out = []
+        for m in range(1, 13):
+            ids = st["months"][str(m)]["photo_ids"]
+            ratios = cell_ratios(len(ids))
+            for a, cell in zip(ids, ratios):
+                vid = chosen.get(a)
+                v = ai["variants"].get(vid) if vid else None
+                filled = [{"id": k, "url": f"/img/ai/{int(year)}/{k}", "chosen": k == vid}
+                          for k, x in sorted(ai["variants"].items(), key=lambda kv: kv[1]["created"])
+                          if x["asset"] == a and x.get("kind") == "filled"]
+                try:
+                    if v:
+                        w, h = v.get("px") or image_size(os.path.join(folder, v["file"]))
+                    else:
+                        w, h = self._photo_size(a)
+                except (OSError, RuntimeError, KeyError, ValueError):
+                    continue
+                loss = crop_loss(w / h, cell)
+                if loss >= CROP_LOSS or filled:
+                    out.append({"month": m, "month_name": MONTHS[m - 1], "asset": a, "variant": vid,
+                                "loss": round(loss * 100), "cell": cell, "filled": filled,
+                                "from_filled": bool(v and v.get("kind") == "filled")})
+        return out
+
+    def _photo_size(self, aid):
+        """(w, h) of a library photo, from its small thumbnail (the shape is all we need)."""
+        from PIL import Image
+        blob, _ = self.image("thumb", aid)
+        with Image.open(io.BytesIO(blob)) as im:
+            return im.size
+
+    # ------------------------------------------------------------------ fill to fit
+    def start_fill(self, year, assets=None):
+        """Fill photos out to their cell's shape (all the badly cropped ones if none are named)."""
+        year = int(year)
+        st = self._generated(year)
+        if not st["options"].get("ai_enabled"):
+            raise ValueError("Switch on AI versions for this calendar first (✨ AI page).")
+        if not self.comfy_ready("fill"):
+            raise ValueError("Fill to fit needs ComfyUI with a Fill-to-fit workflow: switch it on in Settings.")
+        todo = {x["asset"]: x for x in self.crop_check(year, st) if not x["from_filled"] and x["loss"] >= 5}
+        if assets is not None:
+            todo = {a: todo[a] for a in dict.fromkeys(assets) if a in todo}
+        else:
+            todo = {a: x for a, x in todo.items() if x["loss"] >= CROP_LOSS * 100}
+        if not todo:
+            raise ValueError("Nothing to fill: every photo already fits its space.")
+        return self.jobs.submit("ai", year, lambda job: self._fill(job, year, list(todo.values())))
+
+    def _fill(self, job, year, items):
+        from PIL import Image
+
+        from ..ai.comfyui import edit_size
+        from ..ai.providers import fit_jpeg
+        from ..builder import downscale
+        from ..cache import ImageCache
+        from .ai import SOURCE_PX
+        p = self.comfy_provider()
+        wf = p.workflow(self.comfy_task_workflow("fill"), "fill")
+        folder = os.path.join(self.paths.config, "ai", str(year))
+        os.makedirs(folder, exist_ok=True)
+        made, errors = 0, {}
+        for i, x in enumerate(items, 1):
+            a, vid = x["asset"], x["variant"]
+            job.update(f"Filling photo {i} of {len(items)} ({x['month_name']}) with {wf.name}…", i - 1, len(items))
+            with self._lock(year):
+                st = self._generated(year)
+                ai = _ai_state(st)
+                v = dict(ai["variants"][vid]) if vid else None
+            try:
+                if v:
+                    with open(os.path.join(folder, v["file"]), "rb") as f:
+                        original = f.read()
+                else:
+                    api = self.api()
+                    original = self._cached_or_fetch(f"print{SOURCE_PX}", ImageCache.key(a),
+                                                     lambda: downscale(api.fullsize(a), SOURCE_PX))
+                    original = original[0] if isinstance(original, tuple) else original
+                    if not original:
+                        raise AIError("Couldn't fetch the photo from Immich.")
+                small, _ = fit_jpeg(original, FILL_PX)
+                sw, sh = Image.open(io.BytesIO(small)).size
+                pad = fill_pad(sw, sh, x["cell"])
+                out = p.run(wf, image=small, prompt=FILL_PROMPT, pad=pad,
+                            size=edit_size(sw + pad[0] + pad[2], sh + pad[1] + pad[3], 1.0))
+                ow, oh = Image.open(io.BytesIO(original)).size
+                k = ow / sw
+                blob = paste_back(original, out, tuple(round(q * k) for q in pad))
+            except AIError as e:
+                errors[a] = str(e)
+                continue
+            new = uuid.uuid4().hex[:12]
+            with open(os.path.join(folder, f"{new}.jpg"), "wb") as f:
+                f.write(blob)
+            fw, fh = image_size(os.path.join(folder, f"{new}.jpg"))
+            with self._lock(year):
+                st = self._generated(year)
+                ai = _ai_state(st)
+                base = v or {"asset": a, "set": None, "prompt": FILL_PROMPT}
+                ai["variants"][new] = dict(base, file=f"{new}.jpg", kind="filled", filled_from=vid,
+                                           provider="comfyui", model=wf.id, px=[fw, fh], cost=0,
+                                           created=dt.datetime.now().isoformat(timespec="seconds"))
+                ai["chosen"][a] = new
+                self._months_changed(st, a)
+                self.calendars.save(st)
+            made += 1
+        job.update("Finished", len(items), len(items))
+        return {"made": made, "failed": len(errors), "errors": {a[:8]: m for a, m in errors.items()}}
 
     # ------------------------------------------------------------------ sharpen
     def start_sharpen(self, year, variants=None):

@@ -8,6 +8,8 @@
 - **Import your own workflow**: title the boxes `PF Image`, `PF Prompt`, `PF Seed`, `PF Size` and `PF Output`, export it from ComfyUI with **Export (API)** and import it in Settings. Paper Folk checks it against your server and lists missing models or custom boxes. **Download for ComfyUI** gives any workflow back as a starting point.
 - **Sharpen for print**: AI versions come back at about 1 megapixel and print soft on a whole page. The AI page now lists chosen versions below 200 DPI on an A4 or A3 Double (the Export page warns too), and **Sharpen for print** makes a 4200 px copy with ComfyUI (Real-ESRGAN: nothing invented, no prompt). The copy is chosen in place of the version, which stays.
 - **Cut-out face stickers** in the Vistaprint pack: tick **Add cut-out face stickers too** for a `stickers/` folder of birthday faces cut out with a white edge (ComfyUI, BiRefNet or rembg).
+- **Fill to fit**: Double calendars list photos that lose a third or more to the crop (AI page and Export page). **Fill to fit** extends them to their space's shape with ComfyUI (FLUX.2 klein or Qwen-Image), then puts the photo itself back over the middle, so only the new edges are made up.
+- **AI art for card backs**: playing cards, Trump Cards and Pairs can have a back made from a description (ideas included), the same either way up, with ComfyUI and Z-Image-Turbo. Only the description is sent.
 - New [ComfyUI guide](docs/comfyui.md), with notes for AMD cards tested on an RX 6750 XT.
 
 ## 1.6.1

@@ -130,3 +130,68 @@ def test_stickers_need_comfyui(gen):  # noqa: F811
     finalize(c)
     r = c.post(f"/api/calendars/{YEAR}/vistaprint", json={"format": "a4-double", "stickers": True})
     assert r.status_code == 400 and "Cut-out stickers need ComfyUI" in r.json()["error"]
+
+
+# --------------------------------------------------------------------------- fill to fit
+def test_cell_shapes_crop_loss_and_padding():
+    from immichcal.web.print_ai import cell_ratios, crop_loss, fill_pad
+    assert cell_ratios(1) == [round(279 / 181, 3)]
+    assert cell_ratios(2) == [round(139.5 / 181, 3)] * 2
+    r3 = cell_ratios(3)
+    assert r3[0] == round(186 / 181, 3) and r3[1] == round(93 / 90.5, 3)
+    assert len(cell_ratios(9)) == 9
+    assert crop_loss(4 / 3, 4 / 3) == 0 and round(crop_loss(0.75, 1.5), 2) == 0.5
+    assert fill_pad(300, 400, 1.5) == (150, 0, 150, 0)            # portrait into wide: sides
+    assert fill_pad(400, 300, 0.75) == (0, 116, 0, 117)           # wide into tall: top and bottom
+    assert fill_pad(100, 100, 5.0) == (75, 0, 75, 0)              # at most 2.5 times as wide
+
+
+def test_paste_back_keeps_the_photo_and_adds_edges():
+    from immichcal.web.print_ai import paste_back
+    photo = Image.new("RGB", (400, 300), (20, 120, 220))
+    filled = Image.new("RGB", (300, 150), (230, 30, 30))         # the AI's smaller, wider picture
+    b1, b2 = io.BytesIO(), io.BytesIO()
+    photo.save(b1, "JPEG")
+    filled.save(b2, "JPEG")
+    out = Image.open(io.BytesIO(paste_back(b1.getvalue(), b2.getvalue(), (100, 0, 100, 0)))).convert("RGB")
+    assert out.size == (600, 300)
+    assert out.getpixel((300, 150))[2] > 200 and out.getpixel((300, 2))[2] > 200   # photo, top edge kept
+    assert out.getpixel((20, 150))[0] > 200                                         # new edge
+
+
+def test_fill_to_fit(generated, comfy):  # noqa: F811
+    c, svc, _ = generated
+    setup(c, comfy.url)
+    c.put(f"/api/calendars/{YEAR}/options", json={"ai_enabled": True, "photos": 2, "format": "a4-double"})
+    assert run_job(c, svc, f"/api/calendars/{YEAR}/generate", {"fresh": True})[0]["status"] == "done"
+    chk = c.get(f"/api/calendars/{YEAR}/print-check").json()
+    assert chk["fill_ready"] and chk["cropped"]
+    x = chk["cropped"][0]
+    assert x["loss"] >= 30 and x["variant"] is None and x["cell"] < 1          # a 4:3 photo in a tall cell
+    page = c.get(f"/calendar/{YEAR}/ai").text
+    assert 'id="fill-check"' in page and 'id="fill-all"' in page
+    c.post(f"/api/calendars/{YEAR}/finalize", json={"finalized": False})
+    assert "a third or more to the crop" in c.get(f"/exports?year={YEAR}").text
+
+    res, job = run_job(c, svc, f"/api/calendars/{YEAR}/ai/fill", {"assets": [x["asset"]]})
+    assert res["status"] == "done" and res["result"]["made"] == 1, res
+    graph = list(comfy.prompts.values())[-1]["graph"]
+    pad = next(n["inputs"] for n in graph.values() if n["_meta"]["title"] == "PF Pad")
+    assert pad["top"] > 0 and pad["bottom"] > 0 and pad["left"] == 0             # taller, not wider
+    after = c.get(f"/api/calendars/{YEAR}/print-check").json()["cropped"]
+    y = next(i for i in after if i["asset"] == x["asset"])
+    assert y["from_filled"] and y["loss"] < 5 and y["filled"][0]["chosen"]
+    img = Image.open(io.BytesIO(c.get(y["filled"][0]["url"]).content)).convert("RGB")
+    assert abs(img.width / img.height - x["cell"]) < 0.05
+    assert img.getpixel((img.width // 2, 2))[0] > 180                            # the fake's red edge
+    # back to the cropped photo: the filled version stays, to choose again
+    c.post(f"/api/calendars/{YEAR}/ai/choose", json={"asset_id": x["asset"], "variant_id": None})
+    z = next(i for i in c.get(f"/api/calendars/{YEAR}/print-check").json()["cropped"] if i["asset"] == x["asset"])
+    assert not z["from_filled"] and len(z["filled"]) == 1 and not z["filled"][0]["chosen"]
+
+
+def test_fill_needs_comfyui(generated):  # noqa: F811
+    c, _, _ = generated
+    c.put(f"/api/calendars/{YEAR}/options", json={"ai_enabled": True})
+    r = c.post(f"/api/calendars/{YEAR}/ai/fill", json={})
+    assert r.status_code == 400 and "ComfyUI" in r.json()["error"]

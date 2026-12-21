@@ -356,6 +356,42 @@
     });
   }
 
+  /* Card-back art (ComfyUI) on the deck, Trump Cards and Pairs pages. */
+  function backArt() {
+    const box = $("#back-art");
+    if (!box) return;
+    const base = `/api/decks/${box.dataset.deck}`;
+    const ta = $("[name=art_prompt]", box);
+    let preset = null;
+    $$("[data-art-preset]", box).forEach((b) => b.addEventListener("click", () => {
+      ta.value = b.dataset.prompt;
+      preset = b.dataset.artPreset;
+      $$("[data-art-preset]", box).forEach((x) => x.classList.toggle("on", x === b));
+    }));
+    if (ta) ta.addEventListener("input", () => { preset = null; });
+    const make = $("[data-art-make]", box);
+    if (make) make.addEventListener("click", () => busy(make, async () => {
+      if (ta.value.trim().length < 3) throw new Error("Describe the back, or pick an idea.");
+      make.textContent = "Making…";
+      const { data } = await api("POST", `${base}/back-art`, { prompt: ta.value.trim(), preset, mirror: $("[name=art_mirror]", box).checked });
+      await follow(data, $(".progress", box));
+      toast("New card back made");
+      location.reload();
+    }));
+    box.addEventListener("click", (e) => {
+      const pick = e.target.closest("[data-art]"), drop = e.target.closest("[data-art-del]");
+      if (pick) busy(pick, async () => {
+        await api("PUT", `${base}/options`, { back_style: "art", back_art: pick.dataset.art });
+        location.reload();
+      });
+      if (drop) busy(drop, async () => {
+        await api("DELETE", `${base}/ai/${drop.dataset.artDel}`);
+        location.reload();
+      });
+    });
+  }
+  backArt();
+
   /* ---------------------------------------------------------------- people */
   Pages.people = function () {
     const list = $("#people");
@@ -775,6 +811,29 @@
       toast(`Sharpened ${r.made} version${r.made === 1 ? "" : "s"} for print` + (r.failed ? `, ${r.failed} failed` : ""));
       location.reload();
     }));
+    const fillBox = $("#fill-check");
+    if (fillBox) {
+      const runFill = (btn, assets) => busy(btn, async () => {
+        btn.textContent = "Filling…";
+        const { data } = await api("POST", `/api/calendars/${YEAR}/ai/fill`, assets ? { assets } : {});
+        const job = await follow(data, $(".progress", fillBox));
+        const r = job.result || {};
+        toast(`Filled ${r.made} photo${r.made === 1 ? "" : "s"} to fit` + (r.failed ? `, ${r.failed} failed` : ""));
+        location.reload();
+      });
+      const all = $("#fill-all");
+      if (all) all.addEventListener("click", () => runFill(all, null));
+      fillBox.addEventListener("click", (e) => {
+        const one = e.target.closest("[data-fill-one]"), pick = e.target.closest("[data-fill-choose]");
+        if (one) runFill(one, [one.dataset.fillOne]);
+        if (pick) busy(pick, async () => {
+          const asset = pick.closest("[data-asset]").dataset.asset;
+          const vid = pick.dataset.fillChoose || pick.dataset.prev || null;
+          await api("POST", `/api/calendars/${YEAR}/ai/choose`, { asset_id: asset, variant_id: vid });
+          location.reload();
+        });
+      });
+    }
     const sel = new Set();
     const form = $("#new-set");
     const update = () => {

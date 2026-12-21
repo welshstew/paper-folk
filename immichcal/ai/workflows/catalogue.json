@@ -127,6 +127,112 @@
         "ComfyUI_essentials"
       ],
       "models": []
+    },
+    {
+      "id": "fill-flux2-klein",
+      "file": "fill-flux2-klein.json",
+      "name": "FLUX.2 klein fill",
+      "task": "fill",
+      "about": "Extends a photo outwards to fill a wider or taller space. Paper Folk puts the original photo back over the middle, so only the new edges are made up.",
+      "licence": "Apache 2.0",
+      "speed": "4 steps. Not yet timed on a 12 GB card",
+      "settings": {
+        "megapixels": 1.0
+      },
+      "models": [
+        {
+          "file": "flux-2-klein-4b.safetensors",
+          "folder": "diffusion_models",
+          "size": "7.8 GB",
+          "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/diffusion_models/flux-2-klein-4b.safetensors",
+          "alt": {
+            "file": "flux-2-klein-4b-fp8.safetensors",
+            "size": "4.1 GB",
+            "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors",
+            "why": "Half the size: better on cards and servers with little memory."
+          }
+        },
+        {
+          "file": "qwen_3_4b.safetensors",
+          "folder": "text_encoders",
+          "size": "8.0 GB",
+          "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"
+        },
+        {
+          "file": "flux2-vae.safetensors",
+          "folder": "vae",
+          "size": "0.3 GB",
+          "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"
+        }
+      ]
+    },
+    {
+      "id": "fill-qwen-image-2.1",
+      "file": "fill-qwen-image-2.1.json",
+      "name": "Qwen-Image 2.1 fill",
+      "task": "fill",
+      "about": "Fill to fit with the larger Qwen model. Paper Folk puts the original photo back over the middle. Check Qwen's licence before selling anything you make with it.",
+      "licence": "Qwen licence: check before commercial use",
+      "speed": "8 steps. On a 12 GB RX 6750 XT about 8 minutes a photo once loaded, mostly the text encoder on the CPU",
+      "settings": {
+        "megapixels": 1.0
+      },
+      "models": [
+        {
+          "file": "qwen_image_2.1_int8_convrot.safetensors",
+          "folder": "diffusion_models",
+          "size": "7.3 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors"
+        },
+        {
+          "file": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors",
+          "folder": "loras",
+          "size": "0.9 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"
+        },
+        {
+          "file": "qwen3vl_8b_int8_convrot.safetensors",
+          "folder": "text_encoders",
+          "size": "9.4 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors"
+        },
+        {
+          "file": "qwen_image_2.1_vae_bf16.safetensors",
+          "folder": "vae",
+          "size": "0.7 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors"
+        }
+      ]
+    },
+    {
+      "id": "generate-z-image-turbo",
+      "file": "generate-z-image-turbo.json",
+      "name": "Z-Image-Turbo",
+      "task": "generate",
+      "about": "Makes card backs, borders and cover art from a prompt. Quick (8 steps), and the licence allows any use.",
+      "licence": "Apache 2.0",
+      "speed": "8 steps",
+      "settings": {},
+      "models": [
+        {
+          "file": "z_image_turbo_bf16.safetensors",
+          "folder": "diffusion_models",
+          "size": "12.3 GB",
+          "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors"
+        },
+        {
+          "file": "qwen_3_4b.safetensors",
+          "folder": "text_encoders",
+          "size": "8.0 GB",
+          "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"
+        },
+        {
+          "file": "ae.safetensors",
+          "folder": "vae",
+          "size": "0.3 GB",
+          "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors"
+        }
+      ]
     }
   ]
 }

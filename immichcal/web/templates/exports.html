@@ -34,6 +34,12 @@
   may print soft on an A3 Double ({{ soft['a4-double']|length }} on an A4 Double).
   {% if soft.ready %}<a href="/calendar/{{ year }}/ai#print-check">Sharpen for print</a> first.{% else %}See the <a href="/calendar/{{ year }}/ai#print-check">AI page</a>.{% endif %}</div>
 {% endif %}
+{% set crop_todo = (soft.cropped if soft else [])|selectattr('loss', 'ge', 30)|rejectattr('from_filled')|list %}
+{% if crop_todo %}
+<div class="banner warn narrow">{{ crop_todo|length }} photo{{ ' loses' if crop_todo|length == 1 else 's lose' }} a third or more to the crop on the Double pages
+  ({% for x in crop_todo %}{{ x.month_name }}{{ ', ' if not loop.last }}{% endfor %}).
+  {% if soft.fill_ready %}<a href="/calendar/{{ year }}/ai#fill-check">Fill to fit</a> extends them to their space's shape.{% else %}Adjust them in the calendar, or see the <a href="/calendar/{{ year }}/ai#fill-check">AI page</a>.{% endif %}</div>
+{% endif %}
 
 {% if s.finalized_at %}
 <section class="card narrow">

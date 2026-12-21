@@ -1,0 +1,26 @@
+{# Card-back art from a prompt (ComfyUI). Needs v (a deck view). #}
+{% macro back_art(v) %}{% set ba = v.ai.back_art %}
+{% if ba.ready or ba.made %}
+<details class="back-art" id="back-art" data-deck="{{ v.id }}" {% if v.options.back_style == 'art' %}open{% endif %}>
+  <summary>AI art for the back <span class="muted small">(ComfyUI)</span></summary>
+  {% if ba.made %}
+  <div class="ba-made">
+    {% for a in ba.made %}
+    <span class="ai-v-wrap"><button type="button" class="ai-v{{ ' current' if a.current }}" data-art="{{ a.id }}" title="{{ a.preset or 'Own prompt' }}">
+      <img src="{{ a.thumb_url }}" alt="Card-back art"></button><button type="button" class="ai-x" data-art-del="{{ a.id }}" aria-label="Delete this art">✕</button></span>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if ba.ready %}
+  <div class="chips">{% for p in ba.presets %}<button type="button" class="chip" data-art-preset="{{ p.key }}" data-prompt="{{ p.prompt }}">{{ p.name }}</button>{% endfor %}</div>
+  <label>Describe the back <textarea name="art_prompt" maxlength="1000" rows="3" placeholder="A pattern of seashells and starfish in soft blue…"></textarea></label>
+  <label class="check"><input type="checkbox" name="art_mirror" checked> The same either way up <small class="muted">(like a real deck: no right way up when the cards are dealt)</small></label>
+  <div class="row"><button type="button" class="btn small primary" data-art-make>Make back art</button></div>
+  <div class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+  <p class="muted small">Made on your ComfyUI server from the description alone: no photos are sent. Text in AI pictures comes out garbled, so the description asks for none.</p>
+  {% else %}
+  <p class="muted small">Switch on ComfyUI with a Make-a-picture workflow in <a href="/settings#comfy">Settings</a> to make more.</p>
+  {% endif %}
+</details>
+{% endif %}
+{% endmacro %}

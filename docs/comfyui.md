@@ -22,6 +22,9 @@ Already have a model under another name, such as the FP8 build or a GGUF file? U
 | Real-ESRGAN x4 | Sharpen for print | BSD-3-Clause | Enlarges to print size. No prompt, so it can't add or change faces. 67 MB; ComfyUI Manager lists it as "RealESRGAN x4". |
 | BiRefNet v2 | Cut-out | MIT | Cuts people out cleanly, hair included, with ComfyUI's own background-removal boxes. |
 | rembg (ComfyUI essentials) | Cut-out | MIT | For servers with the ComfyUI_essentials custom boxes. Its people model downloads itself the first time. Softer edges. |
+| FLUX.2 klein fill | Fill to fit | Apache 2.0 | Extends a photo outwards. Same model files as the klein edit. |
+| Qwen-Image 2.1 fill | Fill to fit | Qwen licence | The same with Qwen. Same model files as the Qwen edit. |
+| Z-Image-Turbo | Make a picture | Apache 2.0 | Card backs from a description. 8 steps. |
 
 Every built-in idea (Space adventure, Pirates, Watercolour and so on) and every card style works with either one.
 
@@ -43,6 +46,25 @@ The **Vistaprint upload pack** (Export page) has **Add cut-out face stickers too
 
 About 2 seconds a face on the RX 6750 XT with rembg.
 
+## Fill to fit
+
+On a Double page every photo fills its space and the rest is cut off. A landscape photo in one of the tall spaces of a two-photo month loses about 40% of itself, and a portrait photo on a one-photo month loses half, heads first.
+
+- On a Double calendar's **✨ AI** page, **Photos cropped a lot** lists every photo that loses a third or more, with how much. The **Export** page warns about them too.
+- **Fill to fit** (one photo, or all of them) pads each photo to its space's shape and has the Fill-to-fit workflow make up the new edges. Paper Folk then puts the photo itself back over the middle at full size, blended over a thin strip, so nothing in the photo changes: only the edges are new.
+- The filled copy is chosen in place of the photo. **Cropped** chooses the photo (or the AI version it was filled from) again; the filled copy stays.
+- A photo is never made more than 2½ times as wide or tall.
+
+Check the new edges before printing: the model can add odd things at the very edge of a busy scene. The prompt asks for no new people.
+
+## Card backs
+
+Playing cards, Trump Cards and Pairs have **AI art for the back** under **Card options** once a Make-a-picture workflow is ready. Pick an idea (Art deco, Damask, Retro shapes, Stars and moons, Botanical, Tartan, Dinosaurs, Seaside) or describe your own, then **Make back art**. Each one made is kept beside the form; click one to use it, or ✕ to delete it. **Back → AI art** switches between it and the pattern or photo.
+
+- Only the description is sent, never a photo.
+- **The same either way up** (on by default) mirrors the top half into the bottom half, like a real deck, so no card shows which way up it was dealt.
+- The description always asks for no text: AI models garble letters.
+
 ## Your own workflows
 
 You can import any workflow that runs on your server.
@@ -59,6 +81,8 @@ You can import any workflow that runs on your server.
    | `PF Output` | Preview Image or Save Image | Where the result is read from | Yes |
 
    A **Sharpen for print** or **Cut-out** workflow needs only `PF Image` and `PF Output` (and `PF Size` for the print size). A cut-out must return a picture with a transparent background.
+
+   A **Fill to fit** workflow also needs `PF Pad` on a **Pad Image for Outpainting** box: Paper Folk sets how far to pad each side. A **Make a picture** workflow needs `PF Prompt` and `PF Output`, and `PF Size` for the card's shape.
 
    Several boxes can share a title, and each one gets the value.
 3. In ComfyUI choose **Workflow → Export (API)**. The normal **Save** format won't import.

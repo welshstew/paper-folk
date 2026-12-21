@@ -72,7 +72,6 @@
   </div>
 </section>
 
-<h2 class="step"><span>3</span> Sets</h2>
 {% set soft = ai.print.get('a3-double', []) %}
 {% if soft %}{% set soft4 = ai.print.get('a4-double', []) %}
 <section class="card print-check" id="print-check">
@@ -91,6 +90,42 @@
   {% endif %}
 </section>
 {% endif %}
+{% set cropped = ai.print.get('cropped', []) %}
+{% if cropped %}{% set todo = cropped|selectattr('loss', 'ge', 30)|rejectattr('from_filled')|list %}
+<section class="card print-check" id="fill-check">
+  <h3>{{ icon("sparkle") }} Photos cropped a lot</h3>
+  <p class="small">On a Double page each photo fills its space and the rest is cut off. A tall photo in a wide space loses
+    the most, and heads go first.{% if todo %} {{ todo|length }} photo{{ ' loses' if todo|length == 1 else 's lose' }} a third or more.{% endif %}</p>
+  {% if ai.print.fill_ready %}
+  <p class="small muted"><b>Fill to fit</b> extends each photo outwards to its space's shape with ComfyUI. The photo itself is
+    put back untouched over the middle, so only the new edges are made up. Check them before printing.</p>
+  {% endif %}
+  <div class="fill-list">
+  {% for x in cropped %}{% set prev = x.variant if x.variant and not x.from_filled else '' %}
+    <div class="fill-tile" data-asset="{{ x.asset }}" style="--cell: {{ x.cell }}">
+      <p class="small"><b>{{ x.month_name }}</b> · {{ 'fits its space' if x.from_filled else '%d%% cut off' % x.loss }}</p>
+      <div class="variants">
+        <button type="button" class="variant {{ '' if (x.filled|selectattr('chosen')|list) else 'chosen' }}" data-fill-choose=""
+                data-prev="{{ prev }}" title="How it prints now: cropped to its space">
+          <img src="{{ ('/img/ai/%d/%s?size=thumb' % (year, prev)) if prev else '/img/thumb/' ~ x.asset }}" alt="" loading="lazy"><span>Cropped</span></button>
+        {% for f in x.filled %}
+        <button type="button" class="variant {{ 'chosen' if f.chosen }}" data-fill-choose="{{ f.id }}" title="Filled to its space">
+          <img src="{{ f.url }}?size=thumb" alt="" loading="lazy"><span>Filled</span></button>
+        {% endfor %}
+      </div>
+      {% if ai.print.fill_ready and not x.from_filled %}<button type="button" class="btn small" data-fill-one="{{ x.asset }}">{{ 'Fill again' if x.filled else 'Fill to fit' }}</button>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  {% if ai.print.fill_ready %}
+  {% if todo %}<div class="row"><button class="btn primary" type="button" id="fill-all">Fill {{ todo|length }} to fit</button></div>{% endif %}
+  <div class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+  {% else %}
+  <p class="small muted">Switch on <a href="/settings#comfy">ComfyUI</a> with a Fill-to-fit workflow in Settings to fill them out on your own server.</p>
+  {% endif %}
+</section>
+{% endif %}
+<h2 class="step"><span>3</span> Sets</h2>
 {% for aiset in ai.sets %}{% set m = ai.catalogue[aiset.provider] %}
 <section class="card set" data-set="{{ aiset.id }}" data-provider="{{ aiset.provider }}" data-where="{{ m.where }}"
          data-count="{{ aiset.photos|length * aiset.variants }}" data-price="{{ m.price }}">

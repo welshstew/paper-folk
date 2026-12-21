@@ -321,9 +321,8 @@ class PairsMixin:
                  for p in d["pairs"] for s in ("a", "b")]
         if o.get("rules_card", True):
             faces.append(P.render_rules_card(size, o.get("colour") or "#1f3a5f", bleed, o["pair_kind"]))
-        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed, "BACK") \
-            if o.get("back_style") == "photo" else None
-        back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
+        back_style, back_photo = self._deck_back(d, embed)
+        back = render_back(size, back_style, o.get("back_colour"),
                            o.get("back_title", ""), back_photo, bleed)
         return faces, back
 
