@@ -216,7 +216,7 @@ def test_edit_and_delete_set(ai_cal, paths):  # noqa: F811
 def test_ai_pages(ai_cal):
     c, svc = ai_cal
     settings = c.get("/settings").text
-    assert settings.count('class="card provider"') == 5 and KEYS["gemini"] not in settings
+    assert settings.count('class="card provider"') == 6 and KEYS["gemini"] not in settings
     assert "Google Gemini (Nano Banana)" in settings and "Local server (OpenAI-compatible)" in settings
     guide = c.get("/help/ai").text
     assert "What they allow" in guide and "prohibited content" in guide

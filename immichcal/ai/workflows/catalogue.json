@@ -1,0 +1,46 @@
+{
+  "about": "Paper Folk's built-in ComfyUI workflows. Each file is ComfyUI's API format: drag it into ComfyUI to see or change it, then use Workflow > Export (API) and import the result in Paper Folk's Settings. Boxes titled 'PF ...' are the ones Paper Folk fills in.",
+  "workflows": [
+    {
+      "id": "edit-flux2-klein",
+      "file": "edit-flux2-klein.json",
+      "name": "FLUX.2 klein 4B",
+      "task": "edit",
+      "about": "The default for the built-in ideas, card styles and your own prompts. Small and quick (4 steps), and the licence allows any use.",
+      "licence": "Apache 2.0",
+      "speed": "4 steps; about 45 seconds a photo on a 12 GB card once loaded",
+      "settings": {"megapixels": 1.0},
+      "models": [
+        {"file": "flux-2-klein-4b.safetensors", "folder": "diffusion_models", "size": "7.8 GB",
+         "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/diffusion_models/flux-2-klein-4b.safetensors",
+         "alt": {"file": "flux-2-klein-4b-fp8.safetensors", "size": "4.1 GB",
+                 "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors",
+                 "why": "Half the size: better on cards and servers with little memory."}},
+        {"file": "qwen_3_4b.safetensors", "folder": "text_encoders", "size": "8.0 GB",
+         "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"},
+        {"file": "flux2-vae.safetensors", "folder": "vae", "size": "0.3 GB",
+         "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"}
+      ]
+    },
+    {
+      "id": "edit-qwen-image-2.1",
+      "file": "edit-qwen-image-2.1.json",
+      "name": "Qwen-Image 2.1",
+      "task": "edit",
+      "about": "Larger model that is better at keeping faces and following long prompts. Uses the official turbo LoRA (8 steps). Check Qwen's licence before selling anything you make with it.",
+      "licence": "Qwen licence: check before commercial use",
+      "speed": "8 steps; about a minute a photo on a 12 GB card once loaded",
+      "settings": {"megapixels": 1.0},
+      "models": [
+        {"file": "qwen_image_2.1_int8_convrot.safetensors", "folder": "diffusion_models", "size": "7.3 GB",
+         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors"},
+        {"file": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors", "folder": "loras", "size": "0.9 GB",
+         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"},
+        {"file": "qwen3vl_8b_int8_convrot.safetensors", "folder": "text_encoders", "size": "9.4 GB",
+         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors"},
+        {"file": "qwen_image_2.1_vae_bf16.safetensors", "folder": "vae", "size": "0.7 GB",
+         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors"}
+      ]
+    }
+  ]
+}

@@ -156,6 +156,7 @@
   /* ---------------------------------------------------------------- settings */
   Pages.settings = function () {
     aiProviders();
+    comfyWorkflows();
     const form = $("#settings"), out = $("#result");
     // A photo folder has a path only: no key, no certificate box.
     const values = () => ({
@@ -232,6 +233,126 @@
           show(data.message, data.ok);
         })
       );
+    });
+  }
+
+  /* ComfyUI workflows on the Settings page: which one does each job, model files, import. */
+  function comfyWorkflows() {
+    const box = $("#comfy-flows");
+    if (!box) return;
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const open = new Set();
+    const status = (w, server) => {
+      if (!server) return ["", "Not checked"];
+      const c = w.check;
+      if (c.ok) return ["ok", "Ready"];
+      if (c.missing_nodes.length) return ["warn", `Needs ${c.missing_nodes.length} custom box${c.missing_nodes.length > 1 ? "es" : ""}`];
+      const n = new Set(c.missing_files.map((f) => f.file)).size;
+      return ["warn", `Needs ${n} model file${n > 1 ? "s" : ""}`];
+    };
+    const modelRows = (w, server) => {
+      if (!w.models.length) return "";
+      const missing = new Set(server ? w.check.missing_files.map((f) => f.file) : []);
+      const rows = w.models.map((m) => {
+        const st = !server ? "" : missing.has(m.file) ? `<span class="miss">Missing</span>` : `<span class="have">On the server</span>`;
+        const alt = m.alt ? `<br><small>Or <a href="${esc(m.alt.url)}" rel="noreferrer">${esc(m.alt.file)}</a> (${esc(m.alt.size)}): ${esc(m.alt.why)}</small>` : "";
+        return `<tr><td><a href="${esc(m.url)}" rel="noreferrer">${esc(m.file)}</a>${alt}</td><td>models/${esc(m.folder)}</td><td>${esc(m.size || "")}</td><td class="st">${st}</td></tr>`;
+      }).join("");
+      return `<h4>Model files</h4><table><thead><tr><th>File</th><th>Put it in</th><th>Size</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    };
+    const settingRows = (w) => {
+      if (!w.settings || !w.settings.length) return "";
+      const rows = w.settings.map((s) => {
+        const opts = s.choices.includes(s.value) ? s.choices : [s.value, ...s.choices];
+        const o = opts.map((c) => `<option value="${esc(c)}"${c === s.value ? " selected" : ""}>${esc(c)}${c === s.default ? " (workflow's own)" : ""}${!s.choices.includes(c) ? " — not on the server" : ""}</option>`).join("");
+        return `<tr><td>${esc(s.title)}<br><small class="muted">${esc(s.input)}</small></td><td><select data-node="${esc(s.node)}" data-input="${esc(s.input)}" data-default="${esc(s.default)}">${o}</select></td></tr>`;
+      }).join("");
+      return `<h4>Settings on this server</h4><p class="muted small">Pick a file you already have, or move a model between the graphics card and the CPU. Saved for this server only.</p><table><tbody>${rows}</tbody></table>`;
+    };
+    const render = (data) => {
+      const server = data.server === "ok";
+      const byTask = {};
+      data.workflows.forEach((w) => (byTask[w.task] = byTask[w.task] || []).push(w));
+      const tasks = Object.entries(data.tasks).filter(([t]) => byTask[t]).map(([t, m]) => {
+        const ws = byTask[t] || [];
+        const o = ws.map((w) => `<option value="${esc(w.id)}"${w.id === m.workflow ? " selected" : ""}>${esc(w.name)}${server && !w.check.ok ? " (not ready)" : ""}</option>`).join("");
+        return `<label>${esc(m.label)} <select data-task="${t}"${ws.length ? "" : " disabled"}>${o || "<option>None yet</option>"}</select><small class="muted">${esc(m.about)}</small></label>`;
+      }).join("");
+      const flows = data.workflows.map((w) => {
+        const [cls, label] = status(w, server);
+        const missingNodes = server && w.check.missing_nodes.length
+          ? `<p class="miss small">Custom boxes this server doesn't have: ${w.check.missing_nodes.map(esc).join(", ")}. Install them in ComfyUI yourself (ComfyUI Manager) if you trust them: custom boxes run code on your server.</p>` : "";
+        return `<details class="card comfy-flow" data-id="${esc(w.id)}"${open.has(w.id) ? " open" : ""}>
+          <summary><h3>${esc(w.name)}</h3><span class="muted small">${esc(w.task_label)}${w.builtin ? "" : " · imported"}</span><span class="badge ${cls}">${label}</span></summary>
+          <div class="body"><p class="small">${esc(w.about)}</p>
+          <p class="muted small">${w.licence ? `Licence: ${esc(w.licence)}. ` : ""}${w.speed ? esc(w.speed) + "." : ""}</p>
+          ${missingNodes}${modelRows(w, server)}${server ? settingRows(w) : ""}
+          <div class="row"><a class="btn small" href="/api/comfyui/workflows/${encodeURIComponent(w.id)}.json" download>Download for ComfyUI</a>
+          ${w.builtin ? "" : `<button type="button" class="btn small" data-del="${esc(w.id)}">${icon("trash")} Delete</button>`}</div></div></details>`;
+      }).join("");
+      const note = server ? "" : `<p class="banner warn small">${esc(data.error || "ComfyUI isn't set up yet.")} Workflows are checked against your server once it's switched on and its address is saved.</p>`;
+      box.innerHTML = `${note}<div class="comfy-tasks">${tasks}</div>${flows}
+        <div class="row"><button type="button" class="btn small" data-refresh>Check again</button></div>`;
+    };
+    const load = async (refresh) => {
+      const { data } = await api("GET", `/api/comfyui/workflows${refresh ? "?refresh=1" : ""}`);
+      render(data);
+    };
+    box.addEventListener("toggle", (e) => {
+      const d = e.target.closest && e.target.closest(".comfy-flow");
+      if (d) d.open ? open.add(d.dataset.id) : open.delete(d.dataset.id);
+    }, true);
+    box.addEventListener("change", async (e) => {
+      const sel = e.target;
+      try {
+        if (sel.dataset.task) {
+          render((await api("PUT", `/api/comfyui/tasks/${sel.dataset.task}`, { workflow: sel.value })).data);
+          toast("Saved");
+        } else if (sel.dataset.node) {
+          const id = sel.closest(".comfy-flow").dataset.id;
+          const value = sel.value === sel.dataset.default ? null : sel.value;
+          render((await api("PUT", `/api/comfyui/workflows/${encodeURIComponent(id)}/settings`, { node: sel.dataset.node, input: sel.dataset.input, value })).data);
+          toast("Saved");
+        }
+      } catch (err) { toast(err.message, "error"); }
+    });
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.refresh !== undefined) busy(b, () => load(true));
+      if (b.dataset.del) busy(b, async () => {
+        await api("DELETE", `/api/comfyui/workflows/${encodeURIComponent(b.dataset.del)}`);
+        toast("Workflow deleted");
+        await load(true);
+      });
+    });
+    load(false).catch((err) => { box.innerHTML = `<p class="banner warn">${esc(err.message)}</p>`; });
+    // Re-check when the ComfyUI provider card is saved or tested.
+    const card = $('.provider[data-provider="comfyui"]');
+    if (card) card.addEventListener("submit", () => setTimeout(() => load(true).catch(() => {}), 600));
+    if (card) $("[data-test]", card).addEventListener("click", () => setTimeout(() => load(true).catch(() => {}), 1500));
+
+    const form = $("#comfy-import");
+    if (!form) return;
+    const out = $(".result", form);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button[type=submit]", form), async () => {
+        const file = form.file.files[0];
+        if (!file) throw new Error("Choose a workflow file.");
+        if (!form.name.value.trim()) form.name.value = file.name.replace(/\.json$/i, "");
+        const { data } = await api("POST", "/api/comfyui/workflows",
+          { name: form.name.value.trim(), task: form.task.value, workflow: await file.text() });
+        out.hidden = false;
+        const c = data.check;
+        out.className = `result ${!c || c.ok ? "ok" : "error"}`;
+        out.textContent = !c ? "Imported. It will be checked once ComfyUI is set up."
+          : c.ok ? "Imported, and your server has everything it needs."
+          : `Imported, but your server is missing ${[...c.missing_nodes, ...new Set(c.missing_files.map((f) => f.file))].join(", ")}. See the workflow below.`;
+        form.reset();
+        open.add(data.workflow.id);
+        await load(true);
+      });
     });
   }
 

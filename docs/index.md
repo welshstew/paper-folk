@@ -22,6 +22,7 @@ Paper Folk turns the people in your [Immich](https://immich.app) library into th
 | [Coming from Google Photos](google-photos.md) | No Immich yet? Move your photos from Google Photos (or folders) into Immich, then make the calendar |
 | [Cards](cards-guide.md) | Photo playing cards, the Trump Cards game and Pairs: making a deck, fair stats, printing at home or with a card printer |
 | [AI enhancements](ai-guide.md) | Optional: change chosen photos with AI (Gemini, OpenAI, FLUX or your own server), and what each allows |
+| [ComfyUI](comfyui.md) | Optional: run the AI jobs on your own ComfyUI server, with built-in or imported workflows; AMD notes |
 
 ## Get it
 
