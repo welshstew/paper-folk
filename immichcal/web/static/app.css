@@ -364,6 +364,7 @@ table.exports { width: 100%; border-collapse: collapse; background: var(--raised
 .help-table td:last-child { text-align: left; white-space: normal; }
 
 /* AI page */
+.print-check h3 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
 .ai-month { margin-bottom: 14px; }
 .ai-month h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: .95rem; }
 .ai-month h3::before { content: ""; width: 22px; height: 8px; border-radius: 2px; background: var(--c); }

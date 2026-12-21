@@ -1,0 +1,7 @@
+{
+  "1": {"class_type": "LoadImage", "inputs": {"image": "example.png"}, "_meta": {"title": "PF Image"}},
+  "2": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": "RealESRGAN_x4.pth"}, "_meta": {"title": "Load Real-ESRGAN x4"}},
+  "3": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["2", 0], "image": ["1", 0]}, "_meta": {"title": "Enlarge 4x (in tiles)"}},
+  "4": {"class_type": "ImageScale", "inputs": {"image": ["3", 0], "upscale_method": "lanczos", "width": 4200, "height": 2970, "crop": "disabled"}, "_meta": {"title": "PF Size"}},
+  "5": {"class_type": "PreviewImage", "inputs": {"images": ["4", 0]}, "_meta": {"title": "PF Output"}}
+}

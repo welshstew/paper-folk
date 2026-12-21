@@ -269,5 +269,6 @@ def register_pages(app, svc):
     def exports_page(request: Request, year: int | None = None):
         year = check_year(year or next_year())
         summary = svc.summary(year)
-        return page(request, "exports.html", "exports", year=year, s=summary,
-                    exports=svc.exports(), formats=FORMAT_CHOICES)
+        soft = svc.print_check(year) if summary["generated_at"] else None
+        return page(request, "exports.html", "exports", year=year, s=summary, soft=soft,
+                    stickers_ready=svc.comfy_ready("cutout"), exports=svc.exports(), formats=FORMAT_CHOICES)

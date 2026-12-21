@@ -2,7 +2,8 @@
 
     COMFYUI_URL=http://tower:8188 GPU_TEST_OUT=gpu-test-output python -m pytest -v tests/test_comfyui_gpu.py
 
-COMFYUI_WORKFLOW picks the edit workflow (default: the built-in default). COMFYUI_OVERRIDES is
+COMFYUI_WORKFLOW picks the edit workflow (default: the built-in default); COMFYUI_UPSCALE and
+COMFYUI_CUTOUT pick the others, e.g. COMFYUI_CUTOUT=cutout-rembg. COMFYUI_OVERRIDES is
 JSON in the Settings format, {workflow id: {box id: {input: value}}}, for a server whose model
 files have other names, e.g. on tower:
 
@@ -70,3 +71,34 @@ def test_space_adventure_edit(comfy, out_dir):
     with open(os.path.join(out_dir, "comfyui-space.png"), "wb") as f:
         f.write(after)
     side_by_side(before, after, os.path.join(out_dir, "comfyui-space-before-after.jpg"))
+
+
+def task_workflow(comfy, task):
+    wid = os.environ.get(f"COMFYUI_{task.upper()}")
+    return comfy.workflow(wid, task) if wid else comfy.workflow(None, task)
+
+
+def test_sharpen_for_print(comfy, out_dir):
+    """Real-ESRGAN to A3 print size: same picture, 4200 px on the long side."""
+    from immichcal.ai.providers import fit_jpeg
+    before = fit_jpeg(open(os.path.join(FAMILY, "alice-smith-2.jpg"), "rb").read(), 1152)[0]
+    w, h = Image.open(io.BytesIO(before)).size
+    target = (4200, round(4200 * h / w))
+    after = comfy.run(task_workflow(comfy, "upscale"), image=before, size=target)
+    assert Image.open(io.BytesIO(after)).size == target
+    with open(os.path.join(out_dir, "comfyui-sharpened.png"), "wb") as f:
+        f.write(after)
+
+
+def test_cut_out_sticker(comfy, out_dir):
+    """COMFYUI_CUTOUT=cutout-rembg on a server without BiRefNet."""
+    from immichcal.web.print_ai import _bigger, sticker
+    photo = Image.open(os.path.join(FAMILY, "bob-smith-1.jpg")).convert("RGB")
+    w, h = photo.size
+    face = photo.crop((int(w * .25), int(h * .05), int(w * .75), int(h * .7))).resize((250, 300))
+    buf = io.BytesIO()
+    face.save(buf, "JPEG")
+    out = comfy.run(task_workflow(comfy, "cutout"), image=_bigger(buf.getvalue()))
+    s = Image.open(io.BytesIO(sticker(out)))
+    assert s.mode == "RGBA" and s.getpixel((0, 0))[3] == 0
+    s.save(os.path.join(out_dir, "comfyui-sticker.png"))

@@ -25,6 +25,7 @@ from ..render_double import BLEED_MM, FORMATS, render_double, render_vistaprint_
 from ..selection import find_album_for_month
 from .ai import AIMixin
 from .comfy import ComfyMixin
+from .print_ai import PrintAIMixin
 from .decks import DECK_EXPORT_RE, DeckMixin, DeckStore
 from .deck_ai import DeckAIMixin
 from .pairs import PairsMixin
@@ -102,7 +103,7 @@ def keep_pin_positions(old_ids, pinned, new_ids):
     return out[:target]
 
 
-class Service(AIMixin, ComfyMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, PerpetualMixin, YearsMixin, BdayMixin,
+class Service(AIMixin, ComfyMixin, PrintAIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, PerpetualMixin, YearsMixin, BdayMixin,
               BirthdaysMixin):
     def __init__(self, paths: Paths, environ=None, font_css=None, preview_font_css=None,
                  timeout=30):
@@ -804,14 +805,16 @@ class Service(AIMixin, ComfyMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMix
                 files.append(os.path.basename(base + ".pdf"))
             return {"files": files}
 
-    def start_vistaprint(self, year, fmt):
+    def start_vistaprint(self, year, fmt, stickers=False):
         year = check_year(year)
         if fmt not in FORMATS:
             raise ValueError("Format must be a4-double or a3-double")
         self._finalized(year)
-        return self.jobs.submit("vistaprint", year, lambda job: self._vistaprint(job, year, fmt))
+        if stickers and not self.comfy_ready("cutout"):
+            raise ValueError("Cut-out stickers need ComfyUI with a cut-out workflow: switch it on in Settings.")
+        return self.jobs.submit("vistaprint", year, lambda job: self._vistaprint(job, year, fmt, stickers))
 
-    def _vistaprint(self, job, year, fmt):
+    def _vistaprint(self, job, year, fmt, stickers=False):
         """ZIP for Vistaprint's design studio: photo-page images, face images, instructions."""
         from .vistaprint import build_pack
         with self._lock(year):
@@ -827,10 +830,15 @@ class Service(AIMixin, ComfyMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMix
                 hit = self.cache.lookup("faces", ImageCache.key(pid, p.get("updated")))
                 if hit:
                     face_blobs[pid] = hit[0]
+            cut, cut_errors = self.make_stickers(face_blobs, job) if stickers else ({}, {})
             path = self._stamp(year, f"vistaprint-{fmt}") + ".zip"
             build_pack(path, docs, fmt, opts, people, face_blobs,
-                       progress=lambda msg, i, n: job.update(msg, i, n))
-            return {"files": [os.path.basename(path)]}
+                       progress=lambda msg, i, n: job.update(msg, i, n), stickers=cut)
+            res = {"files": [os.path.basename(path)]}
+            if stickers:
+                res["stickers"] = len(cut)
+                res["sticker_errors"] = {people[p]["name"]: m for p, m in cut_errors.items() if p in people}
+            return res
 
     def exports(self):
         try:

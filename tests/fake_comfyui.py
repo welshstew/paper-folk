@@ -10,7 +10,7 @@ apart:
     RemoveBackground        the photo as an RGBA PNG, transparent outside a centred ellipse
     PF Pad                  the photo padded on each side, the padding filled red
     no PF Image             a solid green picture of PF Size
-    otherwise               the photo tinted red (like fake_ai.py's edits)
+    otherwise               the photo tinted red at about 1 megapixel (like a real edit model)
 
 A prompt containing "CRASH" fails while running, like a node raising an error.
 """
@@ -208,6 +208,7 @@ class FakeComfy:
             canvas = Image.new("RGB", (src.width + l + r, src.height + t + b), (220, 30, 30))
             canvas.paste(src, (l, t))
             return canvas
+        src.thumbnail((1152, 1152))   # edit models return about 1 megapixel, like the real ones
         buf = io.BytesIO()
         src.save(buf, "JPEG")
         return Image.open(io.BytesIO(tint(buf.getvalue())))

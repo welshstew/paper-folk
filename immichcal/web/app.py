@@ -225,6 +225,11 @@ class ExportIn(BaseModel):
 
 class VistaprintIn(BaseModel):
     format: str = "a4-double"
+    stickers: bool = False      # add cut-out face stickers (ComfyUI)
+
+
+class SharpenIn(BaseModel):
+    variants: list[str] | None = None   # none: every chosen version that prints soft
 
 
 class DeckIn(BaseModel):
@@ -868,6 +873,15 @@ def create_app(service: Service | None = None) -> FastAPI:
     def ai_overview(year: int):
         return svc.ai_overview(year)
 
+    @app.get("/api/calendars/{year}/print-check")
+    def print_check(year: int):
+        return svc.print_check(year)
+
+    @app.post("/api/calendars/{year}/ai/sharpen")
+    def ai_sharpen(year: int, body: SharpenIn | None = None):
+        job, started = svc.start_sharpen(year, (body or SharpenIn()).variants)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
     @app.post("/api/calendars/{year}/ai/sets")
     def ai_create_set(year: int, body: AISetIn):
         return svc.create_ai_set(year, body.name, body.prompt, body.provider, body.photos,
@@ -920,7 +934,8 @@ def create_app(service: Service | None = None) -> FastAPI:
 
     @app.post("/api/calendars/{year}/vistaprint")
     def vistaprint(year: int, body: VistaprintIn | None = None):
-        job, started = svc.start_vistaprint(year, (body or VistaprintIn()).format)
+        body = body or VistaprintIn()
+        job, started = svc.start_vistaprint(year, body.format, body.stickers)
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
 
     @app.get("/api/exports")

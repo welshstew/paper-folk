@@ -1,0 +1,8 @@
+{
+  "1": {"class_type": "LoadImage", "inputs": {"image": "example.png"}, "_meta": {"title": "PF Image"}},
+  "2": {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": "birefnet_v2_dis5k_bf16.safetensors"}, "_meta": {"title": "Load BiRefNet v2"}},
+  "3": {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["2", 0], "image": ["1", 0], "resolution": 1024}, "_meta": {"title": "Find the background"}},
+  "4": {"class_type": "InvertMask", "inputs": {"mask": ["3", 0]}, "_meta": {"title": "Keep the people"}},
+  "5": {"class_type": "JoinImageWithAlpha", "inputs": {"image": ["1", 0], "alpha": ["4", 0]}, "_meta": {"title": "Transparent background"}},
+  "6": {"class_type": "PreviewImage", "inputs": {"images": ["5", 0]}, "_meta": {"title": "PF Output"}}
+}

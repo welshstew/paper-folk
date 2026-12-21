@@ -109,7 +109,7 @@ class AIMixin:
         return {"year": int(year), "enabled": bool(st["options"].get("ai_enabled")),
                 "providers": self.ready_providers(), "catalogue": catalogue, "presets": PRESETS,
                 "sets": ai["sets"], "photos": photos, "variants": variants_by_asset,
-                "chosen": ai["chosen"]}
+                "chosen": ai["chosen"], "print": self.print_check(year, st)}
 
     # ------------------------------------------------------------------ sets
     def _set(self, ai, set_id):

@@ -29,12 +29,22 @@
 <div class="banner">Nothing to export for {{ year }} yet. <a href="/calendar/{{ year }}">Generate the calendar first</a>.</div>
 {% endif %}
 
+{% if soft and soft['a3-double'] %}
+<div class="banner warn narrow">{{ soft['a3-double']|length }} chosen AI version{{ '' if soft['a3-double']|length == 1 else 's' }}
+  may print soft on an A3 Double ({{ soft['a4-double']|length }} on an A4 Double).
+  {% if soft.ready %}<a href="/calendar/{{ year }}/ai#print-check">Sharpen for print</a> first.{% else %}See the <a href="/calendar/{{ year }}/ai#print-check">AI page</a>.{% endif %}</div>
+{% endif %}
+
 {% if s.finalized_at %}
 <section class="card narrow">
   <h2>Vistaprint upload pack</h2>
   <p>Vistaprint's A4 Double and A3 Double wall calendars (middle binding) are made in their online designer, which doesn't take a finished PDF.
      This ZIP has a 300&nbsp;DPI image for the cover and each month's photo page (with 3&nbsp;mm bleed), a round face for every birthday to drop onto its date,
      and a README with step-by-step instructions and a birthday checklist.</p>
+  {% if stickers_ready %}
+  <label class="check"><input type="checkbox" id="vp-stickers"> Add cut-out face stickers too
+    <small class="muted">(made by ComfyUI: each birthday face cut out with a white edge, in a <code>stickers</code> folder)</small></label>
+  {% endif %}
   <div class="row">
     <button class="btn" data-vistaprint="a4-double">A4 Double pack</button>
     <button class="btn" data-vistaprint="a3-double">A3 Double pack</button>
