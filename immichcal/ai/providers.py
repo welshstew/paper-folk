@@ -116,8 +116,8 @@ CATALOGUE = {
                     "there for each photo; choose which one below.",
         "price": 0.0,
         "notes": "Free per image and photos never leave home. Runs a ComfyUI workflow, so it can also "
-                 "sharpen photos for print, cut people out for stickers and make card backs. Speed depends "
-                 "on your GPU: about 7 seconds a step on a 12 GB RX 6750 XT.",
+                 "do more than edits. Speed depends on your GPU and CPU: minutes a photo on a 12 GB "
+                 "RX 6750 XT, so start a set and come back later.",
     },
 }
 

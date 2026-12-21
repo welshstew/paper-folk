@@ -8,7 +8,7 @@
       "task": "edit",
       "about": "The default for the built-in ideas, card styles and your own prompts. Small and quick (4 steps), and the licence allows any use.",
       "licence": "Apache 2.0",
-      "speed": "4 steps; about 45 seconds a photo on a 12 GB card once loaded",
+      "speed": "4 steps. Not yet timed on a 12 GB card",
       "settings": {"megapixels": 1.0},
       "models": [
         {"file": "flux-2-klein-4b.safetensors", "folder": "diffusion_models", "size": "7.8 GB",
@@ -29,7 +29,7 @@
       "task": "edit",
       "about": "Larger model that is better at keeping faces and following long prompts. Uses the official turbo LoRA (8 steps). Check Qwen's licence before selling anything you make with it.",
       "licence": "Qwen licence: check before commercial use",
-      "speed": "8 steps; about a minute a photo on a 12 GB card once loaded",
+      "speed": "8 steps. On a 12 GB RX 6750 XT about 8 minutes a photo once loaded, mostly the text encoder on the CPU",
       "settings": {"megapixels": 1.0},
       "models": [
         {"file": "qwen_image_2.1_int8_convrot.safetensors", "folder": "diffusion_models", "size": "7.3 GB",

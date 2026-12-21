@@ -60,4 +60,7 @@ Tested on an **RX 6750 XT (12 GB, RDNA 2)** in an Unraid server, with ComfyUI on
 - **Keep models on an SSD.** Loading Qwen-Image 2.1 from the Unraid array took about 8 minutes, and the first job after a start took 16 minutes in all.
 - **Text encoders on the CPU run in full precision** and use about four times their file size in RAM: `qwen_3_4b` (8 GB) needs about 16 GB. With a 16 GB cap, keep FLUX.2 klein's text encoder on the graphics card (its own setting). The int8 `qwen3vl_8b` encoder for Qwen-Image 2.1 crashed the RX 6750 XT's driver on the card, so that workflow keeps it on the CPU.
 - **FP8 models still help.** RDNA 2 has no FP8 maths, so ComfyUI converts on the fly, but the files are half the size and fit in memory better.
-- Once the models are loaded, expect roughly **30–40 seconds a step** at 1 megapixel for Qwen-Image 2.1 on the RX 6750 XT, because the model only partly fits in 12 GB. A 4-step edit takes about 3 minutes, so a 13-photo calendar with 2 versions each takes over an hour. Start it and come back later.
+- **Measured on the RX 6750 XT** (Qwen-Image 2.1, 4 steps, 1 megapixel, text encoder on the CPU):
+  - First photo after ComfyUI starts: **16 minutes**, mostly loading the models from a hard disk.
+  - Each photo after that: about **8 minutes**. The 4 steps take 75 seconds (18 seconds a step, with the model partly offloaded) and the image decode 1 second. Nearly all the rest is the 8B text encoder on the CPU reading the photo and prompt.
+  - So a 13-photo calendar with 2 versions each takes about 3½ hours: start it in the evening. A faster CPU, or a card where the text encoder can stay on the GPU, makes the biggest difference.
