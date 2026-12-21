@@ -8,7 +8,7 @@
       "task": "edit",
       "about": "The default for the built-in ideas, card styles and your own prompts. Small and quick (4 steps), and the licence allows any use.",
       "licence": "Apache 2.0",
-      "speed": "4 steps. Not yet timed on a 12 GB card",
+      "speed": "4 steps. On a 12 GB RX 6750 XT 45 seconds to 5 minutes a photo once loaded (stored as fp8; with more memory, set weight_dtype to default for a little more detail)",
       "settings": {
         "megapixels": 1.0
       },
@@ -135,7 +135,7 @@
       "task": "fill",
       "about": "Extends a photo outwards to fill a wider or taller space. Paper Folk puts the original photo back over the middle, so only the new edges are made up.",
       "licence": "Apache 2.0",
-      "speed": "4 steps. Not yet timed on a 12 GB card",
+      "speed": "4 steps. On a 12 GB RX 6750 XT 45 seconds to 5 minutes a photo once loaded (stored as fp8; with more memory, set weight_dtype to default for a little more detail)",
       "settings": {
         "megapixels": 1.0
       },
