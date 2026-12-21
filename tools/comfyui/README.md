@@ -27,5 +27,5 @@ Anything that goes into the repo (docs pictures, idea thumbnails, test photos) m
 ## On the RX 6750 XT (tower)
 
 - Each workflow's first run loads its models from the array, which takes 10–15 minutes.
-- **Z-Image-Turbo** is stored as fp8 by the built-in workflow. With its 12.3 GB bf16 weights, the container hit its 16 GB memory cap twice. The first card back took 15 minutes, including the load, and later ones about 3 minutes each.
+- **FLUX.2 klein** and **Z-Image-Turbo** are stored as fp8 by the built-in workflows. klein in bf16 hit the cap on the second photo in a row; as fp8 a photo takes 45 s warm. Z-Image in bf16 (12.3 GB) hit the 16 GB memory cap twice. The first card back took 15 minutes, including the load, and later ones about 3 minutes each.
 - **Qwen-Image 2.1**: tower has the chatrlabs build. That's fine for your own testing, but not for anything that ships.
