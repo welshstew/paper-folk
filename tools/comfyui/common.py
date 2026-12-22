@@ -97,7 +97,7 @@ def models_used(p, wf):
 
 
 # Builds that must never make anything that ships (docs pictures, idea thumbnails, test data):
-# non-commercial or uncensored community builds. Checked against the model file names.
+# uncensored community builds. Checked against the model file names.
 NOT_FOR_SHIPPING = ("uncensored", "chatrlabs", "nsfw", "abliterated")
 
 

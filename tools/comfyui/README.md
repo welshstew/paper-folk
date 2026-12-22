@@ -18,11 +18,11 @@ The tools share these options:
 
 Every run is resumable, because finished pictures are skipped. A long batch can run overnight through ComfyUI's queue and be restarted.
 
-## Licences
+## What goes into the repo
 
-Anything that goes into the repo (docs pictures, idea thumbnails, test photos) must come from models whose licence allows it. FLUX.2 klein and Z-Image-Turbo are both Apache 2.0.
+Paper Folk runs at home for free, so model licences don't limit what you make. The repo is public, though, so pictures that go into it (docs pictures, idea thumbnails, test photos) must not come from uncensored community builds.
 
-`idea_thumbnails.py` refuses to write into the repo with model files from non-commercial or uncensored community builds. `make_family.py` writes only to its output folder: look the pictures over, then copy the ones you want. Never put real people in test data.
+`idea_thumbnails.py` refuses to write into the repo with model files from uncensored community builds. `make_family.py` writes only to its output folder: look the pictures over, then copy the ones you want. Never put real people in test data.
 
 ## On the RX 6750 XT (tower)
 

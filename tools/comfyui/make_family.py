@@ -17,7 +17,7 @@ tools/testdata/generate_family.py, in the same order:
 
 Output goes to tools/comfyui/out/family/ (portraits/, photos/, manifest.json) and is resumable.
 It never writes into tests/assets: look the pictures over first, then copy the ones you want.
-Nothing made from a non-commercial or uncensored model build may go into the repo.
+Nothing made from an uncensored model build may go into the repo.
 """
 
 from __future__ import annotations

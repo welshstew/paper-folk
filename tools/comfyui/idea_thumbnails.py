@@ -10,8 +10,8 @@ style with the photo-edit workflow. For each one it saves the full result and a 
 before/after picture (<key>.jpg, the original on the left), plus manifest.json recording the
 workflow, model files and seed, so a picture can be made again.
 
-Pictures that ship (a --dest inside the repo) must come from models whose licence allows it:
-the tool refuses model files from non-commercial or uncensored community builds.
+Pictures that ship (a --dest inside the repo) must not come from uncensored community builds:
+the tool refuses their model files.
 """
 
 from __future__ import annotations
