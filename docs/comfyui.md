@@ -17,8 +17,8 @@ Already have a model under another name, such as the FP8 build or a GGUF file? U
 
 | Workflow | Job | Licence | Notes |
 | --- | --- | --- | --- |
-| FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. The licence allows any use, including selling what you make. |
-| Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. Check the licence before commercial use. |
+| FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. |
+| Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. |
 
 Every built-in idea (Space adventure, Pirates, Watercolour and so on) and every card style works with either one.
 
