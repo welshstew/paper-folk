@@ -207,7 +207,7 @@ class DeckMixin:
                    "trumps": ("colour", "title_card", "rules_card", "codes"),
                    "pairs": ("size", "pair_kind", "pairs", "show_names", "show_years",
                              "rules_card", "colour")}[kind]
-            shared = ("back_style", "back_colour", "back_title", "back_photo", "seed")
+            shared = ("back_style", "back_colour", "back_title", "back_photo", "back_art", "seed")
             for k, v in values.items():
                 if v is None and k != "pairs":
                     continue
@@ -231,8 +231,14 @@ class DeckMixin:
                     if v not in D.FACE_STYLES:
                         raise ValueError("Face style must be photo or classic")
                 elif k == "back_style":
-                    if v not in ("pattern", "photo"):
-                        raise ValueError("Back must be pattern or photo")
+                    if v not in ("pattern", "photo", "art"):
+                        raise ValueError("Back must be pattern, photo or art")
+                    if v == "art" and not (values.get("back_art") or o.get("back_art")):
+                        raise ValueError("Make some back art first")
+                elif k == "back_art":
+                    variants = (d.get("ai") or {}).get("variants") or {}
+                    if v is not None and (variants.get(v) or {}).get("card") != "BACK-ART":
+                        raise ValueError("No such card-back art")
                 elif k == "back_colour":
                     if not COLOUR_RE.match(v):
                         raise ValueError("Colour must look like #1f3a5f")
@@ -496,9 +502,8 @@ class DeckMixin:
                 if D.has_photo(cid, o["face_style"]) else None
             name = names.get(c.get("person")) if o.get("show_names") else None
             faces.append(render_face(cid, size, o["face_style"], photo, name, bleed))
-        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed, "BACK") \
-            if o.get("back_style") == "photo" else None
-        back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
+        back_style, back_photo = self._deck_back(d, embed)
+        back = render_back(size, back_style, o.get("back_colour"),
                            o.get("back_title", ""), back_photo, bleed)
         return faces, back
 

@@ -2,8 +2,9 @@
 
     COMFYUI_URL=http://tower:8188 GPU_TEST_OUT=gpu-test-output python -m pytest -v tests/test_comfyui_gpu.py
 
-COMFYUI_WORKFLOW picks the edit workflow (default: the built-in default). COMFYUI_OVERRIDES is
-JSON in the Settings format, {workflow id: {box id: {input: value}}}, for a server whose model
+COMFYUI_WORKFLOW picks the edit workflow (default: the built-in default); COMFYUI_UPSCALE,
+COMFYUI_CUTOUT, COMFYUI_FILL and COMFYUI_GENERATE pick the others, e.g. COMFYUI_CUTOUT=cutout-rembg.
+COMFYUI_OVERRIDES is JSON in the Settings format, {workflow id: {box id: {input: value}}}, for a server whose model
 files have other names, e.g. on tower:
 
     COMFYUI_WORKFLOW=edit-qwen-image-2.1 \\
@@ -70,3 +71,68 @@ def test_space_adventure_edit(comfy, out_dir):
     with open(os.path.join(out_dir, "comfyui-space.png"), "wb") as f:
         f.write(after)
     side_by_side(before, after, os.path.join(out_dir, "comfyui-space-before-after.jpg"))
+
+
+def task_workflow(comfy, task):
+    wid = os.environ.get(f"COMFYUI_{task.upper()}")
+    return comfy.workflow(wid, task) if wid else comfy.workflow(None, task)
+
+
+def test_sharpen_for_print(comfy, out_dir):
+    """Real-ESRGAN to A3 print size: same picture, 4200 px on the long side."""
+    from immichcal.ai.providers import fit_jpeg
+    before = fit_jpeg(open(os.path.join(FAMILY, "alice-smith-2.jpg"), "rb").read(), 1152)[0]
+    w, h = Image.open(io.BytesIO(before)).size
+    target = (4200, round(4200 * h / w))
+    after = comfy.run(task_workflow(comfy, "upscale"), image=before, size=target)
+    assert Image.open(io.BytesIO(after)).size == target
+    with open(os.path.join(out_dir, "comfyui-sharpened.png"), "wb") as f:
+        f.write(after)
+
+
+def test_cut_out_sticker(comfy, out_dir):
+    """COMFYUI_CUTOUT=cutout-rembg on a server without BiRefNet."""
+    from immichcal.web.print_ai import _bigger, sticker
+    photo = Image.open(os.path.join(FAMILY, "bob-smith-1.jpg")).convert("RGB")
+    w, h = photo.size
+    face = photo.crop((int(w * .25), int(h * .05), int(w * .75), int(h * .7))).resize((250, 300))
+    buf = io.BytesIO()
+    face.save(buf, "JPEG")
+    out = comfy.run(task_workflow(comfy, "cutout"), image=_bigger(buf.getvalue()))
+    s = Image.open(io.BytesIO(sticker(out)))
+    assert s.mode == "RGBA" and s.getpixel((0, 0))[3] == 0
+    s.save(os.path.join(out_dir, "comfyui-sticker.png"))
+
+
+def test_card_back(comfy, out_dir):
+    """Z-Image-Turbo from a description: card-shaped, with nothing round the edge."""
+    from immichcal.web.deck_ai import BACK_ART_PRESETS, NO_TEXT, same_either_way_up
+    out = comfy.run(task_workflow(comfy, "generate"), prompt=BACK_ART_PRESETS[6]["prompt"] + NO_TEXT, size=(896, 1248))
+    img = Image.open(io.BytesIO(out)).convert("RGB")
+    assert img.size == (896, 1248)
+    corners = [img.getpixel(p) for p in ((2, 2), (893, 2), (2, 1245), (893, 1245))]
+    assert not all(min(c) > 235 for c in corners), "white corners: the model drew a card on paper"
+    blob, _ = same_either_way_up(out)
+    with open(os.path.join(out_dir, "comfyui-card-back.jpg"), "wb") as f:
+        f.write(blob)
+
+
+def test_fill_to_fit(comfy, out_dir):
+    """A 4:3 photo filled out to a two-photo month's tall cell; the photo itself is unchanged."""
+    from immichcal.ai.comfyui import edit_size
+    from immichcal.ai.providers import fit_jpeg
+    from immichcal.web.print_ai import FILL_PROMPT, cell_ratios, fill_pad, paste_back
+    photo = fit_jpeg(open(os.path.join(FAMILY, "alice-smith-2.jpg"), "rb").read(), 1536)[0]
+    w, h = Image.open(io.BytesIO(photo)).size
+    cell = cell_ratios(2)[0]
+    pad = fill_pad(w, h, cell)
+    out = comfy.run(task_workflow(comfy, "fill"), image=photo, prompt=FILL_PROMPT, pad=pad,
+                    size=edit_size(w + pad[0] + pad[2], h + pad[1] + pad[3], 1.0))
+    filled = Image.open(io.BytesIO(paste_back(photo, out, pad))).convert("RGB")
+    assert abs(filled.width / filled.height - cell) < 0.02
+    from PIL import ImageStat
+    k = filled.width / w
+    edge = filled.crop((0, 0, filled.width, int(pad[1] * k * 0.8)) if pad[1] else (0, 0, int(pad[0] * k * 0.8), filled.height))
+    assert max(ImageStat.Stat(edge).stddev) > 12, "the new edge is flat: the workflow didn't fill the padding"
+    filled.save(os.path.join(out_dir, "comfyui-filled.jpg"), quality=90)
+    side_by_side(photo, paste_back(photo, out, pad), os.path.join(out_dir, "comfyui-fill-before-after.jpg"))

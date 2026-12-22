@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_deck_ai.html" import card_panel, deck_panel %}
+{% from "_back_art.html" import back_art %}
 {% block title %}{{ v.name }}{% endblock %}
 {% macro frame(url, label) -%}
 <span class="frame card-frame" data-w="{{ card_w }}" style="aspect-ratio: {{ card_w }} / {{ card_h }}">
@@ -152,7 +153,9 @@
         <label>Back <select name="back_style">
           <option value="pattern" {% if v.options.back_style == 'pattern' %}selected{% endif %}>Pattern with the title</option>
           <option value="photo" {% if v.options.back_style == 'photo' %}selected{% endif %} {% if not v.options.back_photo %}disabled{% endif %}>Photo (click the back card to choose)</option>
+          <option value="art" {% if v.options.back_style == 'art' %}selected{% endif %} {% if not v.options.back_art %}disabled{% endif %}>AI art (made below)</option>
         </select></label>
+        {{ back_art(v) }}
         <div class="row back-row">
           <label>Name card colour <input type="color" name="colour" value="{{ v.options.colour }}"></label>
           <label>Back colour <input type="color" name="back_colour" value="{{ v.options.back_colour }}"></label>

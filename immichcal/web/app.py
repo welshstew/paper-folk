@@ -225,6 +225,21 @@ class ExportIn(BaseModel):
 
 class VistaprintIn(BaseModel):
     format: str = "a4-double"
+    stickers: bool = False      # add cut-out face stickers (ComfyUI)
+
+
+class FillIn(BaseModel):
+    assets: list[str] | None = None    # None: every photo that loses 30% or more to the crop
+
+
+class BackArtIn(BaseModel):
+    prompt: str
+    preset: str | None = None
+    mirror: bool = True        # the same either way up
+
+
+class SharpenIn(BaseModel):
+    variants: list[str] | None = None   # none: every chosen version that prints soft
 
 
 class DeckIn(BaseModel):
@@ -251,6 +266,7 @@ class DeckOptionsIn(BaseModel):
     back_colour: str | None = None
     back_title: str | None = None
     back_photo: str | None = None
+    back_art: str | None = None
 
 
 class DeckPeopleIn(BaseModel):
@@ -787,6 +803,11 @@ def create_app(service: Service | None = None) -> FastAPI:
                                          body.variants, body.preset)
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
 
+    @app.post("/api/decks/{deck_id}/back-art")
+    def deck_back_art(deck_id: str, body: BackArtIn):
+        job, started = svc.start_back_art(deck_id, body.prompt, body.preset, body.mirror)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
     @app.put("/api/decks/{deck_id}/ai/choose")
     def deck_ai_choose(deck_id: str, body: DeckAIChooseIn):
         return svc.choose_deck_variant(deck_id, body.card, body.variant)
@@ -868,6 +889,20 @@ def create_app(service: Service | None = None) -> FastAPI:
     def ai_overview(year: int):
         return svc.ai_overview(year)
 
+    @app.get("/api/calendars/{year}/print-check")
+    def print_check(year: int):
+        return svc.print_check(year)
+
+    @app.post("/api/calendars/{year}/ai/sharpen")
+    def ai_sharpen(year: int, body: SharpenIn | None = None):
+        job, started = svc.start_sharpen(year, (body or SharpenIn()).variants)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    @app.post("/api/calendars/{year}/ai/fill")
+    def ai_fill(year: int, body: FillIn | None = None):
+        job, started = svc.start_fill(year, (body or FillIn()).assets)
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
     @app.post("/api/calendars/{year}/ai/sets")
     def ai_create_set(year: int, body: AISetIn):
         return svc.create_ai_set(year, body.name, body.prompt, body.provider, body.photos,
@@ -920,7 +955,8 @@ def create_app(service: Service | None = None) -> FastAPI:
 
     @app.post("/api/calendars/{year}/vistaprint")
     def vistaprint(year: int, body: VistaprintIn | None = None):
-        job, started = svc.start_vistaprint(year, (body or VistaprintIn()).format)
+        body = body or VistaprintIn()
+        job, started = svc.start_vistaprint(year, body.format, body.stickers)
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
 
     @app.get("/api/exports")

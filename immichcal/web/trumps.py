@@ -490,9 +490,8 @@ class TrumpsMixin:
             faces.append(self._trump_html(d, c, i, cats, size, colour, embed, bleed, names))
         if o.get("rules_card", True):
             faces.append(render_rules_card(size, colour, bleed))
-        back_photo = self._deck_photo(d, o.get("back_photo"), None, embed, "BACK") \
-            if o.get("back_style") == "photo" else None
-        back = render_back(size, o.get("back_style", "pattern"), o.get("back_colour"),
+        back_style, back_photo = self._deck_back(d, embed)
+        back = render_back(size, back_style, o.get("back_colour"),
                            o.get("back_title", ""), back_photo, bleed)
         return faces, back
 

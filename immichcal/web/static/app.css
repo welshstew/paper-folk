@@ -363,7 +363,15 @@ table.exports { width: 100%; border-collapse: collapse; background: var(--raised
 .help-table th { white-space: nowrap; }
 .help-table td:last-child { text-align: left; white-space: normal; }
 
+/* card-back art */
+.back-art { margin: 10px 0; }
+.back-art summary { cursor: pointer; font-weight: 600; }
+.back-art .ba-made { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.back-art .ba-made img { width: 54px; aspect-ratio: 5/7; object-fit: cover; }
+.back-art .chip.on { outline: 2px solid var(--paper); }
+
 /* AI page */
+.print-check h3 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
 .ai-month { margin-bottom: 14px; }
 .ai-month h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: .95rem; }
 .ai-month h3::before { content: ""; width: 22px; height: 8px; border-radius: 2px; background: var(--c); }
@@ -385,6 +393,11 @@ table.exports { width: 100%; border-collapse: collapse; background: var(--raised
 .variant img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; }
 .variant span { position: absolute; left: 6px; bottom: 4px; font-size: .75rem; background: rgba(0,0,0,.65); color: #fff; padding: 1px 6px; border-radius: 999px; }
 .variant.chosen { border-color: var(--paper); }
+.fill-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px 18px; margin: 12px 0; }
+.fill-tile { display: grid; gap: 6px; align-content: start; justify-items: start; padding-top: 10px; border-top: 1px solid var(--line); }
+.fill-tile p { margin: 0; }
+.fill-tile .variant { width: auto; }
+.fill-tile .variant img { height: 110px; width: auto; aspect-ratio: var(--cell); }
 
 /* card decks: cards are the paper here; the grid is the whole deck laid out by suit */
 .card-frame { background: transparent; box-shadow: none; border-radius: 0; overflow: visible;

@@ -22,6 +22,7 @@ photo it was made from: pick another photo and the card shows that instead.
 from __future__ import annotations
 
 import datetime as dt
+import io
 import os
 import shutil
 import uuid
@@ -94,6 +95,75 @@ CARD_PRESETS = {
 }
 
 
+# Card backs made from a prompt (ComfyUI "Make a picture" workflow). No people, no text.
+BACK_ART_PRESETS = [
+    {"key": "deco", "name": "Art deco", "prompt": "An elegant symmetrical art-deco pattern for the back of a "
+     "playing card: fine gold lines on deep navy blue, a fan motif in the centre, a geometric border."},
+    {"key": "damask", "name": "Damask", "prompt": "A classic damask pattern in deep red and gold for the back "
+     "of a playing card, ornate and symmetrical, like an old card-room deck."},
+    {"key": "retro", "name": "Retro shapes", "prompt": "A cheerful 1970s retro pattern of rounded geometric "
+     "shapes in orange, mustard and teal for the back of a playing card."},
+    {"key": "stars", "name": "Stars and moons", "prompt": "A dreamy pattern of small gold stars and crescent "
+     "moons on a midnight-blue sky for the back of a playing card."},
+    {"key": "botanical", "name": "Botanical", "prompt": "A delicate botanical pattern of leaves, ferns and "
+     "small flowers in sage green and cream for the back of a playing card, like a vintage print."},
+    {"key": "tartan", "name": "Tartan", "prompt": "A warm tartan plaid pattern in green, navy and red for the "
+     "back of a playing card, woven fabric texture."},
+    {"key": "dinos", "name": "Dinosaurs", "prompt": "A playful pattern of small friendly cartoon dinosaurs, "
+     "stars and leaves on a mint-green background for the back of a children's card game."},
+    {"key": "seaside", "name": "Seaside", "prompt": "A pattern of seashells, starfish and little waves in soft "
+     "blue and sand colours for the back of a family card game."},
+]
+# Models like to draw a whole card, with white rounded corners that would show once cut.
+NO_TEXT = (" Flat design. The pattern fills the whole picture right to every edge and corner, like a "
+           "close-up of printed paper: no card outline, no rounded corners, no white border, no "
+           "background around it. No text, no letters, no numbers, no people.")
+BACK_ART_CARD = "BACK-ART"
+
+
+def same_either_way_up(blob, lowest=0.38, blend=0.012, quiet=0.33):
+    """A card back that looks the same upside down: the picture down to a seam row, and that
+    part turned round below it. The seam goes on the quietest row (closest to the plain
+    background) between `lowest` and half-way, so it cuts through as few shapes as it can; the
+    result is cropped and scaled evenly back to the picture's shape.
+
+    Returns (jpeg, mirrored). A picture with no quiet row (a dense pattern, which the model
+    usually draws symmetrically anyway) is kept as made: any seam would cut its shapes."""
+    from PIL import Image, ImageChops, ImageStat
+    im = Image.open(io.BytesIO(blob)).convert("RGB")
+    w, h = im.size
+    small = im.resize((max(8, w // 8), max(8, h // 8)))
+    bg = tuple(int(v) for v in ImageStat.Stat(small).median)
+    diff = ImageChops.difference(small, Image.new("RGB", small.size, bg)).convert("L")
+    sh = small.height
+    band = max(1, sh // 60)
+
+    def busy(y):
+        return ImageStat.Stat(diff.crop((0, max(0, y - band), small.width, min(sh, y + band + 1)))).mean[0]
+    rows = range(int(sh * lowest), sh // 2 + 1)
+    best = min(rows, key=lambda y: (busy(y), -y))              # quietest; nearer the middle on ties
+    if busy(best) > max(4.0, quiet * ImageStat.Stat(diff).mean[0]):
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=92)
+        return buf.getvalue(), False
+    seam = best * h // sh
+    top = im.crop((0, 0, w, seam))
+    out = Image.new("RGB", (w, 2 * seam))
+    out.paste(top, (0, 0))
+    turned = top.rotate(180)
+    b = max(2, int(h * blend))
+    mask = Image.linear_gradient("L").resize((w, b))      # fade the turned half in over a thin strip
+    out.paste(turned, (0, seam))
+    out.paste(turned.crop((0, 0, w, b)).transpose(Image.FLIP_TOP_BOTTOM).rotate(180), (0, seam - b),
+              mask.transpose(Image.FLIP_TOP_BOTTOM).point(lambda v: v // 2))
+    # back to the picture's shape: crop the sides to match, then scale evenly
+    keep = round(w * out.height / h)
+    out = out.crop(((w - keep) // 2, 0, (w - keep) // 2 + keep, out.height)).resize((w, h), Image.LANCZOS)
+    buf = io.BytesIO()
+    out.save(buf, "JPEG", quality=92)
+    return buf.getvalue(), True
+
+
 def _deck_ai(d):
     ai = d.setdefault("ai", {})
     ai.setdefault("variants", {})
@@ -133,7 +203,11 @@ class DeckAIMixin:
                  "thumb_url": f"/img/{scope}-ai/{d['id']}/{vid}?size=thumb",
                  "provider": v["provider"], "preset": v.get("preset"), "created": v["created"]})
         kind = d["kind"] if d["kind"] in ("trumps", "pairs", "bday") else "playing"
+        art = [{"id": v["id"], "url": v["url"], "thumb_url": v["thumb_url"], "preset": v["preset"],
+                "current": d["options"].get("back_art") == v["id"]} for v in by_card.get(BACK_ART_CARD, [])]
         return {"providers": self.ready_providers(),
+                "back_art": {"ready": scope != "bday" and self.comfy_ready("generate"),
+                             "presets": BACK_ART_PRESETS, "made": art},
                 "catalogue": {n: {k: m[k] for k in ("label", "where", "price")} for n, m in CATALOGUE.items()},
                 "presets": {"cards": CARD_PRESETS[kind], "back": CARD_PRESETS["back"]},
                 "variants": by_card, "chosen": ai["chosen"], "errors": ai["errors"]}
@@ -275,6 +349,10 @@ class DeckAIMixin:
                 raise KeyError("No such AI version")
             if ai["chosen"].get(v["card"]) == vid:
                 ai["chosen"].pop(v["card"])
+            if d["options"].get("back_art") == vid:
+                d["options"]["back_art"] = None
+                if d["options"].get("back_style") == "art":
+                    d["options"]["back_style"] = "pattern"
             try:
                 os.remove(os.path.join(self._ai_folder(deck_id, scope), v["file"]))
             except FileNotFoundError:
@@ -319,3 +397,63 @@ class DeckAIMixin:
             return data_uri(self.deck_variant_image(d["id"], vid, print_px, scope))
         except KeyError:
             return None
+
+    # -------------------------------------------------------------- card backs
+    def _deck_back(self, d, embed):
+        """(style for render_back, photo) for a deck's back: a photo, AI art, or the pattern."""
+        o = d["options"]
+        style = o.get("back_style", "pattern")
+        if style == "art":
+            vid = o.get("back_art")
+            if vid and vid in (d.get("ai") or {}).get("variants", {}):
+                from .decks import PRINT_PHOTO_PX
+                src = self.deck_variant_src(d, vid, embed, PRINT_PHOTO_PX)
+                if src:
+                    return "photo", (src, None)
+            return "pattern", None
+        if style == "photo":
+            return "photo", self._deck_photo(d, o.get("back_photo"), None, embed, "BACK")
+        return style, None
+
+    def start_back_art(self, deck_id, prompt, preset=None, mirror=True):
+        d = self.decks.load(deck_id)
+        prompt = (prompt or "").strip()
+        if not 3 <= len(prompt) <= 1000:
+            raise ValueError("Describe the back you'd like (up to 1000 characters).")
+        if not self.comfy_ready("generate"):
+            raise ValueError("Card-back art needs ComfyUI with a Make-a-picture workflow: switch it on in Settings.")
+        from ..cards.sizes import card_size
+        size = card_size(d["options"].get("size") or ("trump" if d["kind"] == "trumps" else "poker"))
+        return self.jobs.submit("deck-ai", f"deck:{deck_id}", lambda job: self._back_art_run(
+            job, deck_id, prompt, preset, bool(mirror), size))
+
+    def _back_art_run(self, job, deck_id, prompt, preset, mirror, size):
+        from ..ai.comfyui import edit_size
+        p = self.comfy_provider()
+        wf = p.workflow(self.comfy_task_workflow("generate"), "generate")
+        job.update(f"Making the card back with {wf.name}…", 0, 1)
+        w, h = edit_size(size.w, size.h, 1.1)
+        full = prompt if prompt[-1] in ".!?" else prompt + "."
+        out = p.run(wf, prompt=full + NO_TEXT, size=(w, h))
+        if mirror:
+            out, mirror = same_either_way_up(out)
+        else:
+            out = fit_jpeg(out, 4096, quality=92)[0]
+        vid = uuid.uuid4().hex[:12]
+        folder = self._ai_folder(deck_id)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, f"{vid}.jpg"), "wb") as f:
+            f.write(out)
+        with self._deck_locked(deck_id):
+            d = self.decks.load(deck_id)
+            ai = _deck_ai(d)
+            ai["variants"][vid] = {
+                "card": BACK_ART_CARD, "asset": None, "file": f"{vid}.jpg", "provider": "comfyui",
+                "model": wf.id, "prompt": prompt, "preset": preset, "cost": 0, "kind": "art",
+                "mirror": mirror, "created": dt.datetime.now().isoformat(timespec="seconds"),
+                "seq": max([x.get("seq", 0) for x in ai["variants"].values()], default=0) + 1}
+            d["options"]["back_art"] = vid
+            d["options"]["back_style"] = "art"
+            self.decks.save(d)
+        job.update("Finished", 1, 1)
+        return {"made": 1, "id": vid}
