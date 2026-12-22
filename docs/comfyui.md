@@ -17,8 +17,8 @@ Already have a model under another name, such as the FP8 build or a GGUF file? U
 
 | Workflow | Job | Licence | Notes |
 | --- | --- | --- | --- |
-| FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. The licence allows any use, including selling what you make. |
-| Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. Check the licence before commercial use. |
+| FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. |
+| Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. |
 | Real-ESRGAN x4 | Sharpen for print | BSD-3-Clause | Enlarges to print size. No prompt, so it can't add or change faces. 67 MB; ComfyUI Manager lists it as "RealESRGAN x4". |
 | BiRefNet v2 | Cut-out | MIT | Cuts people out cleanly, hair included, with ComfyUI's own background-removal boxes. |
 | rembg (ComfyUI essentials) | Cut-out | MIT | For servers with the ComfyUI_essentials custom boxes. Its people model downloads itself the first time. Softer edges. |
