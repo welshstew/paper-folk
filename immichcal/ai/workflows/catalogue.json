@@ -171,8 +171,8 @@
       "file": "fill-qwen-image-2.1.json",
       "name": "Qwen-Image 2.1 fill",
       "task": "fill",
-      "about": "Fill to fit with the larger Qwen model. Paper Folk puts the original photo back over the middle. Check Qwen's licence before selling anything you make with it.",
-      "licence": "Qwen licence: check before commercial use",
+      "about": "Fill to fit with the larger Qwen model. Paper Folk puts the original photo back over the middle.",
+      "licence": "Qwen licence",
       "speed": "8 steps. On a 12 GB RX 6750 XT about 8 minutes a photo once loaded, mostly the text encoder on the CPU",
       "settings": {
         "megapixels": 1.0
@@ -209,7 +209,7 @@
       "file": "generate-z-image-turbo.json",
       "name": "Z-Image-Turbo",
       "task": "generate",
-      "about": "Makes card backs, borders and cover art from a prompt. Quick (8 steps), and the licence allows any use. Stored as fp8 so it fits a 12 GB card with ComfyUI capped at 16 GB of memory; with more memory, set weight_dtype to default for a little more detail.",
+      "about": "Makes card backs, borders and cover art from a prompt. Quick (8 steps). Stored as fp8 so it fits a 12 GB card with ComfyUI capped at 16 GB of memory; with more memory, set weight_dtype to default for a little more detail.",
       "licence": "Apache 2.0",
       "speed": "8 steps. On a 12 GB RX 6750 XT about 3 minutes a picture once loaded",
       "settings": {},
