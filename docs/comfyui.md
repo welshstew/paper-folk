@@ -18,6 +18,7 @@ Already have a model under another name, such as the FP8 build or a GGUF file? U
 | Workflow | Job | Licence | Notes |
 | --- | --- | --- | --- |
 | FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. |
+| FLUX.2 klein 9B | Photo edit | FLUX non-commercial | Better faces and detail than 4B, still 4 steps. Bigger: about 18 GB of files. The model file is gated: sign in to Hugging Face and accept the licence first. |
 | Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. |
 | Real-ESRGAN x4 | Sharpen for print | BSD-3-Clause | Enlarges to print size. No prompt, so it can't add or change faces. 67 MB; ComfyUI Manager lists it as "RealESRGAN x4". |
 | BiRefNet v2 | Cut-out | MIT | Cuts people out cleanly, hair included, with ComfyUI's own background-removal boxes. |
