@@ -49,8 +49,8 @@ def dpi_for(px_long, fmt, n):
 CROP_LOSS = 0.3         # flag photos that lose this much of themselves to the crop
 MAX_FILL = 2.5          # never make a photo more than this much wider or taller
 FILL_PX = 1536          # long side of the photo sent to the fill workflow
-FILL_PROMPT = ("Fill the plain grey border by continuing the scene outwards naturally, with the same light, "
-               "colours and style. Keep everything inside the border exactly the same. Add no people.")
+FILL_PROMPT = ("Continue the scene outwards naturally into the empty edges, with the same light, colours and "
+               "style, so the picture looks like a wider photo. Add no people.")
 
 
 def cell_ratios(n, fmt="a4-double"):

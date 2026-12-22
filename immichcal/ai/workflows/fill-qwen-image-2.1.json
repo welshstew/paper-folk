@@ -6,10 +6,12 @@
   "5": {"class_type": "ModelSamplingFlux", "inputs": {"model": ["4", 0], "max_shift": 0.6935483870967742, "base_shift": 0.5, "width": 1024, "height": 1024}, "_meta": {"title": "PF Size"}},
   "6": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_8b_int8_convrot.safetensors", "type": "qwen_image", "device": "cpu"}, "_meta": {"title": "Load text encoder (on the CPU: the int8 encoder crashes some AMD cards)"}},
   "7": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_2.1_vae_bf16.safetensors"}, "_meta": {"title": "Load Qwen-Image 2.1 VAE"}},
-  "8": {"class_type": "TextEncodeQwenImage21", "inputs": {"clip": ["6", 0], "vae": ["7", 0], "prompt": "Fill the plain grey border by continuing the scene outwards naturally. Keep everything inside it exactly the same.", "negative_prompt": "", "resolution": 1024, "images.image_1": ["13", 0]}, "_meta": {"title": "PF Prompt"}},
-  "9": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}, "_meta": {"title": "PF Size"}},
-  "10": {"class_type": "KSampler", "inputs": {"model": ["5", 0], "positive": ["8", 0], "negative": ["8", 1], "latent_image": ["9", 0], "seed": 1, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}, "_meta": {"title": "PF Seed"}},
+  "8": {"class_type": "TextEncodeQwenImage21", "inputs": {"clip": ["6", 0], "vae": ["7", 0], "prompt": "Continue the scene outwards naturally into the empty edges, with the same light, colours and style, so the picture looks like a wider photo. Add no people.", "negative_prompt": "", "resolution": 1024, "images.image_1": ["1", 0]}, "_meta": {"title": "PF Prompt"}},
+  "10": {"class_type": "KSampler", "inputs": {"model": ["5", 0], "positive": ["8", 0], "negative": ["8", 1], "latent_image": ["16", 0], "seed": 1, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}, "_meta": {"title": "PF Seed"}},
   "11": {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["7", 0]}, "_meta": {"title": "Decode"}},
   "12": {"class_type": "PreviewImage", "inputs": {"images": ["11", 0]}, "_meta": {"title": "PF Output"}},
-  "13": {"class_type": "ImagePadForOutpaint", "inputs": {"image": ["1", 0], "left": 0, "top": 0, "right": 0, "bottom": 0, "feathering": 0}, "_meta": {"title": "PF Pad"}}
+  "13": {"class_type": "ImagePadForOutpaint", "inputs": {"image": ["1", 0], "left": 0, "top": 0, "right": 0, "bottom": 0, "feathering": 40}, "_meta": {"title": "PF Pad"}},
+  "14": {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["13", 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 16}, "_meta": {"title": "Padded photo to about 1 megapixel"}},
+  "15": {"class_type": "VAEEncode", "inputs": {"pixels": ["14", 0], "vae": ["7", 0]}, "_meta": {"title": "Encode the padded photo"}},
+  "16": {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["15", 0], "mask": ["13", 1]}, "_meta": {"title": "Only make up the padding"}}
 }

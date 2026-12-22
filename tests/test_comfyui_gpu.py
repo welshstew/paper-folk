@@ -128,7 +128,11 @@ def test_fill_to_fit(comfy, out_dir):
     pad = fill_pad(w, h, cell)
     out = comfy.run(task_workflow(comfy, "fill"), image=photo, prompt=FILL_PROMPT, pad=pad,
                     size=edit_size(w + pad[0] + pad[2], h + pad[1] + pad[3], 1.0))
-    filled = Image.open(io.BytesIO(paste_back(photo, out, pad)))
+    filled = Image.open(io.BytesIO(paste_back(photo, out, pad))).convert("RGB")
     assert abs(filled.width / filled.height - cell) < 0.02
+    from PIL import ImageStat
+    k = filled.width / w
+    edge = filled.crop((0, 0, filled.width, int(pad[1] * k * 0.8)) if pad[1] else (0, 0, int(pad[0] * k * 0.8), filled.height))
+    assert max(ImageStat.Stat(edge).stddev) > 12, "the new edge is flat: the workflow didn't fill the padding"
     filled.save(os.path.join(out_dir, "comfyui-filled.jpg"), quality=90)
     side_by_side(photo, paste_back(photo, out, pad), os.path.join(out_dir, "comfyui-fill-before-after.jpg"))
