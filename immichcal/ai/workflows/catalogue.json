@@ -23,6 +23,24 @@
       ]
     },
     {
+      "id": "edit-flux2-klein-9b",
+      "file": "edit-flux2-klein-9b.json",
+      "name": "FLUX.2 klein 9B",
+      "task": "edit",
+      "about": "The bigger klein: keeps faces and fine detail better than 4B and follows longer prompts, still in 4 steps. The model file is gated: sign in to Hugging Face and accept Black Forest Labs' non-commercial licence to download it, which covers Paper Folk at home.",
+      "licence": "FLUX non-commercial",
+      "speed": "4 steps. Not yet timed on a 12 GB card",
+      "settings": {"megapixels": 1.0},
+      "models": [
+        {"file": "flux-2-klein-9b-fp8.safetensors", "folder": "diffusion_models", "size": "9.4 GB",
+         "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-9b-fp8/resolve/main/flux-2-klein-9b-fp8.safetensors"},
+        {"file": "qwen_3_8b_fp8mixed.safetensors", "folder": "text_encoders", "size": "8.7 GB",
+         "url": "https://huggingface.co/Comfy-Org/flux2-klein-9B/resolve/main/split_files/text_encoders/qwen_3_8b_fp8mixed.safetensors"},
+        {"file": "flux2-vae.safetensors", "folder": "vae", "size": "0.3 GB",
+         "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"}
+      ]
+    },
+    {
       "id": "edit-qwen-image-2.1",
       "file": "edit-qwen-image-2.1.json",
       "name": "Qwen-Image 2.1",

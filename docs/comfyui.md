@@ -18,6 +18,7 @@ Already have a model under another name, such as the FP8 build or a GGUF file? U
 | Workflow | Job | Licence | Notes |
 | --- | --- | --- | --- |
 | FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. |
+| FLUX.2 klein 9B | Photo edit | FLUX non-commercial | Better faces and detail than 4B, still 4 steps. Bigger: about 18 GB of files. The model file is gated: sign in to Hugging Face and accept the licence first. |
 | Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. |
 
 Every built-in idea (Space adventure, Pirates, Watercolour and so on) and every card style works with either one.
