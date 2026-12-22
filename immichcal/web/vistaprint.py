@@ -8,6 +8,7 @@ there:
 
     00-cover.jpg, 01-January.jpg ... 12-December.jpg   photo pages, 300 DPI + 3 mm bleed
     faces/MM-DD Name.png                                round face per birthday
+    stickers/MM-DD Name.png                             cut-out face per birthday (optional, ComfyUI)
     README.txt                                          steps + birthday checklist
 """
 
@@ -51,7 +52,7 @@ def _safe(name):
     return re.sub(r"[^\w .&'-]", "", name).strip() or "person"
 
 
-def readme(fmt, opts, people, face_names):
+def readme(fmt, opts, people, face_names, sticker_names=None):
     label, _zoom, (pw, ph) = FORMATS[fmt]
     css_w, css_h, scale = upload_image_size(fmt)
     px = f"{round(css_w * scale)} x {round(css_h * scale)} px"
@@ -74,7 +75,8 @@ What's in this folder
   01-January.jpg ...      one photo page per month (the top half, above the binding)
   12-December.jpg
   faces/                  a round face for each birthday, named by date
-
+{"  stickers/               the same faces cut out, with a white edge, for a" + chr(10) +
+ "                          sticker look on the date squares" + chr(10) if sticker_names else ""}
 The photo pages are {pw + 2 * BLEED_MM} x {ph + 2 * BLEED_MM} mm at 300 DPI ({px}):
 the {pw} x {ph} mm page plus {BLEED_MM} mm bleed on every side. Let each one fill the
 whole page; Vistaprint trims the bleed. Nothing important sits near the edges.
@@ -98,7 +100,7 @@ Birthday checklist ({len(rows)})
 """ + "\n".join(rows) + "\n"
 
 
-def build_pack(path, docs, fmt, opts, people, face_blobs, progress=None):
+def build_pack(path, docs, fmt, opts, people, face_blobs, progress=None, stickers=None):
     """Render docs ({name: html}) to JPEGs and write the ZIP at path."""
     from PIL import Image
     css_w, css_h, scale = upload_image_size(fmt)
@@ -130,5 +132,11 @@ def build_pack(path, docs, fmt, opts, people, face_blobs, progress=None):
             fname = f"faces/{d.month:02d}-{d.day:02d} {_safe(p['name'])}.png"
             z.writestr(fname, round_face(face_blobs[p["id"]], ACCENTS[d.month - 1]))
             face_names[p["id"]] = fname
-        z.writestr("README.txt", readme(fmt, opts, people, face_names))
+        sticker_names = {}
+        for p in people.values():
+            if p["id"] in (stickers or {}) and p["id"] in face_names:
+                sname = face_names[p["id"]].replace("faces/", "stickers/", 1)
+                z.writestr(sname, stickers[p["id"]])
+                sticker_names[p["id"]] = sname
+        z.writestr("README.txt", readme(fmt, opts, people, face_names, sticker_names))
     os.replace(tmp_zip, path)

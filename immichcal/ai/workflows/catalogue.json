@@ -9,17 +9,34 @@
       "about": "The default for the built-in ideas, card styles and your own prompts. Small and quick (4 steps).",
       "licence": "Apache 2.0",
       "speed": "4 steps. Not yet timed on a 12 GB card",
-      "settings": {"megapixels": 1.0},
+      "settings": {
+        "megapixels": 1.0
+      },
       "models": [
-        {"file": "flux-2-klein-4b.safetensors", "folder": "diffusion_models", "size": "7.8 GB",
-         "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/diffusion_models/flux-2-klein-4b.safetensors",
-         "alt": {"file": "flux-2-klein-4b-fp8.safetensors", "size": "4.1 GB",
-                 "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors",
-                 "why": "Half the size: better on cards and servers with little memory."}},
-        {"file": "qwen_3_4b.safetensors", "folder": "text_encoders", "size": "8.0 GB",
-         "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"},
-        {"file": "flux2-vae.safetensors", "folder": "vae", "size": "0.3 GB",
-         "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"}
+        {
+          "file": "flux-2-klein-4b.safetensors",
+          "folder": "diffusion_models",
+          "size": "7.8 GB",
+          "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/diffusion_models/flux-2-klein-4b.safetensors",
+          "alt": {
+            "file": "flux-2-klein-4b-fp8.safetensors",
+            "size": "4.1 GB",
+            "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors",
+            "why": "Half the size: better on cards and servers with little memory."
+          }
+        },
+        {
+          "file": "qwen_3_4b.safetensors",
+          "folder": "text_encoders",
+          "size": "8.0 GB",
+          "url": "https://huggingface.co/Comfy-Org/flux2-klein/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"
+        },
+        {
+          "file": "flux2-vae.safetensors",
+          "folder": "vae",
+          "size": "0.3 GB",
+          "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"
+        }
       ]
     },
     {
@@ -30,17 +47,86 @@
       "about": "Larger model that is better at keeping faces and following long prompts. Uses the official turbo LoRA (8 steps).",
       "licence": "Qwen licence",
       "speed": "8 steps. On a 12 GB RX 6750 XT about 8 minutes a photo once loaded, mostly the text encoder on the CPU",
-      "settings": {"megapixels": 1.0},
+      "settings": {
+        "megapixels": 1.0
+      },
       "models": [
-        {"file": "qwen_image_2.1_int8_convrot.safetensors", "folder": "diffusion_models", "size": "7.3 GB",
-         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors"},
-        {"file": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors", "folder": "loras", "size": "0.9 GB",
-         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"},
-        {"file": "qwen3vl_8b_int8_convrot.safetensors", "folder": "text_encoders", "size": "9.4 GB",
-         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors"},
-        {"file": "qwen_image_2.1_vae_bf16.safetensors", "folder": "vae", "size": "0.7 GB",
-         "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors"}
+        {
+          "file": "qwen_image_2.1_int8_convrot.safetensors",
+          "folder": "diffusion_models",
+          "size": "7.3 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors"
+        },
+        {
+          "file": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors",
+          "folder": "loras",
+          "size": "0.9 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"
+        },
+        {
+          "file": "qwen3vl_8b_int8_convrot.safetensors",
+          "folder": "text_encoders",
+          "size": "9.4 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors"
+        },
+        {
+          "file": "qwen_image_2.1_vae_bf16.safetensors",
+          "folder": "vae",
+          "size": "0.7 GB",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors"
+        }
       ]
+    },
+    {
+      "id": "upscale-realesrgan-x4",
+      "file": "upscale-realesrgan-x4.json",
+      "name": "Real-ESRGAN x4",
+      "task": "upscale",
+      "about": "Enlarges a photo or an AI version to print size, sharpening edges without adding or changing faces. No prompt, nothing invented.",
+      "licence": "BSD-3-Clause",
+      "speed": "Seconds to a minute a photo",
+      "settings": {},
+      "models": [
+        {
+          "file": "RealESRGAN_x4.pth",
+          "folder": "upscale_models",
+          "size": "67 MB",
+          "url": "https://huggingface.co/ai-forever/Real-ESRGAN/resolve/main/RealESRGAN_x4.pth",
+          "manager": "RealESRGAN x4"
+        }
+      ]
+    },
+    {
+      "id": "cutout-birefnet",
+      "file": "cutout-birefnet.json",
+      "name": "BiRefNet v2",
+      "task": "cutout",
+      "about": "Cuts people out cleanly, hair included, using ComfyUI's own background-removal boxes.",
+      "licence": "MIT",
+      "speed": "A few seconds a photo",
+      "settings": {},
+      "models": [
+        {
+          "file": "birefnet_v2_dis5k_bf16.safetensors",
+          "folder": "background_removal",
+          "size": "625 MB",
+          "url": "https://huggingface.co/Comfy-Org/BiRefNet-v2/resolve/main/background_removal/birefnet_v2_dis5k_bf16.safetensors"
+        }
+      ]
+    },
+    {
+      "id": "cutout-rembg",
+      "file": "cutout-rembg.json",
+      "name": "rembg (ComfyUI essentials)",
+      "task": "cutout",
+      "about": "For servers with the ComfyUI_essentials custom boxes: uses rembg's people model, which downloads itself the first time. Softer edges than BiRefNet.",
+      "licence": "MIT",
+      "speed": "A few seconds a photo, on the CPU",
+      "settings": {},
+      "custom_nodes": [
+        "ComfyUI_essentials"
+      ],
+      "models": []
     }
   ]
 }

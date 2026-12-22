@@ -73,6 +73,24 @@
 </section>
 
 <h2 class="step"><span>3</span> Sets</h2>
+{% set soft = ai.print.get('a3-double', []) %}
+{% if soft %}{% set soft4 = ai.print.get('a4-double', []) %}
+<section class="card print-check" id="print-check">
+  <h3>{{ icon("sparkle") }} Sharp enough to print?</h3>
+  <p class="small">AI versions come back at about 1 megapixel. {{ soft|length }} chosen version{{ ' prints' if soft|length == 1 else 's print' }}
+    below {{ 200 }}&nbsp;DPI on an A3 Double{% if soft4 %} ({{ soft4|length }} on an A4 Double){% endif %}, so
+    {{ 'it' if soft|length == 1 else 'they' }} may look soft:
+    {% for x in soft %}{{ x.month_name }} ({{ x.dpi }}&nbsp;DPI){{ ', ' if not loop.last }}{% endfor %}.</p>
+  {% if ai.print.ready %}
+  <p class="small muted"><b>Sharpen for print</b> enlarges each one to print size with ComfyUI. It adds detail to edges but doesn't
+    invent anything new. The sharpened copy is chosen in place of the version; the version stays, so you can go back.</p>
+  <div class="row"><button class="btn primary" type="button" id="sharpen">Sharpen {{ soft|length }} for print</button></div>
+  <div class="progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+  {% else %}
+  <p class="small muted">Switch on <a href="/settings#comfy">ComfyUI</a> in Settings to sharpen them for print on your own server.</p>
+  {% endif %}
+</section>
+{% endif %}
 {% for aiset in ai.sets %}{% set m = ai.catalogue[aiset.provider] %}
 <section class="card set" data-set="{{ aiset.id }}" data-provider="{{ aiset.provider }}" data-where="{{ m.where }}"
          data-count="{{ aiset.photos|length * aiset.variants }}" data-price="{{ m.price }}">
@@ -98,7 +116,7 @@
         {% for v in ai.variants.get(a, []) if v.set == aiset.id %}
         <button type="button" class="variant {{ 'chosen' if ai.chosen.get(a) == v.id else '' }}" data-choose="{{ v.id }}"
                 title="{{ v.provider }} · {{ v.model }} · {{ v.created.replace('T', ' ') }}">
-          <img src="{{ v.url }}?size=thumb" alt="" loading="lazy"><span>Version {{ loop.index }}</span></button>
+          <img src="{{ v.url }}?size=thumb" alt="" loading="lazy"><span>{{ 'Sharpened' if v.kind == 'sharpened' else 'Version %d' % loop.index }}</span></button>
         {% endfor %}
       </div>
       {% if aiset.errors.get(a) %}<p class="err-text">{{ aiset.errors[a] }}</p>{% endif %}

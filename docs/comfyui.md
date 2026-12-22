@@ -19,10 +19,29 @@ Already have a model under another name, such as the FP8 build or a GGUF file? U
 | --- | --- | --- | --- |
 | FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. |
 | Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. |
+| Real-ESRGAN x4 | Sharpen for print | BSD-3-Clause | Enlarges to print size. No prompt, so it can't add or change faces. 67 MB; ComfyUI Manager lists it as "RealESRGAN x4". |
+| BiRefNet v2 | Cut-out | MIT | Cuts people out cleanly, hair included, with ComfyUI's own background-removal boxes. |
+| rembg (ComfyUI essentials) | Cut-out | MIT | For servers with the ComfyUI_essentials custom boxes. Its people model downloads itself the first time. Softer edges. |
 
 Every built-in idea (Space adventure, Pirates, Watercolour and so on) and every card style works with either one.
 
 The Qwen-Image 2.1 workflow uses the official turbo LoRA. If you prefer a different speed-up LoRA, choose it under **Settings on this server**.
+
+## Sharper prints
+
+AI services, and the edit workflows above, return pictures of about 1 megapixel (1152 × 864 px). That's fine on screen, but on a whole A3 Double page it prints at about 75 DPI and looks soft.
+
+- On a calendar's **✨ AI** page, **Sharp enough to print?** lists the chosen AI versions that would print below 200 DPI on an A4 or A3 Double, with each one's DPI. The **Export** page warns about them too.
+- **Sharpen for print** runs the Sharpen-for-print workflow on each one and makes a 4200 px copy, A3 Double's print size. The copy is chosen in place of the version, and its month needs approving again. The version itself stays, so you can choose it again.
+- Photos from your library are already used at full size, so only AI versions are listed.
+
+Tested on the RX 6750 XT: about 75 seconds a photo with Real-ESRGAN, including loading the model.
+
+## Cut-out face stickers
+
+The **Vistaprint upload pack** (Export page) has **Add cut-out face stickers too** once a cut-out workflow is ready. Next to the round faces, the pack then has a `stickers/` folder: each birthday face cut out from its background, with a white edge like a die-cut sticker, named by date the same way. Drop one onto its date square in Vistaprint's designer instead of the round face. If a face can't be cut out, the pack is still made and tells you which faces have no sticker.
+
+About 2 seconds a face on the RX 6750 XT with rembg.
 
 ## Your own workflows
 
@@ -38,6 +57,8 @@ You can import any workflow that runs on your server.
    | `PF Seed` | A sampler or Random Noise | A new seed for each version | No |
    | `PF Size` | A latent, scheduler or resize box | The output width and height | No |
    | `PF Output` | Preview Image or Save Image | Where the result is read from | Yes |
+
+   A **Sharpen for print** or **Cut-out** workflow needs only `PF Image` and `PF Output` (and `PF Size` for the print size). A cut-out must return a picture with a transparent background.
 
    Several boxes can share a title, and each one gets the value.
 3. In ComfyUI choose **Workflow → Export (API)**. The normal **Save** format won't import.

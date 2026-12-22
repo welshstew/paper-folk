@@ -1,0 +1,6 @@
+{
+  "1": {"class_type": "LoadImage", "inputs": {"image": "example.png"}, "_meta": {"title": "PF Image"}},
+  "2": {"class_type": "RemBGSession+", "inputs": {"model": "u2net_human_seg: human segmentation", "providers": "CPU"}, "_meta": {"title": "rembg (people), on the CPU"}},
+  "3": {"class_type": "ImageRemoveBackground+", "inputs": {"rembg_session": ["2", 0], "image": ["1", 0]}, "_meta": {"title": "Remove the background"}},
+  "4": {"class_type": "PreviewImage", "inputs": {"images": ["3", 0]}, "_meta": {"title": "PF Output"}}
+}

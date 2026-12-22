@@ -766,6 +766,15 @@
 
   /* ---------------------------------------------------------------- AI enhancements */
   Pages.ai = function (presets, catalogue) {
+    const sharpen = $("#sharpen");
+    if (sharpen) sharpen.addEventListener("click", () => busy(sharpen, async () => {
+      sharpen.textContent = "Sharpening…";
+      const { data } = await api("POST", `/api/calendars/${YEAR}/ai/sharpen`, {});
+      const job = await follow(data, $("#print-check .progress"));
+      const r = job.result || {};
+      toast(`Sharpened ${r.made} version${r.made === 1 ? "" : "s"} for print` + (r.failed ? `, ${r.failed} failed` : ""));
+      location.reload();
+    }));
     const sel = new Set();
     const form = $("#new-set");
     const update = () => {
@@ -869,9 +878,11 @@
       b.addEventListener("click", () =>
         busy(b, async () => {
           b.textContent = "Building pack…";
-          const { data } = await api("POST", `/api/calendars/${YEAR}/vistaprint`, { format: b.dataset.vistaprint });
+          const st = $("#vp-stickers");
+          const { data } = await api("POST", `/api/calendars/${YEAR}/vistaprint`, { format: b.dataset.vistaprint, stickers: !!(st && st.checked) });
           const job = await follow(data, $("#vp-progress"));
-          toast(`Saved ${job.result.files.join(" and ")}`);
+          const miss = Object.keys(job.result.sticker_errors || {});
+          toast(`Saved ${job.result.files.join(" and ")}${miss.length ? ` (no sticker for ${miss.join(", ")})` : ""}`);
           location.reload();
         })
       )
