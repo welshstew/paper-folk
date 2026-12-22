@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **ComfyUI as an AI provider** (Settings → AI image providers → **ComfyUI**): runs the AI jobs on your own ComfyUI server, so photos stay at home and images are free. Paper Folk sends the photo, runs a workflow and fetches the result through ComfyUI's own API; nothing is installed on the server, and photos only go to its temp folder. Also `COMFYUI_URL`.
+- **Built-in workflows** for photo edits: **FLUX.2 klein 4B** (the default, Apache 2.0) and **Qwen-Image 2.1**. Every built-in idea and card style works with both.
+- **Settings → ComfyUI workflows**: choose the workflow for each job, see which model files your server is missing (with download links and the folder for each), and pick a file you already have under another name, or move a text encoder between the graphics card and the CPU.
+- **Import your own workflow**: title the boxes `PF Image`, `PF Prompt`, `PF Seed`, `PF Size` and `PF Output`, export it from ComfyUI with **Export (API)** and import it in Settings. Paper Folk checks it against your server and lists missing models or custom boxes. **Download for ComfyUI** gives any workflow back as a starting point.
+- New [ComfyUI guide](docs/comfyui.md), with notes for AMD cards tested on an RX 6750 XT.
+
 ## 1.6.1
 
 **Upgrading from 1.6.0:** nothing to do.

@@ -94,8 +94,13 @@
       <small>{% if p.key_from_env %}Set by the {{ meta.key_env }} environment variable ({{ p.api_key_masked }}).
              {% else %}{{ meta.key_help }}{% if p.has_key %} Leave blank to keep the saved key.{% endif %}{% endif %}</small></label>
     {% endif %}
+    {% if name == 'comfyui' %}
+    <p class="muted small">Which workflow does each job, and the model files it needs, are under
+      <a href="#comfy">ComfyUI workflows</a> below.</p>
+    {% else %}
     <label>Model <input name="model" value="{{ p.model }}" placeholder="{{ meta.default_model or 'server default' }}" list="models-{{ name }}">
       <datalist id="models-{{ name }}">{% for m in meta.models %}<option value="{{ m }}">{% endfor %}</datalist></label>
+    {% endif %}
     <div class="row">
       <button type="button" class="btn small" data-test>Test</button>
       <button type="submit" class="btn small primary">Save</button>
@@ -104,5 +109,32 @@
   </form>
   {% endfor %}
 </div>
+
+{% if 'comfyui' in catalogue %}
+<h2 class="section-title" id="comfy">ComfyUI workflows</h2>
+<p class="muted narrow">ComfyUI runs a <em>workflow</em> for each job. Paper Folk comes with workflows that use
+  open models that fit a 12 GB graphics card. Your server needs their model files: each workflow lists what's
+  missing and where to download it. Already have a file under another name? Choose it instead.
+  <a href="/help/ai#comfyui">How to set up ComfyUI</a></p>
+<div id="comfy-flows" class="comfy" aria-live="polite"><p class="muted">Loading…</p></div>
+
+<form id="comfy-import" class="card narrow" autocomplete="off">
+  <h3>Import a workflow</h3>
+  <p class="muted small">Build or change a workflow in ComfyUI, title the boxes Paper Folk fills in
+    (<b>PF Image</b>, <b>PF Prompt</b>, <b>PF Seed</b>, <b>PF Size</b>, <b>PF Pad</b>, <b>PF Output</b>), then use
+    <b>Workflow → Export (API)</b> and choose the file here. Paper Folk never installs custom boxes or models on your server.</p>
+  <label>Workflow file (API format) <input type="file" name="file" accept=".json,application/json" required></label>
+  <label>Name <input name="name" maxlength="60" placeholder="My watercolour" required></label>
+  <label>It's for <select name="task" required>
+    <option value="edit">Photo edit (ideas, card styles, your prompts)</option>
+    <option value="upscale">Sharpen for print</option>
+    <option value="cutout">Cut-out (stickers)</option>
+    <option value="fill">Fill to fit</option>
+    <option value="generate">Make a picture (card backs, borders)</option>
+  </select></label>
+  <div class="row"><button type="submit" class="btn small primary">Import</button></div>
+  <p class="result" hidden></p>
+</form>
+{% endif %}
 {% endblock %}
 {% block script %}<script>Pages.settings();</script>{% endblock %}

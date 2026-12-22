@@ -75,6 +75,8 @@ class AIMixin:
             raise ValueError(f"{CATALOGUE[name]['label']} is not switched on in Settings.")
         if CATALOGUE[name]["where"] == "local" and not cfg["base_url"]:
             raise ValueError("Set the local server's base URL in Settings first.")
+        if name == "comfyui":
+            return self.comfy_provider()
         return make(name, cfg)
 
     def test_ai_provider(self, name):

@@ -10,6 +10,7 @@ Providers:
     grok     xAI Grok Imagine (/v1/images/edits, JSON body)
     local    Any OpenAI-compatible image server you run yourself, e.g.
              stable-diffusion.cpp's sd-server, LocalAI or Unsloth
+    comfyui  Your own ComfyUI server, running a workflow (see comfyui.py)
 
 Standard library only (Pillow for resizing). Every provider takes a base URL
 so tests can point it at a fake server.
@@ -103,10 +104,28 @@ CATALOGUE = {
         "notes": "Free per image and photos never leave home. Speed and quality depend on your GPU and "
                  "model: an 8 GB card may take minutes per photo. No content rules except your own.",
     },
+    "comfyui": {
+        "label": "ComfyUI",
+        "where": "local",
+        "default_model": "",
+        "models": [],
+        "default_url": "http://localhost:8188",
+        "key_env": None,
+        "url_env": "COMFYUI_URL",
+        "key_help": "The address of your ComfyUI server, e.g. http://tower:8188. Paper Folk runs a workflow "
+                    "there for each photo; choose which one below.",
+        "price": 0.0,
+        "notes": "Free per image and photos never leave home. Runs a ComfyUI workflow, so it can also "
+                 "do more than edits. Speed depends on your GPU and CPU: minutes a photo on a 12 GB "
+                 "RX 6750 XT, so start a set and come back later.",
+    },
 }
 
 
 def make(name, cfg, timeout=300):
+    if name == "comfyui":
+        from .comfyui import ComfyUI
+        return ComfyUI(cfg or {}, timeout=timeout)
     cls = {"gemini": Gemini, "openai": OpenAIImages, "flux": FluxKontext, "grok": Grok,
            "local": LocalOpenAI}.get(name)
     if not cls:

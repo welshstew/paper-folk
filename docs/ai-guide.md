@@ -23,12 +23,15 @@ AI image services can take photos from your calendar and change them: add a frie
 | Black Forest Labs (FLUX Kontext) | Cloud | $0.04 | Changing one part of a photo and leaving the rest |
 | xAI (Grok Imagine) | Cloud | $0.04 | Playful themes and characters; quick |
 | Local server (OpenAI-compatible) | Your server | Free | Privacy: nothing leaves home |
+| ComfyUI | Your server | Free | Privacy, your own models and workflows; see the [ComfyUI guide](comfyui.md) |
 
 **xAI (Grok Imagine):** create a key at [console.x.ai](https://console.x.ai) and add credits. It uses `grok-imagine-image-2.0` by default (`grok-imagine-image` is cheaper). xAI bills the photo you send as well as the result, and still charges for requests its moderation blocks, so try a prompt on one photo before a whole set.
 
 Prices are rough list prices for one edit at about 2K resolution (Nov 2026). A calendar with 13 photos × 2 versions is about 26 images.
 
 **Local server:** anything offering the OpenAI `/v1/images/edits` API works, for example [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)'s `sd-server` (it can drive AMD cards such as an RX 5700 XT through Vulkan), LocalAI or Unsloth. Expect minutes per photo on an 8 GB card; the app sends 1024 px photos to local servers to keep memory use down.
+
+**ComfyUI:** if you already run [ComfyUI](https://github.com/comfyanonymous/ComfyUI), switch on **ComfyUI** and enter its address. Paper Folk runs a workflow there for each photo: FLUX.2 klein 4B by default (Apache 2.0), or Qwen-Image 2.1, or one you import. Settings lists the model files each workflow needs and where to download them. The [ComfyUI guide](comfyui.md) covers set-up, your own workflows and AMD cards.
 
 **On a laptop or PC with an NVIDIA card:** [`deploy/local-gpu`](../deploy/local-gpu/README.md) sets up the whole thing: it builds `sd-server` for your card, downloads the open Qwen-Image-Edit model and starts the calendar with the Local server provider already pointed at it. Setting `LOCAL_AI_URL` on the calendar container does the same for any other server.
 

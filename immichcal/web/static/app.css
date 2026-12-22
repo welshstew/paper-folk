@@ -342,6 +342,23 @@ table.exports { width: 100%; border-collapse: collapse; background: var(--raised
 .provider h3 { margin: 0; }
 .provider .result { font-size: .85rem; }
 .prov-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* settings: ComfyUI workflows */
+.comfy-tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; margin-bottom: 16px; }
+.comfy-tasks label small { display: block; }
+.comfy-flow { padding: 0; margin-bottom: 10px; }
+.comfy-flow > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; }
+.comfy-flow > summary::-webkit-details-marker { display: none; }
+.comfy-flow > summary h3 { margin: 0; font-size: 1rem; }
+.comfy-flow > summary .badge { margin-left: auto; }
+.comfy-flow .badge.warn { background: var(--warn-bg); color: var(--warn); }
+.comfy-flow .body { padding: 0 16px 14px; }
+.comfy-flow table { width: 100%; font-size: .9rem; border-collapse: collapse; }
+.comfy-flow td, .comfy-flow th { padding: 4px 6px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.comfy-flow td.st { white-space: nowrap; }
+.comfy-flow .miss { color: var(--warn); font-weight: 600; }
+.comfy-flow .have { color: var(--ok); }
+.comfy-flow select { max-width: 100%; }
 .help-table td, .help-table th { vertical-align: top; }
 .help-table th { white-space: nowrap; }
 .help-table td:last-child { text-align: left; white-space: normal; }

@@ -80,4 +80,23 @@
   <code>/v1/images/edits</code> API works, for example <a href="https://github.com/leejet/stable-diffusion.cpp">stable-diffusion.cpp</a>'s
   <code>sd-server</code> (it can use AMD cards through Vulkan, such as an RX 5700 XT), LocalAI or Unsloth. Expect a few minutes
   per photo on an 8 GB card; the app sends photos at 1024 px for local servers to keep memory use down.</p>
+
+<h2 id="comfyui">ComfyUI</h2>
+<p class="narrow">If you run <a href="https://github.com/comfyanonymous/ComfyUI">ComfyUI</a>, switch on <b>ComfyUI</b> in
+  Settings, enter its address (usually port 8188) and click <b>Test</b>. Paper Folk runs a <em>workflow</em> there for
+  each photo, so the same server can do more than edits. Under <b>ComfyUI workflows</b> you choose which workflow does
+  each job, see which model files your server is missing, with a download link and the folder to put each one in, and pick
+  a file you already have if it's named differently.</p>
+<ul class="narrow">
+  <li><b>FLUX.2 klein 4B</b> is the default for photo edits: small, quick (4 steps) and Apache 2.0, so anything you make with it is yours to use.</li>
+  <li><b>Qwen-Image 2.1</b> keeps faces better but is bigger and slower.</li>
+  <li>Photos go to ComfyUI's <b>temp</b> folder and results come back without being saved, so nothing stays on the server after ComfyUI restarts.</li>
+  <li><b>Your own workflows:</b> title the boxes Paper Folk fills in (<code>PF Image</code>, <code>PF Prompt</code>,
+    <code>PF Seed</code>, <code>PF Size</code>, <code>PF Output</code>), use <b>Workflow → Export (API)</b> in ComfyUI and import the file in Settings.
+    <b>Download for ComfyUI</b> on any workflow gives you a starting point to drag into ComfyUI.</li>
+  <li><b>AMD cards:</b> keep model files on an SSD (the first load from a hard disk can take 10 minutes), cap ComfyUI's memory
+    (for example <code>--memory=16g</code> on its container) so a model that doesn't fit stops ComfyUI rather than the whole server,
+    and if the graphics driver crashes, move the text encoder to the CPU in the workflow's settings. More in the
+    <a href="https://welshstew.github.io/paper-folk/comfyui">ComfyUI guide</a>.</li>
+</ul>
 {% endblock %}

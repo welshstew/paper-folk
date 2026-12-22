@@ -1,0 +1,66 @@
+# ComfyUI
+
+If you run [ComfyUI](https://github.com/comfyanonymous/ComfyUI) on a computer with a graphics card, Paper Folk can do its AI jobs there instead of with a cloud service. It's free per image, and your family photos stay at home.
+
+Paper Folk doesn't need anything installed in ComfyUI. It uses ComfyUI's own web API to send a photo, run a *workflow* and fetch the result.
+
+## Set it up
+
+1. **Settings → AI image providers → ComfyUI:** tick **Use this provider**, enter ComfyUI's address (for example `http://tower:8188`) and click **Test**. The test shows ComfyUI's version and graphics card, and whether the photo-edit workflow is ready. You can also set `COMFYUI_URL` on the Paper Folk container.
+2. **Settings → ComfyUI workflows:** open the workflow chosen for **Photo edit**. It lists each model file it needs, whether your server has it, a download link, and the folder in ComfyUI's `models` to put it in.
+3. Download the missing files into those folders, then click **Check again**.
+4. Use **ComfyUI** like any other provider: in a calendar's **✨ AI** page, and in **AI look** on cards.
+
+Already have a model under another name, such as the FP8 build or a GGUF file? Under **Settings on this server**, choose it instead of the workflow's own file. The same list lets you move a text encoder between the graphics card and the CPU.
+
+## Built-in workflows
+
+| Workflow | Job | Licence | Notes |
+| --- | --- | --- | --- |
+| FLUX.2 klein 4B | Photo edit (the default) | Apache 2.0 | Small and quick: 4 steps. |
+| Qwen-Image 2.1 | Photo edit | Qwen licence | Better at keeping faces and following long prompts, but bigger and slower. |
+
+Every built-in idea (Space adventure, Pirates, Watercolour and so on) and every card style works with either one.
+
+The Qwen-Image 2.1 workflow uses the official turbo LoRA. If you prefer a different speed-up LoRA, choose it under **Settings on this server**.
+
+## Your own workflows
+
+You can import any workflow that runs on your server.
+
+1. In Paper Folk, click **Download for ComfyUI** on a built-in workflow and drag the file into ComfyUI, or start from your own.
+2. Give the boxes Paper Folk fills in these exact titles (right-click a box → **Title**):
+
+   | Title | Box | Paper Folk puts in | Needed |
+   | --- | --- | --- | --- |
+   | `PF Image` | Load Image | The photo being changed | For edits |
+   | `PF Prompt` | Any text box | The idea, style or your prompt | For edits |
+   | `PF Seed` | A sampler or Random Noise | A new seed for each version | No |
+   | `PF Size` | A latent, scheduler or resize box | The output width and height | No |
+   | `PF Output` | Preview Image or Save Image | Where the result is read from | Yes |
+
+   Several boxes can share a title, and each one gets the value.
+3. In ComfyUI choose **Workflow → Export (API)**. The normal **Save** format won't import.
+4. **Settings → ComfyUI workflows → Import a workflow:** choose the file, name it and say what it's for. Paper Folk checks it against your server straight away and lists any missing models or custom boxes.
+
+Paper Folk never installs custom boxes or models on your server. Custom boxes run code, so install them yourself with ComfyUI Manager, and only if you trust them.
+
+## Privacy
+
+- Photos are uploaded to ComfyUI's **temp** folder (`temp/paper-folk`). ComfyUI empties that folder when it starts.
+- The built-in workflows end in **Preview Image**, so results aren't saved in ComfyUI's `output` folder. If an imported workflow uses **Save Image**, its results stay on the server.
+- Paper Folk talks only to the ComfyUI address you entered. If ComfyUI sits behind a proxy that needs a token, put it in **API key**.
+
+## AMD graphics cards
+
+Tested on an **RX 6750 XT (12 GB, RDNA 2)** in an Unraid server, with ComfyUI on ROCm:
+
+- **Set `HSA_OVERRIDE_GFX_VERSION=10.3.0`** on ComfyUI's container for RDNA 2 cards (RX 6000 series). RDNA 3 and 4 cards (RX 7000 and 9000) are supported by ROCm directly and don't need it.
+- **Cap ComfyUI's memory** (for example `--memory=16g` in the container's extra parameters). Then a model that doesn't fit restarts ComfyUI instead of freezing the whole server. Paper Folk reports "Could not reach ComfyUI" for that photo, and the next one carries on.
+- **Keep models on an SSD.** Loading Qwen-Image 2.1 from the Unraid array took about 8 minutes, and the first job after a start took 16 minutes in all.
+- **Text encoders on the CPU run in full precision** and use about four times their file size in RAM: `qwen_3_4b` (8 GB) needs about 16 GB. With a 16 GB cap, keep FLUX.2 klein's text encoder on the graphics card (its own setting). The int8 `qwen3vl_8b` encoder for Qwen-Image 2.1 crashed the RX 6750 XT's driver on the card, so that workflow keeps it on the CPU.
+- **FP8 models still help.** RDNA 2 has no FP8 maths, so ComfyUI converts on the fly, but the files are half the size and fit in memory better.
+- **Measured on the RX 6750 XT** (Qwen-Image 2.1, 4 steps, 1 megapixel, text encoder on the CPU):
+  - First photo after ComfyUI starts: **16 minutes**, mostly loading the models from a hard disk.
+  - Each photo after that: about **8 minutes**. The 4 steps take 75 seconds (18 seconds a step, with the model partly offloaded) and the image decode 1 second. Nearly all the rest is the 8B text encoder on the CPU reading the photo and prompt.
+  - So a 13-photo calendar with 2 versions each takes about 3½ hours: start it in the evening. A faster CPU, or a card where the text encoder can stay on the GPU, makes the biggest difference.

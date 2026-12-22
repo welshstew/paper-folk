@@ -184,6 +184,22 @@ class AISetIn(BaseModel):
     variants: int | None = None
 
 
+class ComfyTaskIn(BaseModel):
+    workflow: str
+
+
+class ComfyOverrideIn(BaseModel):
+    node: str
+    input: str
+    value: str | int | float | bool | None = None
+
+
+class ComfyImportIn(BaseModel):
+    name: str
+    task: str
+    workflow: str          # the API-format JSON, as text
+
+
 class AIChooseIn(BaseModel):
     asset_id: str
     variant_id: str | None = None
@@ -819,6 +835,34 @@ def create_app(service: Service | None = None) -> FastAPI:
     @app.post("/api/ai/providers/{name}/test")
     def test_ai_provider(name: str):
         return svc.test_ai_provider(name)
+
+    # -- ComfyUI workflows ------------------------------------------------- #
+    @app.get("/api/comfyui/workflows")
+    def comfy_workflows(refresh: bool = False):
+        return svc.comfy_status(force=refresh)
+
+    @app.put("/api/comfyui/tasks/{task}")
+    def comfy_task(task: str, body: ComfyTaskIn):
+        return svc.set_comfy_task(task, body.workflow)
+
+    @app.put("/api/comfyui/workflows/{wid}/settings")
+    def comfy_override(wid: str, body: ComfyOverrideIn):
+        return svc.set_comfy_override(wid, body.node, body.input, body.value)
+
+    @app.post("/api/comfyui/workflows")
+    def comfy_import(body: ComfyImportIn):
+        return svc.import_comfy_workflow(body.name, body.task, body.workflow)
+
+    @app.delete("/api/comfyui/workflows/{wid}")
+    def comfy_delete(wid: str):
+        return svc.delete_comfy_workflow(wid)
+
+    @app.get("/api/comfyui/workflows/{wid}.json")
+    def comfy_download(wid: str):
+        wf = svc.comfy_workflow_json(wid)
+        safe = re.sub(r"[^\w.-]+", "-", wf.name).strip("-") or wf.id
+        return JSONResponse(wf.graph, headers={
+            "Content-Disposition": f'attachment; filename="paper-folk-{safe}.json"'})
 
     @app.get("/api/calendars/{year}/ai")
     def ai_overview(year: int):
