@@ -54,6 +54,14 @@ def object_info(files, extra_classes=()):
     return info
 
 
+
+def api_path(path):
+    """Answer only under /api, as ComfyUI will once the unprefixed routes are gone."""
+    u = urlsplit(path)
+    if not u.path.startswith("/api/"):
+        return u._replace(path="/unprefixed" + u.path)       # falls through to 404
+    return u._replace(path=u.path[4:])
+
 class FakeComfy:
     def __init__(self, files=(), polls_before_done=1, extra_classes=()):
         self.files = set(files)
@@ -82,7 +90,7 @@ class FakeComfy:
                 return self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
             def do_GET(self):
-                u = urlsplit(self.path)
+                u = api_path(self.path)
                 fake.requests.append(("GET", u.path))
                 if u.path == "/system_stats":
                     return self.send(200, {"system": {"comfyui_version": "0.49.0", "os": "linux"},
@@ -111,7 +119,7 @@ class FakeComfy:
 
             def do_POST(self):
                 body = self.body()
-                u = urlsplit(self.path)
+                u = api_path(self.path)
                 fake.requests.append(("POST", u.path))
                 if u.path == "/upload/image":
                     parts = multipart_parts(body, self.headers["Content-Type"])

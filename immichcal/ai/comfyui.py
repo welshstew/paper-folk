@@ -15,7 +15,7 @@ Several boxes may share a title (a latent and a scheduler both titled "PF Size")
 gets the value. The photo is uploaded to ComfyUI's temp folder, and built-in workflows
 end in Preview Image, so nothing is kept on the server once ComfyUI restarts.
 
-Only ComfyUI's own HTTP API is used: /system_stats, /object_info, /upload/image,
+Only ComfyUI's own HTTP API is used, under /api: /system_stats, /object_info, /upload/image,
 /prompt, /history, /view, /queue and /interrupt. Paper Folk never installs anything
 on the server.
 """
@@ -242,6 +242,7 @@ class ComfyClient:
 
     def __init__(self, base, key="", timeout=1800, poll_every=1.0):
         self.base = base.rstrip("/")
+        self.api = self.base + "/api"       # the unprefixed routes are deprecated
         self.key = key
         self.timeout = timeout
         self.poll_every = poll_every
@@ -254,7 +255,7 @@ class ComfyClient:
         return h
 
     def get_json(self, path, timeout=30):
-        _, raw, _ = _http("GET", self.base + path, self._headers(), timeout=timeout)
+        _, raw, _ = _http("GET", self.api + path, self._headers(), timeout=timeout)
         try:
             return json.loads(raw)
         except ValueError:
@@ -272,7 +273,7 @@ class ComfyClient:
         """Put a photo in ComfyUI's temp folder; returns the value for a Load Image box."""
         body, mtype = multipart({"type": "temp", "subfolder": "paper-folk", "overwrite": "true"},
                                 [("image", (name, blob, ctype))])
-        _, raw, _ = _http("POST", self.base + "/upload/image", self._headers({"Content-Type": mtype}),
+        _, raw, _ = _http("POST", self.api + "/upload/image", self._headers({"Content-Type": mtype}),
                           body, timeout=120)
         r = json.loads(raw)
         path = f"{r['subfolder']}/{r['name']}" if r.get("subfolder") else r["name"]
@@ -284,7 +285,7 @@ class ComfyClient:
         import urllib.error
         import urllib.request
         body = json.dumps({"prompt": graph, "client_id": self.client_id}).encode()
-        req = urllib.request.Request(self.base + "/prompt", data=body, method="POST",
+        req = urllib.request.Request(self.api + "/prompt", data=body, method="POST",
                                      headers=self._headers({"Content-Type": "application/json"}))
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -351,10 +352,10 @@ class ComfyClient:
     def cancel(self, prompt_id):
         """Take our job off the queue, and stop it if it's the one running (never anyone else's)."""
         try:
-            _http("POST", self.base + "/queue", self._headers({"Content-Type": "application/json"}),
+            _http("POST", self.api + "/queue", self._headers({"Content-Type": "application/json"}),
                   json.dumps({"delete": [prompt_id]}).encode(), timeout=10)
             if self._position(prompt_id) == 0:
-                _http("POST", self.base + "/interrupt", self._headers({"Content-Type": "application/json"}),
+                _http("POST", self.api + "/interrupt", self._headers({"Content-Type": "application/json"}),
                       json.dumps({"prompt_id": prompt_id}).encode(), timeout=10)
         except AIError:
             pass
@@ -362,7 +363,7 @@ class ComfyClient:
     def fetch(self, img):
         q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""),
                                     "type": img.get("type", "output")})
-        return _http("GET", f"{self.base}/view?{q}", self._headers(), timeout=120)[1]
+        return _http("GET", f"{self.api}/view?{q}", self._headers(), timeout=120)[1]
 
     def run(self, graph, progress=None):
         """Queue a filled-in graph and return the images its PF Output boxes made (bytes)."""
