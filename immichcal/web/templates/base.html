@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16302f">
   <title>{% block title %}Home{% endblock %} · Paper Folk</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/fonts/fonts.css">
@@ -10,16 +11,15 @@
 </head>
 {%- set accent_month = accent_month | default(this_month()) %}
 <body data-year="{{ year }}" style="--m: {{ ACCENTS[accent_month - 1] }}">
-{% from "_icons.html" import sprite %}{{ sprite() }}
+{% from "_icons.html" import sprite, icon %}{{ sprite() }}
 <header class="top">
   <a class="brand" href="/"><img src="/static/icon.svg" alt="">Paper Folk</a>
   <nav>
-    <a href="/" {% if active == 'home' %}class="on"{% endif %}>Home</a>
-    <a href="/people?year={{ year }}" {% if active == 'people' %}class="on"{% endif %}>People</a>
-    <a href="/calendar/{{ year }}" {% if active == 'calendar' %}class="on"{% endif %}>Calendar</a>
-    <a href="/cards" {% if active == 'cards' %}class="on"{% endif %}>Cards</a>
-    <a href="/exports?year={{ year }}" {% if active == 'exports' %}class="on"{% endif %}>Export</a>
-    <a href="/settings" {% if active == 'settings' %}class="on"{% endif %}>Settings</a>
+    {%- for key, href, name in [('home', '/', 'Home'), ('people', '/people?year=' ~ year, 'People'),
+                                ('calendar', '/calendar/' ~ year, 'Calendar'), ('cards', '/cards', 'Cards'),
+                                ('exports', '/exports?year=' ~ year, 'Export'), ('settings', '/settings', 'Settings')] %}
+    <a href="{{ href }}" {% if active == key %}class="on" aria-current="page"{% endif %}>{{ icon(key if key != 'exports' else 'export') }}<span>{{ name }}</span></a>
+    {%- endfor %}
   </nav>
   {% if active not in ('settings', 'cards', 'home') %}
   <form class="yearpick" method="get" action="{% if active == 'calendar' %}/calendar{% else %}/{{ active }}{% endif %}">

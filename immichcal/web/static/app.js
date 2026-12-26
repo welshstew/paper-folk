@@ -107,13 +107,24 @@
       const size = axis === "x" ? W : H;
       return ((A.zoom - 1) * size + A.zoom * over) / 100;
     }
-    let drag = null;
+    // One finger (or the mouse) drags; two fingers pinch to zoom.
+    let drag = null, pinch = null;
+    const touches = new Map();
+    const gap = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
     box.addEventListener("pointerdown", (e) => {
-      drag = { x: e.clientX, y: e.clientY };
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       box.setPointerCapture(e.pointerId);
       box.classList.add("dragging");
+      if (touches.size === 2) { drag = null; pinch = { d: gap(), zoom: A.zoom }; }
+      else if (touches.size === 1) drag = { x: e.clientX, y: e.clientY };
     });
     box.addEventListener("pointermove", (e) => {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && touches.size === 2) {
+        A.zoom = Math.min(3, Math.max(1, pinch.zoom * gap() / pinch.d));
+        return draw();
+      }
       if (!drag) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       drag = { x: e.clientX, y: e.clientY };
@@ -122,7 +133,13 @@
       if (ky > 0.01) A.y = Math.min(100, Math.max(0, A.y - dy / ky));
       draw();
     });
-    const endDrag = () => { drag = null; box.classList.remove("dragging"); };
+    const endDrag = (e) => {
+      touches.delete(e.pointerId);
+      pinch = null;
+      if (touches.size === 1) { const [t] = touches.values(); drag = { x: t.x, y: t.y }; return; }  // carry on with one finger
+      drag = null;
+      box.classList.remove("dragging");
+    };
     box.addEventListener("pointerup", endDrag);
     box.addEventListener("pointercancel", endDrag);
     box.addEventListener("wheel", (e) => {
@@ -1560,14 +1577,14 @@
     const lib = Object.fromEntries(Object.values(V.packs).flatMap((p) => p.categories).map((c) => [c.key, c]));
     function renderCats() {
       catBody.innerHTML = cats.map((c, i) => `<tr data-i="${i}">
-        <td><input name="name" value="${esc(c.name)}" maxlength="28" required aria-label="Name"></td>
-        <td>${c.real ? `<span class="muted small">Real data from Immich</span>` : `<input name="meaning" value="${esc(c.meaning)}" maxlength="90" aria-label="What it means">`}</td>
-        <td><select name="higher" aria-label="Which wins" ${c.real ? "disabled" : ""}>
+        <td data-l="Name"><input name="name" value="${esc(c.name)}" maxlength="28" required aria-label="Name"></td>
+        <td data-l="What it means">${c.real ? `<span class="muted small">Real data from Immich</span>` : `<input name="meaning" value="${esc(c.meaning)}" maxlength="90" aria-label="What it means">`}</td>
+        <td data-l="Wins"><select name="higher" aria-label="Which wins" ${c.real ? "disabled" : ""}>
           <option value="1" ${c.higher ? "selected" : ""}>▲ High</option>
           <option value="0" ${c.higher ? "" : "selected"}>▼ Low</option></select></td>
-        <td><input name="lo" type="number" step="any" value="${c.lo}" aria-label="From" ${c.real ? "disabled" : ""}></td>
-        <td><input name="hi" type="number" step="any" value="${c.hi}" aria-label="To" ${c.real ? "disabled" : ""}></td>
-        <td><input name="unit" value="${esc(c.unit)}" maxlength="12" aria-label="Unit"></td>
+        <td data-l="From"><input name="lo" type="number" step="any" value="${c.lo}" aria-label="From" ${c.real ? "disabled" : ""}></td>
+        <td data-l="To"><input name="hi" type="number" step="any" value="${c.hi}" aria-label="To" ${c.real ? "disabled" : ""}></td>
+        <td data-l="Unit"><input name="unit" value="${esc(c.unit)}" maxlength="12" aria-label="Unit"></td>
         <td><button type="button" class="mini" data-remove title="Remove">✕</button></td></tr>`).join("");
       const [lo, hi] = V.limits.categories;
       $("#cat-count").textContent = `${cats.length} chosen (${lo} to ${hi})`;
