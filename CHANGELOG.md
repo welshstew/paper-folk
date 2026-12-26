@@ -12,6 +12,8 @@
 - **AI art for card backs**: playing cards, Trump Cards and Pairs can have a back made from a description (ideas included), the same either way up, with ComfyUI and Z-Image-Turbo. Only the description is sent.
 - New [ComfyUI guide](docs/comfyui.md), with notes for AMD cards tested on an RX 6750 XT.
 - **Works on phones.** On a narrow screen the menu becomes a tab bar at the bottom, and pages fit the width instead of scrolling sideways. Text boxes no longer make an iPhone zoom in, and buttons are bigger on touch screens. The month review shows photos two to a row, a deck shows each suit in rows of five, and Trump Cards categories become one small form each. Wide tables scroll inside their box. In every move-and-zoom editor, pinch with two fingers to zoom.
+- **Add to Home Screen**: on an iPhone or Android phone, Safari's or Chrome's **Add to Home Screen** gives Paper Folk its own icon, and it opens full screen like an app.
+- **Swipe between months** in the month review: swipe left for the next month, right for the previous one.
 
 ## 1.6.1
 

@@ -80,3 +80,18 @@ def test_people_page_moves_hidden_people_out_of_the_warning(client, mock):  # no
     html = c.get(f"/people?year={YEAR}").text
     assert "no date of birth</h2>" not in html
     assert "1 hidden person without a date of birth" in html and 'data-dismiss="0"' in html
+
+
+def test_phone_home_screen_and_tab_bar(client):
+    client, _ = client
+    html = client.get("/people?year=2027").text
+    assert 'rel="manifest" href="/static/manifest.webmanifest"' in html
+    assert 'rel="apple-touch-icon"' in html and "viewport-fit=cover" in html
+    assert 'class="on" aria-current="page"' in html and "#i-people" in html   # the tab bar's icons
+    r = client.get("/static/manifest.webmanifest")
+    assert r.headers["content-type"].startswith("application/manifest+json")
+    m = r.json()
+    assert m["display"] == "standalone" and m["start_url"] == "/"
+    for icon in m["icons"] + [{"src": "/static/apple-touch-icon.png"}]:
+        assert client.get(icon["src"]).status_code == 200
+

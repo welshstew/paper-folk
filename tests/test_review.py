@@ -119,6 +119,7 @@ def test_review_page(generated):  # noqa: F811
     c, _, _ = generated
     html = c.get(f"/calendar/{YEAR}/month/3").text
     assert "any photo on the page to cycle" in html and html.count("data-cycle") == 6
+    assert 'class="touch-only"> Swipe left or right' in html and 'class="kbd-only"' in html
     assert "0 of 12 months approved" in html and 'id="finalize" disabled' in html
     assert "Approve and go to April" in html
     cal = c.get(f"/calendar/{YEAR}").text

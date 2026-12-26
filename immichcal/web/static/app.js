@@ -766,6 +766,24 @@
       if (e.key === "ArrowLeft" && $("#prev")) location.href = $("#prev").href;
       if (e.key === "ArrowRight" && $("#next")) location.href = $("#next").href;
     });
+    // Swipe left or right on the page to change month: quick, mostly sideways, and not from the
+    // screen edge (that's the browser's own back gesture) or inside something that scrolls sideways.
+    let swipe = null;
+    document.addEventListener("touchstart", (e) => {
+      const t = e.touches[0];
+      swipe = e.touches.length === 1 && !dlg.open && !adj.open && t.clientX > 24 && t.clientX < innerWidth - 24
+        && !e.target.closest("input, select, textarea, table, .mchips")
+        ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+    }, { passive: true });
+    document.addEventListener("touchend", (e) => {
+      if (!swipe) return;
+      const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+      const quick = Date.now() - swipe.at < 700;
+      swipe = null;
+      if (!quick || Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+      const to = $(dx < 0 ? "#next" : "#prev");
+      if (to) { document.body.classList.add(dx < 0 ? "leaving-left" : "leaving-right"); location.href = to.href; }
+    }, { passive: true });
 
     async function openPicker(index, personId) {
       $(".slot", dlg).textContent = `#${parseInt(index, 10) + 1}`;
