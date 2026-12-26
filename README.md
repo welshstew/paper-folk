@@ -249,6 +249,7 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 | `PHOTO_FOLDER` | `/photos` | The photo folder inside the container, when the source is a folder. |
 | `UPLOADS_DIR` | `/config/uploads` | Where photos uploaded to Paper Folk are kept, when the source is uploads. |
 | `UPLOAD_QUOTA_MB` | `2048` | The most photo storage uploads may use, in MB. `0` for no limit. |
+| `PAPER_FOLK_MODE` | `local` | `local`: no sign-in, full access, for a home server. `public`: everyone signs in and has their own data; see [public mode](#running-it-for-other-people-public-mode). |
 | `PORT` | `8080` | Port the web app listens on inside the container. |
 | `PUID` / `PGID` | `99` / `100` | User and group the app runs as (Unraid's `nobody:users`). The container starts as root only to fix the ownership of `/config` and `/output`, then drops to this user. |
 | `TZ` | `Europe/London` | Time zone, used for export timestamps. |
@@ -260,10 +261,29 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 | `/config/groups.json` | Your people groups |
 | `/config/calendars/<year>.json` | Selected people, options and every month's photo choices and pins |
 | `/config/uploads/` | Photos uploaded to Paper Folk, and `library.json` with their people and named faces. Back it up. |
+| `/config/auth/` | Public mode: accounts, sessions and limits (mode 600). |
+| `/config/users/<id>/` | Public mode: each invited person's own settings, calendars, cards and uploads. |
 | `/config/cache/` | Downloaded faces and photos, keyed by Immich ID. Safe to delete. |
 | `/output/` | Exports |
 
 The image has a `HEALTHCHECK` on `/healthz`, runs as a non-root user, and is built for `linux/amd64` and `linux/arm64`. The JSON API is documented at `/api/docs`.
+
+## Running it for other people (public mode)
+
+By default Paper Folk is for one household on a home server: no sign-in, and whoever opens it can change everything. To run it on a VPS or anywhere on the internet, set `PAPER_FOLK_MODE=public`:
+
+1. Put it behind HTTPS, with a reverse proxy such as Caddy, Traefik or Nginx Proxy Manager. Set `FORWARDED_ALLOW_IPS` to the proxy's address (or `*` if only the proxy can reach the container), so Paper Folk sees that the connection is HTTPS and marks its sign-in cookie secure.
+2. Start it, and look in the log for **Open /setup?token=… to create the admin account**. Open that link and create your account. The link works once.
+3. Open **Settings → People and limits** and invite people. Paper Folk shows a link to send them; it works once, for 7 days, and lets them choose a password. Paper Folk doesn't send email. A forgotten password works the same way: click **Password link**.
+
+Everyone has their own calendars, cards, birthdays, settings and uploaded photos, kept in `/config/users/<id>`. As the first admin, you keep the install's own data, so a home install that goes public keeps your calendars. You set up the AI providers and ComfyUI for everyone. On **People and limits** you also choose:
+- each person's photo storage (2 GB unless you change it);
+- whether people may use AI pictures (they may cost you money);
+- which photo sources people may choose. A folder of photos is never one of them, because it reads the server's disk;
+- local network addresses people may connect to. By default Paper Folk won't connect to private addresses for anyone but you;
+- how long people stay signed in, and how long invite links last.
+
+Wrong passwords are paused after 8 tries in 15 minutes. Passwords are stored as scrypt hashes, and session and invite tokens only as hashes.
 
 ## 7. Command-line tool
 

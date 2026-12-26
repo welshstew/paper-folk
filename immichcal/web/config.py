@@ -80,13 +80,32 @@ def mask_key(key):
 class SettingsStore:
     """Immich connection settings. IMMICH_URL / IMMICH_API_KEY env vars take precedence."""
 
-    def __init__(self, paths: Paths, environ=None):
+    def __init__(self, paths: Paths, environ=None, shared=None, rules=None):
         self.paths = paths
         self.env = os.environ if environ is None else environ
         self.lock = threading.Lock()
+        # On a public server (auth.py), a person's settings sit beside the admin's: "shared" is the
+        # admin's store, whose AI set-up they use, and rules() says what the admin allows:
+        # {"sources": [kinds], "ai": bool, "check_url": fn(url) raising PermissionError}.
+        self.shared = shared
+        self.rules = rules
+
+    def _own(self):
+        return read_json(self.paths.settings, {})
 
     def _saved(self):
-        return read_json(self.paths.settings, {})
+        s = self._own()
+        if self.shared is not None:
+            s["ai"] = (self.shared._own().get("ai") or {}) if self.rules()["ai"] else {}
+        return s
+
+    def admin(self):
+        """May change the AI providers and ComfyUI (local install, or the admin)."""
+        return self.shared is None
+
+    def _check_url(self, url):
+        if self.rules is not None and url:
+            self.rules()["check_url"](url)
 
     # Where each photo source's address and key come from. Immich keeps its original
     # top-level keys so settings files from before 1.6 still work.
@@ -111,6 +130,9 @@ class SettingsStore:
     def source_kind(self, saved=None):
         s = self._saved() if saved is None else saved
         kind = (self.env.get("PHOTO_SOURCE") or s.get("source") or "immich").strip().lower()
+        if self.rules is not None:
+            allowed = self.rules()["sources"]
+            return kind if kind in allowed else allowed[0]
         return kind if kind in self.SOURCES else "immich"
 
     def _conn(self, s, kind):
@@ -174,7 +196,9 @@ class SettingsStore:
         # PhotoPrism app password is a password, so only dots.
         e["api_key_masked"] = mask_key(key) if e["source"] == "immich" else ("••••••••" if key else "")
         e["has_key"] = bool(key)
-        e["sources"] = {k: v["label"] for k, v in self.SOURCES.items()}
+        allowed = self.rules()["sources"] if self.rules is not None else list(self.SOURCES)
+        e["sources"] = {k: v["label"] for k, v in self.SOURCES.items() if k in allowed}
+        e["admin"] = self.admin()
         return e
 
     # -- AI image providers ---------------------------------------------- #
@@ -182,6 +206,11 @@ class SettingsStore:
         """Effective config for one AI provider (env var key wins over the saved one)."""
         from ..ai.providers import CATALOGUE
         meta = CATALOGUE[name]
+        if self.shared is not None:      # a person on a public server: the admin's set-up, if allowed
+            if self.rules()["ai"]:
+                return self.shared.ai_config(name)
+            return {"enabled": False, "api_key": "", "model": "", "base_url": "",
+                    "key_from_env": False, "url_from_env": False}
         saved = (self._saved().get("ai") or {}).get(name, {})
         env_key = self.env.get(meta["key_env"]) if meta["key_env"] else None
         env_url = (self.env.get(meta["url_env"]) or "").strip() if meta.get("url_env") else ""
@@ -201,10 +230,14 @@ class SettingsStore:
                          "api_key_masked": mask_key(c["api_key"]), "key_from_env": c["key_from_env"],
                          "model": c["model"], "base_url": c["base_url"],
                          "url_from_env": c["url_from_env"], "ready": ready}
+            if not self.admin():         # the admin's keys and server addresses aren't for everyone
+                out[name].update(api_key_masked="", base_url="", has_key=False)
         return out
 
     def save_ai(self, name, enabled=None, api_key=None, model=None, base_url=None):
         from ..ai.providers import CATALOGUE
+        if not self.admin():
+            raise PermissionError("Only the admin can set up AI providers")
         if name not in CATALOGUE:
             raise ValueError(f"Unknown AI provider: {name}")
         with self.lock:
@@ -252,9 +285,10 @@ class SettingsStore:
             u = (u or "").strip()
             if u and not u.startswith(("http://", "https://", "webcal://")):
                 raise ValueError("The address must start with https:// (or http://)")
+            self._check_url(u)
             return u
         with self.lock:
-            s = self._saved()
+            s = self._own()     # not the admin's AI set-up, which isn't theirs to save
             b = s.setdefault("birthday_sources", {})
             if carddav is not None:
                 c = {} if carddav.get("clear") else b.setdefault("carddav", {})
@@ -282,10 +316,12 @@ class SettingsStore:
         """Save the connection of the chosen source (or of `source`, which becomes the
         chosen one)."""
         with self.lock:
-            s = self._saved()
+            s = self._own()     # not the admin's AI set-up, which isn't theirs to save
             if source is not None:
                 if source not in self.SOURCES:
                     raise ValueError(f"Unknown photo source: {source}")
+                if self.rules is not None and source not in self.rules()["sources"]:
+                    raise PermissionError(f"The admin hasn't allowed {self.SOURCES[source]['label']} here")
                 s["source"] = source
             kind = self.source_kind(s)
             c = s if kind == "immich" else s.setdefault("sources", {}).setdefault(kind, {})
@@ -294,6 +330,10 @@ class SettingsStore:
                 url = immich_url.strip()
                 if kind == "folder" and url and not url.startswith("/"):
                     raise ValueError("The photo folder must be a full path, such as /photos")
+                if kind == "uploads" and self.rules is not None and url:
+                    raise PermissionError("The uploads folder is set by the admin")
+                if kind not in ("folder", "uploads"):
+                    self._check_url(url)
                 c[names[0]] = url
             # A blank or masked key from the form means "keep the current key".
             if api_key and "•" not in api_key:

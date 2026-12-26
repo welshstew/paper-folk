@@ -120,10 +120,13 @@ def keep_pin_positions(old_ids, pinned, new_ids):
 class Service(AIMixin, ComfyMixin, PrintAIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, PerpetualMixin, YearsMixin, BdayMixin,
               BirthdaysMixin, UploadsMixin):
     def __init__(self, paths: Paths, environ=None, font_css=None, preview_font_css=None,
-                 timeout=30):
+                 timeout=30, shared=None, rules=None):
         self.paths = paths
         paths.ensure()
-        self.settings = SettingsStore(paths, environ)
+        # On a public server each person has a Service of their own; "shared" is the admin's,
+        # whose AI set-up they use, and rules() what the admin allows them (see auth.py).
+        self.shared = shared
+        self.settings = SettingsStore(paths, environ, shared=shared.settings if shared else None, rules=rules)
         self.groups = GroupStore(paths)
         self.birthdays = BirthdayStore(paths)
         self.calendars = CalendarStore(paths)

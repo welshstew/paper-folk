@@ -1,7 +1,28 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Settings{% endblock %}
 {% block main %}
 <h1>Settings</h1>
+{% if me %}
+<section class="card narrow account" id="account">
+  <h2>{{ me.name }}</h2>
+  <p class="muted">Signed in as {{ me.email }}{% if me.role == 'admin' %} · admin{% endif %}.</p>
+  <div class="row">
+    {% if me.role == 'admin' %}<a class="btn" href="/admin">{{ icon("people") }} People and limits</a>{% endif %}
+    <button type="button" class="btn" id="sign-out">Sign out</button>
+  </div>
+  <details>
+    <summary>Change your password</summary>
+    <form id="password" autocomplete="on">
+      <input type="email" name="email" value="{{ me.email }}" autocomplete="username" hidden>
+      <label>Current password <input name="old" type="password" autocomplete="current-password" required></label>
+      <label>New password <small>At least 10 characters.</small>
+        <input name="new" type="password" autocomplete="new-password" minlength="10" required></label>
+      <button class="btn small primary">Change password</button>
+    </form>
+  </details>
+</section>
+{% endif %}
 <form id="settings" class="card narrow" autocomplete="off">
   {% set pp = settings.source == "photoprism" %}
   <label>Photo source
@@ -72,6 +93,7 @@
   <p id="result" class="result" hidden></p>
 </form>
 
+{% if settings.admin %}
 <h2 class="section-title">AI image providers <span class="muted">(optional)</span></h2>
 <p class="muted narrow">Switch on one or more services to let calendars use AI to change chosen photos
   (add themed characters, restyle a scene). Cloud services are paid per image and receive the photos you send them;
@@ -140,6 +162,11 @@
   <div class="row"><button type="submit" class="btn small primary">Import</button></div>
   <p class="result" hidden></p>
 </form>
+{% endif %}
+{% else %}
+<h2 class="section-title">AI pictures</h2>
+<p class="muted narrow">{% if ai.values() | selectattr('enabled') | list %}The admin has set up AI pictures for
+  you to use: look for the AI buttons on calendar and card pages.{% else %}AI pictures aren't switched on here.{% endif %}</p>
 {% endif %}
 {% endblock %}
 {% block script %}<script>Pages.settings();</script>{% endblock %}

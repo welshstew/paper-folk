@@ -20,6 +20,8 @@ from ..cards import deck as D
 from ..cards.impose import MODES
 from ..cards.sizes import CARD_SIZES, PAPERS
 from ..render_double import FORMATS
+from .accounts import current_user
+from .auth import COOKIE, SOURCES_FOR_USERS
 from .jobs import friendly_error
 from .service import NotConfigured, check_month, check_year
 
@@ -73,7 +75,43 @@ def register_pages(app, svc):
         return templates.TemplateResponse(request, name, {
             "active": active, "year": year or next_year(), "configured": configured(s), "src": s["source_phrase"],
             "src_kind": s["source"], "write_back": s["write_birthdays"],
-            **ctx})
+            "me": current_user(), "public": public, **ctx})
+
+    public = getattr(app.state, "mode", "local") == "public"
+
+    def signin(request, kind, **ctx):
+        """The sign-in, first-admin and invite pages: no nav, and nothing of anyone's data."""
+        return templates.TemplateResponse(request, "signin.html", {"kind": kind, "year": next_year(), **ctx})
+
+    if public:
+        auth = app.state.auth
+
+        @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
+        def login_page(request: Request, next: str = "/"):
+            if auth.session_user(request.cookies.get(COOKIE))[0]:
+                return RedirectResponse(safe_next(next), status_code=303)
+            if not auth.has_admin():
+                return signin(request, "no-admin")
+            return signin(request, "login", next=safe_next(next))
+
+        @app.get("/setup", response_class=HTMLResponse, include_in_schema=False)
+        def setup_page(request: Request, token: str = ""):
+            if not auth.setup_ok(token):
+                return RedirectResponse("/login", status_code=303)
+            return signin(request, "setup", token=token)
+
+        @app.get("/invite/{token}", response_class=HTMLResponse, include_in_schema=False)
+        def invite_page(request: Request, token: str):
+            uid, u = auth.invited(token)
+            if not uid:
+                return signin(request, "expired")
+            return signin(request, "invite", token=token, name=u["name"], email=u["email"],
+                          reset=bool(u.get("password")))
+
+        @app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
+        def admin_page(request: Request):
+            return page(request, "admin.html", "settings", sources={k: v["label"] for k, v in
+                        svc.settings.SOURCES.items() if k in SOURCES_FOR_USERS})
 
     def immich_error(e):
         if isinstance(e, NotConfigured):
@@ -137,6 +175,10 @@ def register_pages(app, svc):
         except (ImmichError, NotConfigured) as e:
             error = immich_error(e)
         return page(request, "perpetual.html", "home", v=v, error=error, **choices)
+
+    def safe_next(n):
+        """Only a path on this site: never send someone on to another one after signing in."""
+        return n if n.startswith("/") and not n.startswith(("//", "/\\")) else "/"
 
     @app.get("/settings", response_class=HTMLResponse, include_in_schema=False)
     def settings_page(request: Request):

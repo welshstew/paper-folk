@@ -20,6 +20,10 @@
       throw new Error("Can't reach the calendar app. Is the container running?");
     }
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && data.code === "signed_out") {   // public server: the session ended
+      location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+      throw new Error("Sign in again to carry on.");
+    }
     // 409 with a job body means "already running": follow that job instead.
     if (!res.ok && !(res.status === 409 && data.id)) throw new Error(data.error || `HTTP ${res.status}`);
     return { status: res.status, data };
@@ -174,6 +178,7 @@
   Pages.settings = function () {
     aiProviders();
     comfyWorkflows();
+    account();
     const form = $("#settings"), out = $("#result");
     // A photo folder has a path only: no key, no certificate box.
     const values = () => ({
@@ -2378,6 +2383,119 @@
   };
 
   /* ---------------------------------------------------------------- photos (uploads) */
+  /* Public server: sign out and change password, on the Settings page. */
+  function account() {
+    const out = $("#sign-out"), pw = $("#password");
+    if (out) out.addEventListener("click", () => busy(out, async () => {
+      await api("POST", "/api/auth/logout");
+      location.href = "/login";
+    }));
+    if (pw) pw.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", pw), async () => {
+        await api("PUT", "/api/account/password", { old: pw.old.value, new: pw.new.value });
+        pw.reset();
+        toast("Password changed.");
+      });
+    });
+  }
+
+  /* Public server, admins: people, invites and what they may use. */
+  Pages.admin = function (me) {
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const gb = (mb) => (mb ? `${+(mb / 1024).toFixed(1)} GB` : "no limit");
+    const used = (b) => (b < 1024 * 1024 ? "under 1 MB" : b < 1024 ** 3 ? `${Math.round(b / 1024 ** 2)} MB` : `${(b / 1024 ** 3).toFixed(1)} GB`);
+    const box = $("#users"), inv = $("#invite"), link = $("#invite-link"), pol = $("#policy");
+    let policy = {};
+    const showLink = (who, url) => {
+      link.hidden = false;
+      $(".who", link).textContent = who;
+      $(".days", link).textContent = policy.invite_days;
+      $(".url", link).value = url;
+      $(".url", link).select();
+    };
+    $("#copy-link").addEventListener("click", () => {
+      navigator.clipboard.writeText($(".url", link).value).then(() => toast("Link copied."), () => toast("Select the link and copy it.", "error"));
+    });
+    async function load() {
+      const { data } = await api("GET", "/api/admin/users");
+      policy = data.policy;
+      box.innerHTML = `<ul class="adm-users">${data.users.map((u) => `
+        <li data-id="${esc(u.id)}" data-name="${esc(u.name)}" class="${u.disabled ? "off" : ""}">
+          <div class="who"><b>${esc(u.name)}</b>${u.role === "admin" ? ' <span class="tag">admin</span>' : ""}${
+            u.disabled ? ' <span class="tag">switched off</span>' : u.invited && !u.has_password ? ' <span class="tag warn">invited</span>' : ""}
+            <span class="muted small">${esc(u.email)}</span></div>
+          <div class="muted small">${used(u.used)}${u.root || !u.quota_mb ? "" : ` of ${gb(u.quota_mb)}`} used</div>
+          ${u.id === me ? '<div class="muted small">You</div>' : `<div class="acts">
+            <button class="btn mini" data-act="quota">Storage</button>
+            <button class="btn mini" data-act="link">${u.has_password ? "Password link" : "New invite link"}</button>
+            <button class="btn mini" data-act="${u.disabled ? "on" : "off"}">${u.disabled ? "Switch on" : "Switch off"}</button>
+            <button class="btn mini danger" data-act="delete">Delete</button></div>`}
+        </li>`).join("")}</ul>`;
+      for (const [k, v] of Object.entries(policy)) {
+        if (k === "default_quota_mb") pol.default_quota_gb.value = +(v / 1024).toFixed(1);
+        else if (k === "ai_for_users") pol.ai_for_users.checked = v;
+        else if (k === "sources_for_users") $$('[name="sources_for_users"]', pol).forEach((c) => (c.checked = v.includes(c.value)));
+        else if (k === "allowed_hosts") pol.allowed_hosts.value = v.join("\n");
+        else if (pol[k]) pol[k].value = v;
+      }
+    }
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const li = b.closest("li"), id = li.dataset.id, name = li.dataset.name;
+      busy(b, async () => {
+        const act = b.dataset.act;
+        if (act === "link") {
+          const { data } = await api("POST", `/api/admin/users/${id}/invite`);
+          await load();
+          showLink(name, data.invite_url);
+          return;
+        }
+        if (act === "quota") {
+          const v = prompt(`Photo storage for ${name}, in GB (0 for no limit):`);
+          if (v === null || v.trim() === "" || isNaN(+v)) return;
+          await api("PUT", `/api/admin/users/${id}`, { quota_mb: Math.round(+v * 1024) });
+        } else if (act === "delete") {
+          if (!confirm(`Delete ${name}'s account, with their calendars, cards and photos? This can't be undone.`)) return;
+          await api("DELETE", `/api/admin/users/${id}`);
+          toast(`${name} deleted.`);
+        } else {
+          await api("PUT", `/api/admin/users/${id}`, { disabled: act === "off" });
+        }
+        await load();
+      });
+    });
+    inv.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", inv), async () => {
+        const q = inv.quota_gb.value.trim();
+        const { data } = await api("POST", "/api/admin/users", {
+          name: inv.name.value.trim(), email: inv.email.value.trim(), role: inv.admin.checked ? "admin" : "user",
+          quota_mb: q === "" ? null : Math.round(+q * 1024),
+        });
+        inv.reset();
+        await load();
+        showLink(data.user.name, data.invite_url);
+      });
+    });
+    pol.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", pol), async () => {
+        const { data } = await api("PUT", "/api/admin/policy", {
+          default_quota_mb: Math.round(+pol.default_quota_gb.value * 1024),
+          ai_for_users: pol.ai_for_users.checked,
+          sources_for_users: $$('[name="sources_for_users"]:checked', pol).map((c) => c.value),
+          allowed_hosts: pol.allowed_hosts.value.split(/[\s,]+/).filter(Boolean),
+          session_days: +pol.session_days.value, invite_days: +pol.invite_days.value,
+        });
+        policy = data;
+        toast("Saved.");
+      });
+    });
+    load().catch((e) => (box.innerHTML = `<p class="banner error">${esc(e.message)}</p>`));
+  };
+
   Pages.photos = function (V) {
     const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const byId = () => Object.fromEntries(V.people.map((p) => [p.id, p]));

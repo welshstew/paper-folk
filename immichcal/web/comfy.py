@@ -34,14 +34,14 @@ class ComfyMixin:
 
     # ------------------------------------------------------------------ storage
     def _comfy_dir(self):
-        return os.path.join(self.paths.config, "comfyui")
+        return os.path.join((self.shared or self).paths.config, "comfyui")   # the admin's, on a public server
 
     def _comfy_saved(self):
         return ((self.settings._saved().get("ai") or {}).get("comfyui")) or {}
 
     def _comfy_write(self, fn):
         with self.settings.lock:
-            s = self.settings._saved()
+            s = self.settings._own()
             c = s.setdefault("ai", {}).setdefault("comfyui", {})
             fn(c)
             write_json(self.paths.settings, s, mode=0o600)
