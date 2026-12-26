@@ -53,6 +53,9 @@
       <small>Paper Folk won't connect to local addresses (such as 192.168.x.x or tower.local) for anyone but you,
         so nobody can use it to reach your network. One host name per line, such as <code>immich.example.lan</code>.</small>
       <textarea name="allowed_hosts" rows="3"></textarea></label>
+    <label>Support link <small>Your Buy Me a Coffee, Ko-fi or similar page. Shown in the footer, on Settings and on
+      the sign-in page. Leave it empty to show nothing.</small>
+      <input name="support_url" type="url" placeholder="https://buymeacoffee.com/you" maxlength="300"></label>
     <div class="row">
       <label>Stay signed in for (days) <input name="session_days" type="number" min="1" max="365" required></label>
       <label>Invite links last (days) <input name="invite_days" type="number" min="1" max="365" required></label>

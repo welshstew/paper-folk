@@ -2511,6 +2511,7 @@
           sources_for_users: $$('[name="sources_for_users"]:checked', pol).map((c) => c.value),
           allowed_hosts: pol.allowed_hosts.value.split(/[\s,]+/).filter(Boolean),
           session_days: +pol.session_days.value, invite_days: +pol.invite_days.value,
+          support_url: pol.support_url.value.trim(),
         });
         policy = data;
         toast("Saved.");

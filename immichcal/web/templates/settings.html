@@ -179,6 +179,13 @@
 </form>
 {% endif %}
 {% else %}
+{% if support and not me.root %}
+<section class="card narrow coffee-card">
+  <h2>Help keep this running</h2>
+  <p class="muted">Paper Folk is free to use here, but the server and AI pictures cost money each month.
+    If you'd like to help, <a class="coffee" href="{{ support }}" target="_blank" rel="noopener">☕ buy me a coffee</a>.</p>
+</section>
+{% endif %}
 <h2 class="section-title">AI pictures</h2>
 <p class="muted narrow">{% if ai.values() | selectattr('enabled') | list %}The admin has set up AI pictures for
   you to use: look for the AI buttons on calendar and card pages.{% if ai_usage %} <b id="ai-usage">{{ ai_usage.text }}</b>{% endif %}{% else %}AI pictures aren't switched on here.{% endif %}</p>

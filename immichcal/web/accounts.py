@@ -218,6 +218,7 @@ class PolicyIn(BaseModel):
     allowed_hosts: list[str] | None = Field(None, max_length=50)
     session_days: int | None = Field(None, ge=1, le=365)
     invite_days: int | None = Field(None, ge=1, le=365)
+    support_url: str | None = Field(None, max_length=300)
 
 
 def install(app, root, make, environ=None):

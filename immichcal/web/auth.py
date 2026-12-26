@@ -56,6 +56,7 @@ POLICY_DEFAULTS = {
     "allowed_hosts": [],               # private-network hosts people may connect to anyway
     "session_days": 30,
     "invite_days": 7,
+    "support_url": "",                 # a Buy Me a Coffee (or Ko-fi, ...) page, shown in public mode
 }
 FAIL_WINDOW, FAIL_LIMIT = 15 * 60, 8     # sign-in attempts per address and per email
 
@@ -198,6 +199,10 @@ class AuthStore:
                     v = [s for s in v if s in SOURCES_FOR_USERS]
                     if not v:
                         raise ValueError("Allow at least one photo source")
+                elif k == "support_url":
+                    v = str(v).strip()
+                    if v and not re.match(r"^https://[^\s<>\"']{4,300}$", v):
+                        raise ValueError("The support link must be an https:// address, such as https://buymeacoffee.com/you")
                 elif k == "allowed_hosts":
                     v = sorted({h.strip().lower() for h in v if h.strip()})[:50]
                 p[k] = v

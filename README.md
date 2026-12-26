@@ -253,6 +253,7 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 | `PUBLIC_URL` | *(none)* | Public mode: the address people open Paper Folk at, for sign-in redirect URIs, when the proxy doesn't pass it. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | *(none)* | Public mode: sign in with Google. Or set them on People and limits. |
 | `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_NAME` | *(none)* | Public mode: sign in with an OpenID Connect provider. |
+| `SUPPORT_URL` | *(none)* | Public mode: an https:// Buy Me a Coffee, Ko-fi or similar page to show in the footer, on sign-in and on Settings. |
 | `PORT` | `8080` | Port the web app listens on inside the container. |
 | `PUID` / `PGID` | `99` / `100` | User and group the app runs as (Unraid's `nobody:users`). The container starts as root only to fix the ownership of `/config` and `/output`, then drops to this user. |
 | `TZ` | `Europe/London` | Time zone, used for export timestamps. |
@@ -284,7 +285,8 @@ Everyone has their own calendars, cards, birthdays, settings and uploaded photos
 - whether people may use AI pictures (they may cost you money), and how many each person may make a month: 50 unless you change it, for everyone or for one person. Each edit, sharpen, fill, sticker or card back counts as one, and failed ones don't count. You have no limit;
 - which photo sources people may choose. A folder of photos is never one of them, because it reads the server's disk;
 - local network addresses people may connect to. By default Paper Folk won't connect to private addresses for anyone but you;
-- how long people stay signed in, and how long invite links last.
+- how long people stay signed in, and how long invite links last;
+- a **support link**, such as your Buy Me a Coffee page (or set `SUPPORT_URL`). It's shown in the footer, on the sign-in page, and to invited people on Settings. Local installs never show it.
 
 ### Sign in with Google or OpenID Connect
 
