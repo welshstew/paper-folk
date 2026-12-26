@@ -282,7 +282,8 @@ By default Paper Folk is for one household on a home server: no sign-in, and who
 
 Everyone has their own calendars, cards, birthdays, settings and uploaded photos, kept in `/config/users/<id>`. As the first admin, you keep the install's own data, so a home install that goes public keeps your calendars. You set up the AI providers and ComfyUI for everyone. On **People and limits** you also choose:
 - each person's photo storage (2 GB unless you change it);
-- whether people may use AI pictures (they may cost you money), and how many each person may make a month: 50 unless you change it, for everyone or for one person. Each edit, sharpen, fill, sticker or card back counts as one, and failed ones don't count. You have no limit;
+- whether people may **use their own AI keys** (on by default): each person adds a Gemini, OpenAI, FLUX or Grok key on their Settings, with step-by-step instructions and a link to the service, and pays for their own pictures. Keys are kept on the server (mode 600), never shown again in full, and left out of data downloads;
+- whether to **also share your AI providers** (off by default), and how many pictures each person may make a month with yours: 50 unless you change it, for everyone or for one person. Each edit, sharpen, fill, sticker or card back counts as one, and failed ones don't count. You have no limit;
 - which photo sources people may choose. A folder of photos is never one of them, because it reads the server's disk;
 - local network addresses people may connect to. By default Paper Folk won't connect to private addresses for anyone but you;
 - how long people stay signed in, and how long invite links last;

@@ -60,7 +60,7 @@ def test_allowance_per_person(public, monkeypatch):  # noqa: F811
     monkeypatch.setattr(AI, "make", lambda name, cfg: FakeProvider())
     a = admin_client(app)
     a.put("/api/ai/providers/openai", json={"enabled": True, "api_key": "sk-secret-123456"})
-    a.put("/api/admin/policy", json={"ai_monthly_limit": 3})
+    a.put("/api/admin/policy", json={"ai_monthly_limit": 3, "ai_for_users": True})
     b, bid, _ = invite(a, app)
     ben = app.state.services.for_user(bid, app.state.auth.user(bid))
     assert ben.ai_limit == 3

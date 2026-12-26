@@ -187,8 +187,55 @@
 </section>
 {% endif %}
 <h2 class="section-title">AI pictures</h2>
+{% set shared_any = ai.values() | selectattr('shared') | list %}
+{% if settings.own_ai_keys %}
+<p class="muted narrow">Paper Folk can use AI to change chosen photos: a watercolour month, a superhero card,
+  a sharper print. It uses an AI service with <b>your own API key</b>, so pictures go on your own account with
+  that service, usually a few pence each.{% if shared_any %} The admin also shares some services with you, up to a
+  monthly allowance: your own key is used first.{% endif %}
+  {% if ai_usage and shared_any %}<b id="ai-usage">{{ ai_usage.text }}</b>{% endif %}
+  <a href="/help/ai">Which service for what</a></p>
+<p class="muted small narrow own-key-note">Your key is kept on this Paper Folk server, used only for your pictures,
+  never shown again in full, and left out of your data download. Whoever runs the server could read it, so
+  use a key with a <b>spending cap</b>, and delete the key at the service if you stop using Paper Folk.</p>
+<div class="providers own-keys">
+  {% for name, meta in catalogue.items() if meta.where == 'cloud' %}{% set p = ai[name] %}{% set h = key_help[name] %}
+  <form class="card own-key" data-own="{{ name }}" autocomplete="off">
+    <h3>{{ meta.label }}
+      {% if p.own_enabled %}<span class="tag ok">your key</span>{% elif p.has_own_key %}<span class="tag">off</span>{% elif p.shared %}<span class="tag">shared by the admin</span>{% endif %}</h3>
+    <p class="muted small">{{ meta.notes }} About ${{ '%.2f' | format(meta.price) }} a picture.</p>
+    <p class="small status">{% if p.own_enabled %}Using your key {{ p.own_key_masked }}: pictures go on your bill and
+      don't count towards any allowance.{% elif p.has_own_key %}Your key {{ p.own_key_masked }} is saved but switched off.{% if p.shared %} The admin's is used instead.{% endif %}{% elif p.shared %}The admin's is used, within your monthly
+      allowance. Add your own key to use it as much as you like.{% else %}Not set up yet.{% endif %}</p>
+    {% set who = meta.label.split(' (')[0] %}
+    <details>
+      <summary>{{ 'Change or remove your key' if p.has_own_key else 'Add your own key' }}</summary>
+      {% if not p.has_own_key %}
+      <p class="small">How to get {{ 'an' if who[0] in 'AEIOUX' else 'a' }} {{ who }} API key:</p>
+      <ol class="small">{% for step in h.steps %}<li>{{ step | safe }}</li>{% endfor %}</ol>
+      {% endif %}
+      <p class="small"><b>Keep the cost in check:</b> {{ h.cap | safe }}</p>
+    <label>API key <input name="api_key" type="password" autocomplete="off" spellcheck="false"
+      placeholder="{{ p.own_key_masked ~ ' (saved)' if p.has_own_key else 'Paste your key' }}"></label>
+    <label>Model <select name="model">
+      <option value="">Recommended ({{ meta.default_model }})</option>
+      {% for m in meta.models %}<option value="{{ m }}" {% if p.model == m and p.own %}selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select></label>
+    {% if p.has_own_key %}<label class="check"><input type="checkbox" name="enabled" {% if p.own_enabled %}checked{% endif %}> Use my key</label>{% endif %}
+    <div class="row">
+      <button class="btn small primary">Save</button>
+      {% if p.has_own_key %}<button type="button" class="btn small" data-test>Check</button>
+      <button type="button" class="btn small danger" data-remove>Remove my key</button>{% endif %}
+    </div>
+    </details>
+    <p class="result" hidden></p>
+  </form>
+  {% endfor %}
+</div>
+{% else %}
 <p class="muted narrow">{% if ai.values() | selectattr('enabled') | list %}The admin has set up AI pictures for
   you to use: look for the AI buttons on calendar and card pages.{% if ai_usage %} <b id="ai-usage">{{ ai_usage.text }}</b>{% endif %}{% else %}AI pictures aren't switched on here.{% endif %}</p>
+{% endif %}
 {% endif %}
 {% endblock %}
 {% block script %}<script>Pages.settings();</script>{% endblock %}

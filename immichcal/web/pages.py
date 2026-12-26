@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 from .. import __version__
 from ..client import ImmichError
 from ..dates import MONTHS
+from ..ai.key_help import KEY_HELP
 from ..ai.providers import CATALOGUE
 from ..render import ACCENTS, crop_style
 from ..builder import FILLERS
@@ -197,7 +198,7 @@ def register_pages(app, svc):
             links = [(n, app.state.oidc.config(n)["name"]) for n in sorted(u.get("links") or {}) if n in PROVIDERS]
         return page(request, "settings.html", "settings", settings=svc.settings.public(),
                     ai=svc.settings.ai_public(), catalogue=CATALOGUE, links=links, has_password=has_password,
-                    ai_usage=svc.ai_usage())
+                    ai_usage=svc.ai_usage(), key_help=KEY_HELP)
 
     @app.get("/photos", response_class=HTMLResponse, include_in_schema=False)
     def photos_page(request: Request):

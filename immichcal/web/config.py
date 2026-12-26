@@ -199,6 +199,7 @@ class SettingsStore:
         allowed = self.rules()["sources"] if self.rules is not None else list(self.SOURCES)
         e["sources"] = {k: v["label"] for k, v in self.SOURCES.items() if k in allowed}
         e["admin"] = self.admin()
+        e["own_ai_keys"] = self.own_keys_allowed()
         return e
 
     # -- AI image providers ---------------------------------------------- #
@@ -206,11 +207,19 @@ class SettingsStore:
         """Effective config for one AI provider (env var key wins over the saved one)."""
         from ..ai.providers import CATALOGUE
         meta = CATALOGUE[name]
-        if self.shared is not None:      # a person on a public server: the admin's set-up, if allowed
-            if self.rules()["ai"]:
-                return self.shared.ai_config(name)
+        if self.shared is not None:
+            # A person on a public server: their own key first (cloud providers only), then the
+            # admin's set-up if the admin shares it. "own" says whose bill it is.
+            rules = self.rules()
+            mine = self.own_ai(name)
+            if mine.get("api_key") and mine.get("enabled", True) and rules.get("own_keys") \
+                    and meta["where"] == "cloud":
+                return {"enabled": True, "api_key": mine["api_key"], "model": mine.get("model", ""),
+                        "base_url": "", "key_from_env": False, "url_from_env": False, "own": True}
+            if rules["ai"]:
+                return {**self.shared.ai_config(name), "own": False}
             return {"enabled": False, "api_key": "", "model": "", "base_url": "",
-                    "key_from_env": False, "url_from_env": False}
+                    "key_from_env": False, "url_from_env": False, "own": False}
         saved = (self._saved().get("ai") or {}).get(name, {})
         env_key = self.env.get(meta["key_env"]) if meta["key_env"] else None
         env_url = (self.env.get(meta["url_env"]) or "").strip() if meta.get("url_env") else ""
@@ -231,8 +240,56 @@ class SettingsStore:
                          "model": c["model"], "base_url": c["base_url"],
                          "url_from_env": c["url_from_env"], "ready": ready}
             if not self.admin():         # the admin's keys and server addresses aren't for everyone
-                out[name].update(api_key_masked="", base_url="", has_key=False)
+                mine = self.own_ai(name)
+                out[name].update(api_key_masked="", base_url="", has_key=False, own=bool(c.get("own")),
+                                 has_own_key=bool(mine.get("api_key")),
+                                 own_key_masked=mask_key(mine.get("api_key", "")),
+                                 own_enabled=bool(mine.get("api_key")) and mine.get("enabled", True),
+                                 shared=bool(self.rules()["ai"] and self.shared.ai_public()[name]["ready"]))
         return out
+
+    def own_ai(self, name):
+        """A person's own key for a cloud provider, on a public server: {} if none."""
+        if self.shared is None:
+            return {}
+        return ((self._own().get("ai") or {}).get(name)) or {}
+
+    def own_keys_allowed(self):
+        return self.shared is not None and bool(self.rules().get("own_keys"))
+
+    def save_own_ai(self, name, api_key=None, model=None, enabled=None, remove=False):
+        """A person saves (or removes) their own API key for a cloud provider."""
+        from ..ai.providers import CATALOGUE
+        if name not in CATALOGUE:
+            raise ValueError(f"Unknown AI provider: {name}")
+        if not self.own_keys_allowed():
+            raise PermissionError("The admin hasn't switched on your own AI keys here")
+        meta = CATALOGUE[name]
+        if meta["where"] != "cloud":
+            raise PermissionError(f"{meta['label']} runs on a server of its own: only the admin can set it up")
+        with self.lock:
+            s = self._own()
+            ai = s.setdefault("ai", {})
+            if remove:
+                ai.pop(name, None)
+            else:
+                p = ai.setdefault(name, {})
+                if api_key and "•" not in api_key:
+                    key = api_key.strip()
+                    if len(key) < 8 or len(key) > 400 or any(ch.isspace() for ch in key):
+                        raise ValueError("That doesn't look like an API key. Copy it again from the provider.")
+                    p["api_key"] = key
+                if model is not None:
+                    m = model.strip()
+                    if m and m not in meta["models"]:
+                        raise ValueError(f"Choose one of {meta['label']}'s models")
+                    p["model"] = m
+                if enabled is not None:
+                    p["enabled"] = bool(enabled)
+                if not p.get("api_key"):
+                    raise ValueError("Paste your API key first")
+            write_json(self.paths.settings, s, mode=0o600)
+        return self.ai_public()[name]
 
     def save_ai(self, name, enabled=None, api_key=None, model=None, base_url=None):
         from ..ai.providers import CATALOGUE
