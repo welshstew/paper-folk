@@ -16,3 +16,4 @@ _site_src/
 deploy/local-gpu/models/
 gpu-test-output/
 tools/comfyui/out/
+!.env.example

@@ -1,0 +1,64 @@
+# Paper Folk on a VPS: public mode behind Caddy (automatic HTTPS), with a nightly
+# encrypted restic backup to Backblaze B2 or Cloudflare R2.
+#
+#   cp .env.example .env      # then fill it in
+#   docker compose up -d
+#   docker compose logs paper-folk | grep setup   # the one-time admin link
+#
+# See deploy/vps/README.md. Other projects on the same server go in this file too:
+# add a service, then a site block in the Caddyfile.
+services:
+  caddy:
+    image: caddy:2
+    container_name: caddy
+    restart: unless-stopped
+    ports:                       # the only ports open to the internet
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"            # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data         # certificates: keep this volume
+      - caddy_config:/config
+
+  paper-folk:
+    image: ghcr.io/welshstew/paper-folk:${PAPER_FOLK_TAG:-latest}
+    container_name: paper-folk
+    restart: unless-stopped
+    # No "ports:": only Caddy can reach it, on the compose network.
+    environment:
+      PAPER_FOLK_MODE: public
+      PUBLIC_URL: https://${DOMAIN}
+      FORWARDED_ALLOW_IPS: "*"   # safe because only Caddy can reach the container
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/London}
+      SUPPORT_URL: ${SUPPORT_URL:-}
+    volumes:
+      - ./data/config:/config
+      - ./data/output:/output
+    mem_limit: ${PAPER_FOLK_MEMORY:-3g}   # leaves room for your other projects
+
+  backup:
+    image: restic/restic:0.18.1
+    container_name: paper-folk-backup
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY in .env}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?set RESTIC_PASSWORD in .env}
+      AWS_ACCESS_KEY_ID: ${BACKUP_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET:-}
+      BACKUP_AT: ${BACKUP_AT:-03:30}
+      TZ: ${TZ:-Europe/London}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./data:/data:ro          # read-only: a backup can never change your data
+      - restic_cache:/root/.cache/restic
+
+volumes:
+  caddy_data:
+  caddy_config:
+  restic_cache:
