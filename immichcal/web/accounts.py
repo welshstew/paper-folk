@@ -1,0 +1,299 @@
+"""Sign-in and per-person data for a public Paper Folk (PAPER_FOLK_MODE=public; see auth.py).
+
+In local mode nothing here runs: the app has one Service, as before.
+
+In public mode every request needs a session. Each person gets a Service of their own,
+with their data in /config/users/<id> and /output/users/<id>; the first admin keeps the
+install's own /config, so an install that was local keeps its calendars when it goes public.
+The routes use a ServiceProxy, which hands each request the signed-in person's Service.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import logging
+import os
+import shutil
+import threading
+import urllib.parse
+
+from fastapi import Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from pydantic import BaseModel, Field
+
+from .auth import COOKIE, AuthStore, check_public_url, mode
+from .config import Paths, write_json
+
+log = logging.getLogger("paperfolk.auth")
+
+_service = contextvars.ContextVar("paperfolk_service", default=None)
+_user = contextvars.ContextVar("paperfolk_user", default=None)
+
+# Open without signing in.
+OPEN = ("/static/", "/healthz", "/login", "/setup", "/invite/", "/api/auth/")
+# Only for the first admin: the AI providers and ComfyUI are theirs, set up for everyone.
+ROOT_ONLY = ("/api/ai/providers", "/api/comfyui")
+ADMIN_ONLY = ("/admin", "/api/admin/")
+
+
+def current_user():
+    """{"id", "name", "email", "role", "root"} of the signed-in person, or None (local mode)."""
+    return _user.get()
+
+
+class ServiceProxy:
+    """Stands in for the Service in the routes: each request gets its person's own."""
+
+    def __init__(self, default):
+        object.__setattr__(self, "_default", default)
+
+    def __getattr__(self, name):
+        return getattr(_service.get() or self._default, name)
+
+    def __setattr__(self, name, value):
+        setattr(_service.get() or self._default, name, value)
+
+
+class Services:
+    """One Service per person, made the first time they need it."""
+
+    def __init__(self, root, auth, make):
+        self.root, self.auth, self.make = root, auth, make
+        self.lock = threading.Lock()
+        self.by_user = {}       # id -> (Service, environ dict)
+
+    def rules(self):
+        p = self.auth.policy()
+        return {"sources": p["sources_for_users"], "ai": p["ai_for_users"],
+                "check_url": lambda url: check_public_url(url, p["allowed_hosts"])}
+
+    def dirs(self, uid):
+        return (os.path.join(self.root.paths.config, "users", uid), os.path.join(self.root.paths.output, "users", uid))
+
+    def for_user(self, uid, u):
+        if u.get("root"):
+            return self.root
+        with self.lock:
+            got = self.by_user.get(uid)
+            if got is None:
+                config, output = self.dirs(uid)
+                fresh = not os.path.exists(os.path.join(config, "settings.json"))
+                env = {}
+                svc = self.make(Paths(config, output), env, self.root, self.rules)
+                if fresh:   # a new person starts with uploads: nothing to connect
+                    write_json(svc.paths.settings, {"source": self.rules()["sources"][0]}, mode=0o600)
+                got = self.by_user[uid] = (svc, env)
+            svc, env = got
+        env["UPLOAD_QUOTA_MB"] = str(u.get("quota_mb", 0))     # the admin may have changed it
+        return svc
+
+    def forget(self, uid, delete_data=False):
+        with self.lock:
+            self.by_user.pop(uid, None)
+        if delete_data:
+            for d in self.dirs(uid):
+                shutil.rmtree(d, ignore_errors=True)
+
+    def used(self, uid, u):
+        """Bytes of uploaded photos the person keeps."""
+        root = os.path.join(self.root.paths.config if u.get("root") else self.dirs(uid)[0], "uploads", "photos")
+        try:
+            return sum(e.stat().st_size for e in os.scandir(root) if e.is_file())
+        except FileNotFoundError:
+            return 0
+
+
+class LoginIn(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=200)
+
+
+class SetupIn(BaseModel):
+    token: str = Field(max_length=100)
+    name: str = Field(max_length=80)
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=200)
+
+
+class InviteIn(BaseModel):
+    token: str = Field(max_length=100)
+    password: str = Field(max_length=200)
+
+
+class PasswordIn(BaseModel):
+    old: str | None = Field(None, max_length=200)
+    new: str = Field(max_length=200)
+
+
+class UserIn(BaseModel):
+    name: str | None = Field(None, max_length=80)
+    email: str | None = Field(None, max_length=254)
+    role: str | None = None
+    quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
+    disabled: bool | None = None
+
+
+class PolicyIn(BaseModel):
+    default_quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
+    ai_for_users: bool | None = None
+    sources_for_users: list[str] | None = Field(None, max_length=10)
+    allowed_hosts: list[str] | None = Field(None, max_length=50)
+    session_days: int | None = Field(None, ge=1, le=365)
+    invite_days: int | None = Field(None, ge=1, le=365)
+
+
+def install(app, root, make, environ=None):
+    """Set up public mode, if PAPER_FOLK_MODE=public. Returns the object the routes should
+    use as their Service: the root Service itself in local mode, else a ServiceProxy.
+    make(paths, environ, shared, rules) builds a person's Service."""
+    m = mode(environ)
+    app.state.mode = m
+    if m != "public":
+        return root
+    auth = AuthStore(root.paths.config)
+    services = Services(root, auth, make)
+    app.state.auth, app.state.services = auth, services
+    token = auth.setup_token()
+    if token:
+        log.warning("Paper Folk is public and has no admin yet. Open /setup?token=%s on this server "
+                    "to create the admin account. The link works once.", token)
+        app.state.setup_token = token        # tests read it; it's also in the log
+
+    def cookie_secure(request):
+        return request.url.scheme == "https"
+
+    def set_cookie(resp, request, token):
+        resp.set_cookie(COOKIE, token, max_age=auth.policy()["session_days"] * 86400, httponly=True,
+                        samesite="lax", secure=cookie_secure(request), path="/")
+        return resp
+
+    def ip(request):
+        return request.client.host if request.client else ""
+
+    @app.middleware("http")
+    async def sign_in_first(request: Request, call_next):
+        path = request.url.path
+        # Changes only from Paper Folk's own pages: browsers send Origin with every
+        # cross-site POST/PUT/DELETE, and the cookie is SameSite=Lax as well.
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            if origin and urllib.parse.urlsplit(origin).netloc != request.headers.get("host"):
+                return JSONResponse({"error": "That request came from another site.", "code": "forbidden"}, 403)
+            if not origin and request.headers.get("sec-fetch-site") == "cross-site":
+                return JSONResponse({"error": "That request came from another site.", "code": "forbidden"}, 403)
+        if any(path == p.rstrip("/") or path.startswith(p) for p in OPEN):
+            return await call_next(request)
+        uid, u = auth.session_user(request.cookies.get(COOKIE))
+        if not uid:
+            if path.startswith("/api/") or path.startswith("/img/"):
+                return JSONResponse({"error": "Sign in first.", "code": "signed_out"}, 401)
+            nxt = urllib.parse.quote(path + (("?" + request.url.query) if request.url.query else ""), safe="")
+            return RedirectResponse(f"/login?next={nxt}", status_code=303)
+        is_admin, is_root = u["role"] == "admin", bool(u.get("root"))
+        if (any(path.startswith(p) for p in ADMIN_ONLY) and not is_admin) or \
+                (any(path.startswith(p) for p in ROOT_ONLY) and not is_root):
+            if path.startswith("/api/"):
+                return JSONResponse({"error": "Only the admin can do that.", "code": "forbidden"}, 403)
+            return RedirectResponse("/", status_code=303)
+        s_tok = _service.set(services.for_user(uid, u))
+        u_tok = _user.set({"id": uid, "name": u["name"], "email": u["email"], "role": u["role"], "root": is_root})
+        try:
+            return await call_next(request)
+        finally:
+            _service.reset(s_tok)
+            _user.reset(u_tok)
+
+    # -- signing in ------------------------------------------------------------ #
+    @app.post("/api/auth/login")
+    def login(body: LoginIn, request: Request):
+        try:
+            uid = auth.sign_in(body.email, body.password, ip(request))
+        except PermissionError as e:
+            return JSONResponse({"error": str(e), "code": "bad_login"}, 401)
+        return set_cookie(JSONResponse({"ok": True}), request, auth.start_session(uid, ip(request)))
+
+    @app.post("/api/auth/logout")
+    def logout(request: Request):
+        auth.end_session(request.cookies.get(COOKIE))
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE, path="/")
+        return resp
+
+    @app.post("/api/auth/setup")
+    def setup(body: SetupIn, request: Request):
+        try:
+            uid = auth.create_first_admin(body.token, body.name, body.email, body.password)
+        except PermissionError as e:
+            return JSONResponse({"error": str(e), "code": "forbidden"}, 403)
+        app.state.setup_token = None
+        return set_cookie(JSONResponse({"ok": True}), request, auth.start_session(uid, ip(request)))
+
+    @app.post("/api/auth/invite")
+    def accept(body: InviteIn, request: Request):
+        try:
+            uid = auth.accept_invite(body.token, body.password)
+        except PermissionError as e:
+            return JSONResponse({"error": str(e), "code": "forbidden"}, 403)
+        return set_cookie(JSONResponse({"ok": True}), request, auth.start_session(uid, ip(request)))
+
+    @app.put("/api/account/password")
+    def password(body: PasswordIn):
+        me = current_user()
+        try:
+            auth.change_password(me["id"], body.old, body.new)
+        except PermissionError as e:
+            return JSONResponse({"error": str(e), "code": "forbidden"}, 403)
+        return {"ok": True}
+
+    # -- the admin ----------------------------------------------------------- #
+    def invite_url(request, token):
+        return str(request.base_url).rstrip("/") + f"/invite/{token}"
+
+    def user_rows():
+        return [{**auth.public_user(k, u), "used": services.used(k, u)} for k, u in
+                sorted(auth.users().items(), key=lambda kv: (not kv[1].get("root"), kv[1]["name"].casefold()))]
+
+    @app.get("/api/admin/users")
+    def admin_users():
+        return {"users": user_rows(), "policy": auth.policy()}
+
+    @app.post("/api/admin/users", status_code=201)
+    def admin_add(body: UserIn, request: Request):
+        uid, token = auth.add_user(body.name or "", body.email or "", body.role or "user", body.quota_mb)
+        return {"user": auth.public_user(uid, auth.user(uid)), "invite_url": invite_url(request, token)}
+
+    @app.put("/api/admin/users/{uid}")
+    def admin_update(uid: str, body: UserIn):
+        if uid == current_user()["id"] and (body.disabled or (body.role and body.role != "admin")):
+            raise ValueError("You can't switch off your own admin account")
+        u = auth.update_user(uid, name=body.name, role=body.role, quota_mb=body.quota_mb, disabled=body.disabled)
+        if u.get("disabled"):
+            services.forget(uid)
+        return {"user": auth.public_user(uid, u)}
+
+    @app.post("/api/admin/users/{uid}/invite")
+    def admin_reinvite(uid: str, request: Request):
+        """A new link to set a password: for an invite that ran out, or a forgotten password."""
+        return {"invite_url": invite_url(request, auth.reinvite(uid))}
+
+    @app.delete("/api/admin/users/{uid}")
+    def admin_delete(uid: str, data: bool = True):
+        if uid == current_user()["id"]:
+            raise ValueError("You can't delete your own account here")
+        auth.delete_user(uid)
+        services.forget(uid, delete_data=data)
+        return {"ok": True}
+
+    @app.get("/api/admin/policy")
+    def admin_policy():
+        return auth.policy()
+
+    @app.put("/api/admin/policy")
+    def admin_save_policy(body: PolicyIn):
+        return auth.save_policy(body.model_dump(exclude_unset=True))
+
+    @app.exception_handler(PermissionError)
+    async def _perm(_r: Request, e: PermissionError):
+        return JSONResponse({"error": str(e), "code": "forbidden"}, 403)
+
+    return ServiceProxy(root)

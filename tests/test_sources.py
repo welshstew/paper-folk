@@ -135,5 +135,8 @@ def test_app_only_calls_contract_methods():
                 via_call = (isinstance(v, ast.Call) and isinstance(v.func, ast.Attribute)
                             and v.func.attr in ("api", "_api_or_none"))
                 if isinstance(node, ast.Attribute) and (via_name or via_call) and not node.attr.startswith("_"):
-                    assert node.attr in allowed or (f == "cli.py" and node.attr == "base"), \
+                    # The Photos page adds people and photos, which only the uploads source can do:
+                    # web/uploads.py checks api.kind first, then uses the uploads source itself.
+                    assert node.attr in allowed or (f == "cli.py" and node.attr == "base") or \
+                        (path.endswith(os.path.join("web", "uploads.py")) and node.attr == "inner"), \
                         f"{os.path.relpath(path, ROOT)}:{node.lineno} api.{node.attr}"

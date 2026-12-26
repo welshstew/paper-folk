@@ -23,11 +23,15 @@
   <nav>
     {%- for key, href, name in [('home', '/', 'Home'), ('people', '/people?year=' ~ year, 'People'),
                                 ('calendar', '/calendar/' ~ year, 'Calendar'), ('cards', '/cards', 'Cards'),
-                                ('exports', '/exports?year=' ~ year, 'Export'), ('settings', '/settings', 'Settings')] %}
+                                ('exports', '/exports?year=' ~ year, 'Export'), ('settings', '/settings', 'Settings')]
+                               if key != 'photos' %}
+    {%- if key == 'people' and src_kind == 'uploads' %}
+    <a href="/photos" {% if active == 'photos' %}class="on" aria-current="page"{% endif %}>{{ icon('photos') }}<span>Photos</span></a>
+    {%- endif %}
     <a href="{{ href }}" {% if active == key %}class="on" aria-current="page"{% endif %}>{{ icon(key if key != 'exports' else 'export') }}<span>{{ name }}</span></a>
     {%- endfor %}
   </nav>
-  {% if active not in ('settings', 'cards', 'home') %}
+  {% if active not in ('settings', 'cards', 'home', 'photos') %}
   <form class="yearpick" method="get" action="{% if active == 'calendar' %}/calendar{% else %}/{{ active }}{% endif %}">
     <label>Year <input type="number" name="year" value="{{ year }}" min="1900" max="2200"></label>
     <button class="btn small">Go</button>
@@ -39,7 +43,7 @@
 {% endif %}
 <main>{% block main %}{% endblock %}</main>
 <div id="toasts" aria-live="polite"></div>
-<footer>Paper Folk {{ version }} · for {{ src }} · {{ 'reads your library and saves birthdays to it' if write_back else 'read-only access to your library' }}</footer>
+<footer>Paper Folk {{ version }} · for {{ src }} · {{ 'photos kept in Paper Folk' if src_kind == 'uploads' else ('reads your library and saves birthdays to it' if write_back else 'read-only access to your library') }}</footer>
 <script src="/static/app.js?v={{ version }}"></script>
 {% block script %}{% endblock %}
 </body>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16302f">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ {'setup': 'Set up', 'invite': 'Welcome', 'expired': 'Invite expired', 'no-admin': 'Set up'}.get(kind, 'Sign in') }} · Paper Folk</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
+  <link rel="stylesheet" href="/static/app.css?v={{ version }}">
+</head>
+<body class="signin-page" style="--m: {{ ACCENTS[this_month() - 1] }}">
+<main class="signin">
+  <p class="brand"><img src="/static/icon.svg" alt="">Paper Folk</p>
+
+  {% if kind == 'login' %}
+  <h1>Sign in</h1>
+  <form id="signin" data-api="/api/auth/login" data-next="{{ next }}" class="card" autocomplete="on">
+    <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary">Sign in</button>
+    <p class="result" hidden></p>
+  </form>
+  <p class="muted small">Forgotten your password, or need an account? Ask whoever runs this Paper Folk for a link.</p>
+
+  {% elif kind == 'setup' %}
+  <h1>Set up Paper Folk</h1>
+  <p class="muted">Create the admin account. You can then invite everyone else, and decide what they may use.</p>
+  <form id="signin" data-api="/api/auth/setup" data-next="/settings" class="card" autocomplete="on">
+    <input type="hidden" name="token" value="{{ token }}">
+    <label>Your name <input name="name" autocomplete="name" required maxlength="80" autofocus></label>
+    <label>Email <input name="email" type="email" autocomplete="username" required></label>
+    <label>Password <small>At least 10 characters.</small>
+      <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+    <button class="btn primary">Create the admin account</button>
+    <p class="result" hidden></p>
+  </form>
+
+  {% elif kind == 'invite' %}
+  <h1>{{ 'New password' if reset else 'Welcome, ' ~ name.split(' ')[0] }}</h1>
+  <p class="muted">{{ 'Choose a new password' if reset else 'Choose a password' }} for <b>{{ email }}</b>.</p>
+  <form id="signin" data-api="/api/auth/invite" data-next="/" class="card" autocomplete="on">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="email" name="email" value="{{ email }}" autocomplete="username" hidden>
+    <label>Password <small>At least 10 characters.</small>
+      <input name="password" type="password" autocomplete="new-password" minlength="10" required autofocus></label>
+    <button class="btn primary">{{ 'Save and sign in' if reset else 'Start using Paper Folk' }}</button>
+    <p class="result" hidden></p>
+  </form>
+
+  {% elif kind == 'expired' %}
+  <h1>That link has expired</h1>
+  <p class="muted">Invite links work once, for a few days. Ask whoever invited you for a new one.</p>
+  <p><a class="btn" href="/login">Sign in</a></p>
+
+  {% else %}
+  <h1>Not set up yet</h1>
+  <p class="muted">This Paper Folk has no admin account yet. Whoever runs it will find a set-up link in its log.</p>
+  {% endif %}
+</main>
+<script>
+(function () {
+  var f = document.getElementById("signin");
+  if (!f) return;
+  f.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var out = f.querySelector(".result"), btn = f.querySelector("button"), body = {};
+    new FormData(f).forEach(function (v, k) { body[k] = v; });
+    btn.disabled = true; out.hidden = true;
+    fetch(f.dataset.api, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+      .then(function (r) { return r.json().then(function (d) { return [r.ok, d]; }); })
+      .then(function (x) {
+        if (x[0]) { location.href = f.dataset.next; return; }
+        var d = x[1], msg = d.error || (d.detail && d.detail[0] && d.detail[0].msg) || "That didn't work.";
+        out.textContent = msg; out.className = "result error"; out.hidden = false; btn.disabled = false;
+      })
+      .catch(function () {
+        out.textContent = "Couldn't reach Paper Folk. Try again."; out.className = "result error";
+        out.hidden = false; btn.disabled = false;
+      });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}People and limits{% endblock %}
+{% block main %}
+<p class="crumbs"><a href="/settings">Settings</a></p>
+<h1>People and limits</h1>
+<p class="muted narrow">Everyone you invite has their own calendars, cards, birthdays and photos; nobody sees
+  anyone else's. You set up the AI providers and ComfyUI for everyone.</p>
+
+<section class="card">
+  <h2>People</h2>
+  <div id="users" aria-live="polite"><p class="muted">Loading…</p></div>
+  <form id="invite" class="adm-invite" autocomplete="off">
+    <h3>Invite someone</h3>
+    <label>Name <input name="name" required maxlength="80"></label>
+    <label>Email <input name="email" type="email" required maxlength="254"></label>
+    <label>Photo storage (GB) <input name="quota_gb" type="number" min="0" step="0.5" placeholder="the default"></label>
+    <label class="check"><input type="checkbox" name="admin"> Also an admin</label>
+    <button class="btn primary">{{ icon("check") }} Invite</button>
+  </form>
+  <div id="invite-link" class="banner" hidden>
+    <p>Send <b class="who"></b> this link. It works once, for <span class="days"></span> days, and lets them choose a password:</p>
+    <p class="row"><input class="url" readonly aria-label="Invite link"> <button type="button" class="btn small" id="copy-link">Copy</button></p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>What people may use</h2>
+  <form id="policy" class="adm-policy" autocomplete="off">
+    <label>Photo storage for each new person (GB) <small>0 means no limit. Change one person's in the list above.</small>
+      <input name="default_quota_gb" type="number" min="0" step="0.5" required></label>
+    <label class="check"><input type="checkbox" name="ai_for_users"> AI pictures, using the providers you set up
+      <small>Off: only you can use AI. Each AI picture may cost you, depending on the provider.</small></label>
+    <fieldset><legend>Photo sources they may choose</legend>
+      {% for k, label in sources.items() %}
+      <label class="check"><input type="checkbox" name="sources_for_users" value="{{ k }}"> {{ label }}</label>
+      {% endfor %}
+      <small class="muted">A folder of photos is yours only: it reads this server's disk.</small>
+    </fieldset>
+    <label>Addresses on this server's own network they may connect to
+      <small>Paper Folk won't connect to local addresses (such as 192.168.x.x or tower.local) for anyone but you,
+        so nobody can use it to reach your network. One host name per line, such as <code>immich.example.lan</code>.</small>
+      <textarea name="allowed_hosts" rows="3"></textarea></label>
+    <div class="row">
+      <label>Stay signed in for (days) <input name="session_days" type="number" min="1" max="365" required></label>
+      <label>Invite links last (days) <input name="invite_days" type="number" min="1" max="365" required></label>
+    </div>
+    <button class="btn primary">Save</button>
+    <p class="result" hidden></p>
+  </form>
+</section>
+{% endblock %}
+{% block script %}<script>Pages.admin({{ me.id | tojson }});</script>{% endblock %}

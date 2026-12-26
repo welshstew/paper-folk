@@ -23,6 +23,13 @@ Open the app (for example `http://tower:8080`) and go to **Settings**.
 
 **Using a folder of photos:** if you name faces in digiKam, Lightroom, Picasa, Mylio or Windows Photo Gallery, choose **Photo source → Folder of photos** and enter the folder as Paper Folk sees it (usually `/photos`, mounted read-only). Click **Read the folder**: Paper Folk reads the face names, star ratings and dates those programs saved, and tells you how many photos and people it found. Photos with 4 or 5 stars are favourites, and each sub-folder is an album. Paper Folk never changes your photos. Set birthdays on the [Birthdays](#birthdays) page.
 
+**No photo server? Upload your photos to Paper Folk:** choose **Photo source → Upload to Paper Folk**. A **Photos** tab appears.
+1. Under **People**, add everyone who might be on a calendar or card, with their birthday if you know it.
+2. Under **Add photos**, choose photos from your phone or computer, or drop them on the page. On an iPhone, the photo picker sends them as JPEG.
+3. Tap a photo, then tap each face in it and choose who it is (or type a new name). Drag a circle to move it, and pinch or use the slider to make it fit the face. **Need names** lists the photos still to do.
+
+Each person's picture is cut from their named faces, and calendar pages and cards centre on them. Paper Folk reads the date each photo was taken from the file; for a scan or a photo without one, set **Taken** yourself. Photos are kept in `/config/uploads`, up to 2 GB unless you set `UPLOAD_QUOTA_MB`. A birthday without a year can be set on the [Birthdays](#birthdays) page.
+
 ## 2. Choose who goes on the calendar
 
 The **People** page lists everyone you've named in Immich, with their face and date of birth. People you've hidden in Immich are left out everywhere in the app.
