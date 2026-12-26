@@ -1,5 +1,5 @@
-"""A fake AI image service speaking the Gemini, OpenAI (and local OpenAI-compatible)
-and FLUX Kontext APIs, for tests. Edits tint the photo red; a prompt containing
+"""A fake AI image service speaking the Gemini, OpenAI (and local OpenAI-compatible),
+FLUX (Kontext and FLUX 3), Grok and OpenRouter APIs, for tests. Edits tint the photo red; a prompt containing
 "REFUSE" is declined as a content-policy refusal."""
 
 import base64
@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image
 
 KEYS = {"gemini": "gem-key-123456", "openai": "oa-key-123456", "flux": "bfl-key-123456",
-        "grok": "xai-key-123456"}
+        "grok": "xai-key-123456", "openrouter": "sk-or-key-123456"}
 
 
 def tint(jpeg):
@@ -42,6 +42,7 @@ class FakeAI:
     def __init__(self):
         self.requests = []
         self.jobs = {}
+        self.bodies = []  # JSON request bodies (OpenRouter, FLUX)
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -75,6 +76,10 @@ class FakeAI:
                     if self.headers.get("Authorization") != f"Bearer {KEYS['grok']}":
                         return self.send(401, {"error": "Incorrect API key provided"})
                     return self.send(200, {"id": p.rsplit("/", 1)[-1]})
+                if p == "/api/v1/key":
+                    if self.headers.get("Authorization") != f"Bearer {KEYS['openrouter']}":
+                        return self.send(401, {"error": {"message": "No auth credentials found", "code": 401}})
+                    return self.send(200, {"data": {"label": "sk-or-...456", "limit": 10, "limit_remaining": 7.5}})
                 if p == "/v1/credits":
                     if self.headers.get("x-key") != KEYS["flux"]:
                         return self.send(403, {"detail": "bad key"})
@@ -126,13 +131,28 @@ class FakeAI:
                         return self.send(400, {"error": {"message": "Your request was rejected by the safety system"}})
                     out = base64.b64encode(tint(parts["image[]"][0])).decode()
                     return self.send(200, {"created": 1, "data": [{"b64_json": out}]})
-                if self.path.startswith("/v1/flux-kontext"):
+                if self.path == "/api/v1/images":
+                    if self.headers.get("Authorization") != f"Bearer {KEYS['openrouter']}":
+                        return self.send(401, {"error": {"message": "No auth credentials found", "code": 401}})
+                    req = json.loads(body)
+                    fake.bodies.append(req)
+                    if "BROKE" in req["prompt"]:
+                        return self.send(402, {"error": {"message": "Insufficient credits", "code": 402}})
+                    if "REFUSE" in req["prompt"]:
+                        return self.send(400, {"error": {"message": "Request blocked by safety policy", "code": 400}})
+                    img = req["input_references"][0]["image_url"]["url"].split(",", 1)[1]
+                    out = base64.b64encode(tint(base64.b64decode(img))).decode()
+                    return self.send(200, {"created": 1, "data": [{"b64_json": out, "media_type": "image/jpeg"}],
+                                           "usage": {"cost": 0.04}})
+                if self.path.startswith("/v1/flux-"):
                     if self.headers.get("x-key") != KEYS["flux"]:
                         return self.send(403, {"detail": "Not authenticated"})
                     req = json.loads(body)
+                    fake.bodies.append(req)
+                    src = req["input_image"] if "kontext" in self.path else req["images"][0]
                     jid = uuid.uuid4().hex
                     fake.jobs[jid] = {"id": jid, "polls": 0, "refuse": "REFUSE" in req["prompt"],
-                                      "image": tint(base64.b64decode(req["input_image"]))}
+                                      "image": tint(base64.b64decode(src))}
                     return self.send(200, {"id": jid, "polling_url": f"{fake.url}/poll/{jid}"})
                 return self.send(404, {"error": "not found"})
 

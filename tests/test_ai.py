@@ -32,7 +32,8 @@ def redness(blob):
 
 # --------------------------------------------------------------------------- providers
 @pytest.mark.parametrize("name,key", [("gemini", KEYS["gemini"]), ("openai", KEYS["openai"]),
-                                      ("flux", KEYS["flux"]), ("grok", KEYS["grok"]), ("local", "")])
+                                      ("flux", KEYS["flux"]), ("grok", KEYS["grok"]),
+                                      ("openrouter", KEYS["openrouter"]), ("local", "")])
 def test_each_provider_edits_tests_and_reports_refusals(fake, name, key):
     p = make(name, {"api_key": key, "base_url": fake.url})
     out = p.edit(photo_bytes(), "Add a friendly robot")
@@ -43,7 +44,7 @@ def test_each_provider_edits_tests_and_reports_refusals(fake, name, key):
     assert e.value.refused
 
 
-@pytest.mark.parametrize("name", ["gemini", "openai", "flux", "grok"])
+@pytest.mark.parametrize("name", ["gemini", "openai", "flux", "grok", "openrouter"])
 def test_wrong_key_is_reported(fake, name):
     p = make(name, {"api_key": "wrong", "base_url": fake.url})
     with pytest.raises(AIError, match="rejected the API key"):
@@ -64,6 +65,49 @@ def test_requests_carry_model_and_auth(fake):
     assert path == "/v1/images/edits" and headers["Content-Type"] == "application/json"
     make("local", {"base_url": fake.url}).edit(photo_bytes(), "hi")
     assert "Authorization" not in fake.requests[-1][2]  # no key for a local server
+
+
+def test_openrouter_sends_the_photo_as_a_reference_and_explains_credit(fake):
+    p = make("openrouter", {"api_key": KEYS["openrouter"], "base_url": fake.url,
+                            "model": "bytedance-seed/seedream-5-5"})
+    p.edit(photo_bytes(), "hi", refs=[photo_bytes((200, 200, 0))])
+    req = fake.bodies[-1]
+    assert req["model"] == "bytedance-seed/seedream-5-5" and req["response_format"] == "b64_json"
+    assert [r["image_url"]["url"][:23] for r in req["input_references"]] == ["data:image/jpeg;base64,"] * 2
+    assert "$7.50 left" in p.test()
+    with pytest.raises(AIError, match="not enough credit") as e:
+        p.edit(photo_bytes(), "BROKE")
+    assert e.value.status == 402 and not e.value.refused
+
+
+@pytest.mark.parametrize("model,want", [
+    ("flux-3.1-image", {"resolution": "match_first_image", "aspect_ratio": "match_first_image"}),
+    ("flux-3-image", {"resolution": "match_input"}),
+    ("flux-3-image-klein", {}),
+])
+def test_flux_3_sends_images_and_keeps_the_photo_shape(fake, model, want):
+    out = make("flux", {"api_key": KEYS["flux"], "base_url": fake.url, "model": model}).edit(
+        photo_bytes(), "hi", poll_every=0.01)
+    assert redness(out) > 50
+    req = fake.bodies[-1]
+    assert "input_image" not in req and len(req["images"]) == 1
+    assert {k: req[k] for k in ("resolution", "aspect_ratio") if k in req} == want
+    assert fake.requests[-4][1] == f"/v1/{model}"
+
+
+def test_flux_kontext_still_works(fake):
+    make("flux", {"api_key": KEYS["flux"], "base_url": fake.url, "model": "flux-kontext-pro"}).edit(
+        photo_bytes(), "hi", poll_every=0.01)
+    assert "input_image" in fake.bodies[-1] and "images" not in fake.bodies[-1]
+
+
+def test_catalogue_defaults_are_in_their_model_lists():
+    from immichcal.ai.key_help import KEY_HELP
+    from immichcal.ai.providers import CATALOGUE
+    for name, m in CATALOGUE.items():
+        assert not m["models"] or m["default_model"] in m["models"], name
+        if m["where"] == "cloud":
+            assert name in KEY_HELP, name  # people bringing their own key get instructions
 
 
 # --------------------------------------------------------------------------- settings
@@ -216,7 +260,7 @@ def test_edit_and_delete_set(ai_cal, paths):  # noqa: F811
 def test_ai_pages(ai_cal):
     c, svc = ai_cal
     settings = c.get("/settings").text
-    assert settings.count('class="card provider"') == 6 and KEYS["gemini"] not in settings
+    assert settings.count('class="card provider"') == 7 and KEYS["gemini"] not in settings
     assert "Google Gemini (Nano Banana)" in settings and "Local server (OpenAI-compatible)" in settings
     guide = c.get("/help/ai").text
     assert "What they allow" in guide and "prohibited content" in guide

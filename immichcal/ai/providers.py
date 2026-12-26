@@ -6,8 +6,9 @@
 Providers:
     gemini   Google Gemini "Nano Banana" (Interactions API)
     openai   OpenAI GPT Image (/v1/images/edits)
-    flux     Black Forest Labs FLUX Kontext (submit + poll)
+    flux     Black Forest Labs FLUX 3.1 / 3 / Kontext (submit + poll)
     grok     xAI Grok Imagine (/v1/images/edits, JSON body)
+    openrouter  OpenRouter: one key for many models (Image API, /api/v1/images)
     local    Any OpenAI-compatible image server you run yourself, e.g.
              stable-diffusion.cpp's sd-server, LocalAI or Unsloth
     comfyui  Your own ComfyUI server, running a workflow (see comfyui.py)
@@ -44,19 +45,22 @@ CATALOGUE = {
         "label": "Google Gemini (Nano Banana)",
         "where": "cloud",
         "default_model": "gemini-nano-banana-2.1",
-        "models": ["gemini-nano-banana-2.1", "gemini-3-pro-image", "gemini-3.1-flash-image"],
+        "models": ["gemini-nano-banana-2.1", "gemini-nano-banana-3", "gemini-3-pro-image",
+                   "gemini-3.1-flash-image"],
         "default_url": "https://generativelanguage.googleapis.com",
         "key_env": "GEMINI_API_KEY",
         "key_help": "Google AI Studio > Get API key (billing must be enabled for image models).",
         "price": 0.05,
         "notes": "Strong at keeping people recognisable when editing. Refuses fewer requests than most, "
-                 "but still blocks many named film characters. Adds an invisible SynthID watermark.",
+                 "but still blocks many named film characters. Adds an invisible SynthID watermark. "
+                 "Nano Banana 3 is the newest and sharpest, and costs more.",
     },
     "openai": {
         "label": "OpenAI (GPT Image)",
         "where": "cloud",
         "default_model": "gpt-image-2.6-sunburst",
-        "models": ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2.5-sunburst", "gpt-image-2"],
+        "models": ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gpt-image-2.5-sunburst",
+                   "gpt-image-2.5-flare", "gpt-image-2"],
         "default_url": "https://api.openai.com",
         "key_env": "OPENAI_API_KEY",
         "key_help": "platform.openai.com > API keys.",
@@ -65,15 +69,17 @@ CATALOGUE = {
                  "people, and the slowest.",
     },
     "flux": {
-        "label": "Black Forest Labs (FLUX Kontext)",
+        "label": "Black Forest Labs (FLUX)",
         "where": "cloud",
-        "default_model": "flux-kontext-pro",
-        "models": ["flux-kontext-pro", "flux-kontext-max"],
+        "default_model": "flux-3.1-image",
+        "models": ["flux-3.1-image", "flux-3-image", "flux-3-image-klein", "flux-kontext-pro",
+                   "flux-kontext-max"],
         "default_url": "https://api.bfl.ai",
         "key_env": "BFL_API_KEY",
         "key_help": "dashboard.bfl.ai > API keys (pay-as-you-go credits).",
         "price": 0.04,
-        "notes": "Built for editing an existing photo while keeping the rest of it. Has a safety "
+        "notes": "Built for editing an existing photo while keeping the rest of it. FLUX 3.1 is the "
+                 "newest; FLUX 3 Klein is the cheapest; Kontext is the older model. Has a safety "
                  "tolerance setting; output is downloaded from a short-lived link.",
     },
     "grok": {
@@ -88,6 +94,22 @@ CATALOGUE = {
         "notes": "Playful themes and characters, quick. Bills the photo you send as well as the "
                  "result, and charges for requests it blocks. Output links expire, so the app asks "
                  "for the image itself.",
+    },
+    "openrouter": {
+        "label": "OpenRouter (many models, one key)",
+        "where": "cloud",
+        "default_model": "google/gemini-nano-banana-2.1",
+        "models": ["google/gemini-nano-banana-2.1", "google/gemini-nano-banana-3",
+                   "openai/gpt-image-2.6-sunburst", "black-forest-labs/flux-3-1-image",
+                   "black-forest-labs/flux-3-image-klein", "bytedance-seed/seedream-5-5",
+                   "qwen/qwen-image-3", "x-ai/grok-imagine-image-2.0"],
+        "default_url": "https://openrouter.ai",
+        "key_env": "OPENROUTER_API_KEY",
+        "key_help": "openrouter.ai > Settings > API Keys (buy credits first).",
+        "price": 0.04,
+        "notes": "One key and one bill for models from Google, OpenAI, Black Forest Labs, ByteDance "
+                 "(Seedream), Qwen and xAI, at about the providers' own prices. Each model keeps its "
+                 "maker's content rules. A key can have its own credit limit.",
     },
     "local": {
         "label": "Local server (OpenAI-compatible)",
@@ -127,7 +149,7 @@ def make(name, cfg, timeout=300):
         from .comfyui import ComfyUI
         return ComfyUI(cfg or {}, timeout=timeout)
     cls = {"gemini": Gemini, "openai": OpenAIImages, "flux": FluxKontext, "grok": Grok,
-           "local": LocalOpenAI}.get(name)
+           "openrouter": OpenRouter, "local": LocalOpenAI}.get(name)
     if not cls:
         raise AIError(f"Unknown AI provider: {name}")
     return cls(cfg or {}, timeout=timeout)
@@ -311,11 +333,23 @@ class FluxKontext(Provider):
             raise AIError("No Black Forest Labs API key set.")
         return {"x-key": self.key, "Content-Type": "application/json", "Accept": "application/json"}
 
+    def _body(self, jpeg, w, h, prompt, refs):
+        if self.model.startswith("flux-kontext"):
+            return {"prompt": prompt, "input_image": base64.b64encode(jpeg).decode(),
+                    "aspect_ratio": nearest_aspect(w, h, ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16")),
+                    "output_format": "jpeg"}
+        # FLUX 3 and 3.1: the photo is image 1, references follow; the result keeps its shape
+        body = {"prompt": prompt, "output_format": "jpeg",
+                "images": [base64.b64encode(b).decode() for b in (jpeg, *refs)][:10]}
+        if self.model.startswith("flux-3.1"):
+            body.update(aspect_ratio="match_first_image", resolution="match_first_image")
+        elif "klein" not in self.model:  # Klein already matches the first image
+            body["resolution"] = "match_input"
+        return body
+
     def edit(self, image, prompt, refs=(), poll_every=1.5):
         jpeg, (w, h) = fit_jpeg(image, self.max_px)
-        body = {"prompt": prompt, "input_image": base64.b64encode(jpeg).decode(),
-                "aspect_ratio": nearest_aspect(w, h, ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16")),
-                "output_format": "jpeg"}
+        body = self._body(jpeg, w, h, prompt, refs)
         _, raw, _ = _http("POST", f"{self.base}/v1/{self.model}", self._headers(),
                           json.dumps(body).encode(), 60)
         sub = json.loads(raw)
@@ -329,7 +363,7 @@ class FluxKontext(Provider):
                 return _http("GET", res["result"]["sample"], timeout=60)[1]
             if status in ("Content Moderated", "Request Moderated"):
                 raise AIError("The AI service declined this request (content moderation).", refused=True)
-            if status in ("Error", "Failed", "Task not found"):
+            if status in ("Error", "Failed", "Task not found"):  # Pending/Reasoning/Generating: wait
                 raise AIError(f"The AI service failed: {status}")
             time.sleep(poll_every)
         raise AIError("Timed out waiting for the AI service.")
@@ -376,3 +410,50 @@ class Grok(Provider):
     def test(self):
         _http("GET", f"{self.base}/v1/image-generation-models/{self.model}", self._headers(), timeout=20)
         return f"Connected. Model {self.model} is available."
+
+
+# --------------------------------------------------------------------------- OpenRouter
+class OpenRouter(Provider):
+    """OpenRouter's Image API: one key for image models from many makers. The photo goes as a
+    base64 data URL in input_references; the result comes back inline (b64_json)."""
+    name = "openrouter"
+
+    def _headers(self):
+        if not self.key:
+            raise AIError("No OpenRouter API key set.")
+        return {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+
+    @staticmethod
+    def _ref(jpeg):
+        return {"type": "image_url",
+                "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}
+
+    def _call(self, method, path, body=None, timeout=None):
+        try:
+            return _http(method, f"{self.base}{path}", self._headers(),
+                         json.dumps(body).encode() if body is not None else None,
+                         timeout or self.timeout)
+        except AIError as e:
+            if e.status == 402:
+                raise AIError("OpenRouter: not enough credit on this account or key. Add credits at "
+                              "openrouter.ai, or raise the key's credit limit.", status=402) from None
+            raise
+
+    def edit(self, image, prompt, refs=()):
+        jpeg, _ = fit_jpeg(image, self.max_px)
+        body = {"model": self.model, "prompt": prompt, "n": 1, "response_format": "b64_json",
+                "input_references": [self._ref(jpeg)] + [self._ref(r) for r in refs]}
+        _, raw, _ = self._call("POST", "/api/v1/images", body)
+        data = (json.loads(raw).get("data") or [{}])[0]
+        if data.get("b64_json"):
+            return base64.b64decode(data["b64_json"])
+        if data.get("url"):
+            return _http("GET", data["url"], timeout=self.timeout)[1]
+        raise AIError("The AI service returned no image (it may have declined the request).", refused=True)
+
+    def test(self):
+        _, raw, _ = self._call("GET", "/api/v1/key", timeout=20)
+        info = (json.loads(raw) or {}).get("data") or {}
+        left = info.get("limit_remaining")
+        return "Connected. The API key works." + (
+            f" ${left:.2f} left on this key's credit limit." if isinstance(left, (int, float)) else "")

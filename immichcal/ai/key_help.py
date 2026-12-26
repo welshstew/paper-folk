@@ -53,4 +53,19 @@ KEY_HELP = {
         "cap": "Leave the invoiced billing limit at $0, so only your prepaid credits are used. Grok also charges for "
                "requests it blocks.",
     },
+    "openrouter": {
+        "signup": "https://openrouter.ai/settings/keys",
+        "steps": [
+            "Open <a href=\"https://openrouter.ai/\" target=\"_blank\" rel=\"noopener\">OpenRouter</a> and sign up "
+            "(Google, GitHub or email).",
+            "Buy some <b>credits</b> under <a href=\"https://openrouter.ai/settings/credits\" target=\"_blank\" "
+            "rel=\"noopener\">Settings → Credits</a>: image models aren't free.",
+            "Under <a href=\"https://openrouter.ai/settings/keys\" target=\"_blank\" rel=\"noopener\">Settings → API Keys</a>, "
+            "click <b>Create API Key</b>, name it Paper Folk, and copy it at once: it's shown only once.",
+            "Paste it below and pick a model. One key works for all of them.",
+        ],
+        "cap": "Credits are paid in advance, and when you create the key you can give it its own <b>credit limit</b> "
+               "(<a href=\"https://openrouter.ai/docs/api-reference/limits\" target=\"_blank\" rel=\"noopener\">how "
+               "limits work</a>), so it can't spend more than you choose.",
+    },
 }
