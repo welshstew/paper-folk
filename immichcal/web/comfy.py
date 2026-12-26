@@ -79,7 +79,7 @@ class ComfyMixin:
             raise ValueError("Set ComfyUI's address in Settings first.")
         cfg = dict(cfg, library=self.comfy_library(), overrides=self.comfy_overrides(),
                    model=self.comfy_task_workflow("edit") or "")
-        return make("comfyui", cfg)
+        return self._metered(make("comfyui", cfg))
 
     def comfy_ready(self, task):
         """True when ComfyUI is set up and has a workflow for the task (not checked against the server)."""

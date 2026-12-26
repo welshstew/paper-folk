@@ -23,6 +23,19 @@
       <button class="btn small primary">Change password</button>
     </form>
   </details>
+  <details>
+    <summary>Your data</summary>
+    <p class="muted small">Everything Paper Folk keeps for you, as a zip: calendars, cards, birthdays, your uploaded
+      photos with their names, and your exports. Settings come without keys or passwords.</p>
+    <p><a class="btn small" href="/api/account/data" download>Download your data</a></p>
+    {% if not me.root %}
+    <form id="delete-me" autocomplete="off">
+      <p class="muted small">Deleting your account removes all of it from this Paper Folk, at once. It can't be undone.</p>
+      <label>Type your email to confirm <input name="email" type="email" required autocomplete="off"></label>
+      <button class="btn small danger">Delete my account</button>
+    </form>
+    {% endif %}
+  </details>
 </section>
 {% endif %}
 <form id="settings" class="card narrow" autocomplete="off">
@@ -168,7 +181,7 @@
 {% else %}
 <h2 class="section-title">AI pictures</h2>
 <p class="muted narrow">{% if ai.values() | selectattr('enabled') | list %}The admin has set up AI pictures for
-  you to use: look for the AI buttons on calendar and card pages.{% else %}AI pictures aren't switched on here.{% endif %}</p>
+  you to use: look for the AI buttons on calendar and card pages.{% if ai_usage %} <b id="ai-usage">{{ ai_usage.text }}</b>{% endif %}{% else %}AI pictures aren't switched on here.{% endif %}</p>
 {% endif %}
 {% endblock %}
 {% block script %}<script>Pages.settings();</script>{% endblock %}

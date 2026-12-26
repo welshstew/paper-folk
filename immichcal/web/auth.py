@@ -51,6 +51,7 @@ SOURCES_FOR_USERS = ("uploads", "immich", "photoprism", "librephotos")   # never
 POLICY_DEFAULTS = {
     "default_quota_mb": 2048,          # photo storage for each new person
     "ai_for_users": True,              # people may use the AI providers the admin set up
+    "ai_monthly_limit": 50,            # AI pictures each person may make a month; 0: no limit
     "sources_for_users": ["uploads", "immich", "photoprism", "librephotos"],
     "allowed_hosts": [],               # private-network hosts people may connect to anyway
     "session_days": 30,
@@ -187,6 +188,8 @@ class AuthStore:
                     continue
                 if k == "default_quota_mb":
                     v = max(0, min(int(v), 1024 * 1024))
+                elif k == "ai_monthly_limit":
+                    v = max(0, min(int(v), 100000))
                 elif k in ("session_days", "invite_days"):
                     v = max(1, min(int(v), 365))
                 elif k == "ai_for_users":
@@ -254,7 +257,8 @@ class AuthStore:
             self._save_users(users)
         return token
 
-    def update_user(self, uid, name=None, role=None, quota_mb=None, disabled=None):
+    def update_user(self, uid, name=None, role=None, quota_mb=None, disabled=None, ai_limit=None):
+        """ai_limit: AI pictures a month for this person; -1 goes back to the default."""
         with self.lock:
             users = self.users()
             u = users.get(uid)
@@ -273,6 +277,11 @@ class AuthStore:
                 u["role"] = role
             if quota_mb is not None:
                 u["quota_mb"] = max(0, int(quota_mb))
+            if ai_limit is not None:
+                if int(ai_limit) < 0:
+                    u.pop("ai_limit", None)
+                else:
+                    u["ai_limit"] = min(int(ai_limit), 100000)
             if disabled is not None:
                 if u.get("root") and disabled:
                     raise ValueError("The first admin can't be switched off")
@@ -433,5 +442,6 @@ class AuthStore:
     def public_user(self, uid, u):
         return {"id": uid, "name": u["name"], "email": u["email"], "role": u["role"], "root": bool(u.get("root")),
                 "quota_mb": u.get("quota_mb", 0), "disabled": bool(u.get("disabled")),
+                "ai_limit": u.get("ai_limit"),
                 "created": u.get("created"), "has_password": bool(u.get("password")),
                 "invited": bool(u.get("invite")), "links": sorted((u.get("links") or {}).keys())}

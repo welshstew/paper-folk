@@ -186,7 +186,8 @@ def register_pages(app, svc):
             has_password = bool(u.get("password"))
             links = [(n, app.state.oidc.config(n)["name"]) for n in sorted(u.get("links") or {}) if n in PROVIDERS]
         return page(request, "settings.html", "settings", settings=svc.settings.public(),
-                    ai=svc.settings.ai_public(), catalogue=CATALOGUE, links=links, has_password=has_password)
+                    ai=svc.settings.ai_public(), catalogue=CATALOGUE, links=links, has_password=has_password,
+                    ai_usage=svc.ai_usage())
 
     @app.get("/photos", response_class=HTMLResponse, include_in_schema=False)
     def photos_page(request: Request):

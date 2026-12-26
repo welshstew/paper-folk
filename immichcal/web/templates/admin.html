@@ -40,6 +40,9 @@
       <input name="default_quota_gb" type="number" min="0" step="0.5" required></label>
     <label class="check"><input type="checkbox" name="ai_for_users"> AI pictures, using the providers you set up
       <small>Off: only you can use AI. Each AI picture may cost you, depending on the provider.</small></label>
+    <label>AI pictures each person may make a month <small>0 means no limit. Each edit, sharpen, fill, sticker or card
+      back is one. Change one person's in the list above. You have no limit.</small>
+      <input name="ai_monthly_limit" type="number" min="0" max="100000" required></label>
     <fieldset><legend>Photo sources they may choose</legend>
       {% for k, label in sources.items() %}
       <label class="check"><input type="checkbox" name="sources_for_users" value="{{ k }}"> {{ label }}</label>

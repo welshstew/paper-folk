@@ -26,6 +26,7 @@ from ..ai.providers import CATALOGUE, AIError, fit_jpeg, make
 from ..builder import downscale
 from ..cache import ImageCache
 from ..dates import MONTHS
+from .ai_usage import Metered, usage_text
 
 VARIANT_RE = re.compile(r"^[0-9a-f]{12}$")
 SOURCE_PX = 2048  # size of the photo sent to the AI service
@@ -76,8 +77,25 @@ class AIMixin:
         if CATALOGUE[name]["where"] == "local" and not cfg["base_url"]:
             raise ValueError("Set the local server's base URL in Settings first.")
         if name == "comfyui":
-            return self.comfy_provider()
-        return make(name, cfg)
+            p = self.comfy_provider()
+        else:
+            p = self._metered(make(name, cfg))
+        if self.shared is not None:
+            self.ai_meter.check(self.ai_limit)       # fail fast, before a job starts
+        return p
+
+    def _metered(self, provider):
+        """On a public server, an invited person's pictures count towards their allowance."""
+        if self.shared is None:
+            return provider
+        return Metered(provider, self.ai_meter, self.ai_limit)
+
+    def ai_usage(self):
+        """{"used", "limit", "text"} this month, or None where there's no allowance."""
+        if self.shared is None:
+            return None
+        used = self.ai_meter.used()
+        return {"used": used, "limit": self.ai_limit or 0, "text": usage_text(used, self.ai_limit)}
 
     def test_ai_provider(self, name):
         try:
