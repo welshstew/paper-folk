@@ -11,7 +11,12 @@
     {% if settings.source_from_env %}<small>Set by the PHOTO_SOURCE environment variable.</small>
     {% else %}<small>Where your photos and people are. Each source keeps its own address and key, so you can switch back.</small>{% endif %}
   </label>
-  {% if settings.source == "folder" %}
+  {% if settings.source == "uploads" %}
+  <p class="hint">Add people and upload photos on the <a href="/photos">Photos</a> page, from your phone or computer,
+    then tap each face to say who it is. Paper Folk keeps the photos in its own folder
+    (<code>{{ settings.immich_url }}</code>){% if settings.upload_quota_mb %}, up to {{ ((settings.upload_quota_mb / 1024) | round(1) | string).replace('.0', '') }} GB{% endif %}.
+    Birthdays: set them when you add someone, or on the Birthdays page.</p>
+  {% elif settings.source == "folder" %}
   <label>Photo folder
     <input name="immich_url" type="text" required placeholder="/photos" spellcheck="false"
            value="{{ settings.immich_url }}" {% if settings.url_from_env %}disabled{% endif %}>
@@ -61,7 +66,7 @@
   {% endif %}
   {% endif %}
   <div class="row">
-    <button type="button" class="btn" id="test">{{ 'Read the folder' if settings.source == 'folder' else 'Test connection' }}</button>
+    <button type="button" class="btn" id="test">{{ 'Read the folder' if settings.source == 'folder' else ('Check the uploads' if settings.source == 'uploads' else 'Test connection') }}</button>
     <button type="submit" class="btn primary">Save</button>
   </div>
   <p id="result" class="result" hidden></p>

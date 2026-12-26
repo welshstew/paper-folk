@@ -101,6 +101,9 @@ class SettingsStore:
         # LibrePhotos has no API keys: a user name and password.
         "librephotos": {"label": "LibrePhotos", "url_env": "LIBREPHOTOS_URL", "key_env": "LIBREPHOTOS_PASSWORD",
                         "user_env": "LIBREPHOTOS_USER"},
+        # Photos uploaded in the browser, kept in Paper Folk's own folder (/config/uploads).
+        "uploads": {"label": "Upload to Paper Folk", "phrase": "your uploaded photos", "url_env": "UPLOADS_DIR",
+                    "key_env": None},
     }
     # Sources that can take birthdays back (Settings -> Also save birthdays in ...).
     WRITE_BACK = ("immich", "librephotos")
@@ -135,7 +138,9 @@ class SettingsStore:
             "source_from_env": bool(self.env.get("PHOTO_SOURCE")),
             "url_env": meta["url_env"],
             "key_env": meta["key_env"],
-            "immich_url": url_env or c["url"] or meta.get("default_url", ""),
+            "immich_url": url_env or c["url"] or meta.get("default_url", "") or
+                          (os.path.join(self.paths.config, "uploads") if kind == "uploads" else ""),
+            "upload_quota_mb": self.upload_quota_mb(s),
             "api_key": key_env or c["key"],
             "insecure": c["insecure"],
             "needs_user": bool(meta.get("user_env")),
@@ -148,6 +153,18 @@ class SettingsStore:
             "url_from_env": bool(url_env),
             "key_from_env": bool(key_env),
         }
+
+    def upload_quota_mb(self, saved=None):
+        """Photo storage for uploads, in MB (UPLOAD_QUOTA_MB wins; 0 means no limit)."""
+        from ..sources.uploads import DEFAULT_QUOTA_MB
+        s = self._saved() if saved is None else saved
+        for v in (self.env.get("UPLOAD_QUOTA_MB"), s.get("upload_quota_mb")):
+            try:
+                if v not in (None, ""):
+                    return max(0, int(v))
+            except (TypeError, ValueError):
+                pass
+        return DEFAULT_QUOTA_MB
 
     def public(self):
         """Settings safe to show in the UI / return from the API (key masked)."""

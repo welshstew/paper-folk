@@ -32,6 +32,23 @@ class SettingsIn(BaseModel):
     user: str | None = None
 
 
+class UploadPersonIn(BaseModel):
+    name: str | None = Field(None, max_length=80)
+    birthday: str | None = Field(None, max_length=10)   # "YYYY-MM-DD" or "--MM-DD"; "" removes it
+    hidden: bool | None = None
+
+
+class UploadFaceIn(BaseModel):
+    box: list[float] = Field(min_length=4, max_length=4)
+    person: str | None = Field(None, max_length=64)
+
+
+class UploadPhotoIn(BaseModel):
+    faces: list[UploadFaceIn] | None = Field(None, max_length=40)
+    favourite: bool | None = None
+    taken: str | None = Field(None, max_length=25)
+
+
 class SelectionIn(BaseModel):
     include: list[str] = []
     exclude: list[str] = []
@@ -377,6 +394,8 @@ def create_app(service: Service | None = None) -> FastAPI:
 
     @app.exception_handler(ImmichError)
     async def _immich(_r: Request, e: ImmichError):
+        if getattr(e, "source", None) == "Uploads":   # Paper Folk's own uploads: not a remote server
+            return err(e.status or 400, str(e), "storage_full" if e.status == 413 else "uploads")
         return err(502, str(e), "immich_error")
 
     @app.exception_handler(AIError)
@@ -430,6 +449,52 @@ def create_app(service: Service | None = None) -> FastAPI:
             raise ValueError("selected is required with group_id")
         return {"excluded": svc.set_selection(year, body.include, body.exclude,
                                               body.group_id, body.selected)}
+
+    # -- photos uploaded to Paper Folk ------------------------------------ #
+    @app.get("/api/uploads")
+    def uploads():
+        return svc.uploads_view()
+
+    @app.post("/api/uploads/people", status_code=201)
+    def uploads_add_person(body: UploadPersonIn):
+        return svc.add_upload_person(body.name or "", body.birthday or None)
+
+    @app.put("/api/uploads/people/{pid}")
+    def uploads_person(pid: str, body: UploadPersonIn):
+        sent = body.model_dump(exclude_unset=True)
+        kw = {"name": sent.get("name"), "hidden": sent.get("hidden")}
+        if "birthday" in sent:
+            kw["birthday"] = sent["birthday"] or None
+        return svc.update_upload_person(pid, **kw)
+
+    @app.delete("/api/uploads/people/{pid}")
+    def uploads_delete_person(pid: str):
+        return svc.delete_upload_person(pid)
+
+    @app.post("/api/uploads/photos", status_code=201)
+    async def uploads_add_photo(request: Request):
+        """One photo as the request body (not a form), named by X-Filename."""
+        from ..sources.uploads import MAX_FILE
+        from urllib.parse import unquote
+        if int(request.headers.get("content-length") or 0) > MAX_FILE:
+            raise ValueError(f"That photo is over {MAX_FILE // (1024 * 1024)} MB")
+        data = bytearray()
+        async for chunk in request.stream():
+            data += chunk
+            if len(data) > MAX_FILE:
+                raise ValueError(f"That photo is over {MAX_FILE // (1024 * 1024)} MB")
+        name = unquote(request.headers.get("x-filename") or "")
+        from starlette.concurrency import run_in_threadpool
+        return await run_in_threadpool(svc.add_upload, bytes(data), name)  # Pillow reads it: not on the event loop
+
+    @app.put("/api/uploads/photos/{asset_id}")
+    def uploads_photo(asset_id: str, body: UploadPhotoIn):
+        faces = None if body.faces is None else [f.model_dump() for f in body.faces]
+        return svc.update_upload(asset_id, faces=faces, favourite=body.favourite, taken=body.taken)
+
+    @app.delete("/api/uploads/photos/{asset_id}")
+    def uploads_delete_photo(asset_id: str):
+        return svc.delete_upload(asset_id)
 
     # -- birthdays kept in Paper Folk ------------------------------------- #
     @app.get("/api/birthdays")

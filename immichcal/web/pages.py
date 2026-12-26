@@ -64,11 +64,14 @@ def register_pages(app, svc):
         """CSS px size of one preview 'page' (double formats show photo + days stacked)."""
         return (1123, 1587) if fmt in FORMATS else (794, 1123)
 
+    def configured(s):
+        """The photo source has what it needs: an address, and a key or user if it takes one."""
+        return bool(s["immich_url"] and (s["has_key"] or not s["needs_key"]) and (s["user"] or not s["needs_user"]))
+
     def page(request, name, active, year=None, **ctx):
         s = svc.settings.public()
         return templates.TemplateResponse(request, name, {
-            "active": active, "year": year or next_year(), "configured": bool(
-                s["immich_url"] and (s["has_key"] or not s["needs_key"]) and (s["user"] or not s["needs_user"])), "src": s["source_phrase"],
+            "active": active, "year": year or next_year(), "configured": configured(s), "src": s["source_phrase"],
             "src_kind": s["source"], "write_back": s["write_birthdays"],
             **ctx})
 
@@ -81,7 +84,7 @@ def register_pages(app, svc):
     def home(request: Request):
         """"What would you like to print?": a tile for each printable and recent projects."""
         s = svc.settings.public()
-        if not (s["immich_url"] and s["has_key"]):
+        if not configured(s):
             return RedirectResponse("/settings", status_code=303)
         people, everyone, upcoming = [], [], []
         try:
@@ -139,6 +142,18 @@ def register_pages(app, svc):
     def settings_page(request: Request):
         return page(request, "settings.html", "settings", settings=svc.settings.public(),
                     ai=svc.settings.ai_public(), catalogue=CATALOGUE)
+
+    @app.get("/photos", response_class=HTMLResponse, include_in_schema=False)
+    def photos_page(request: Request):
+        """People and photos uploaded to Paper Folk (Photo source: Upload to Paper Folk)."""
+        if svc.settings.source_kind() != "uploads":
+            return RedirectResponse("/settings", status_code=303)
+        v, error = None, None
+        try:
+            v = svc.uploads_view()
+        except (ImmichError, NotConfigured) as e:
+            error = immich_error(e)
+        return page(request, "photos.html", "photos", v=v, error=error, today=dt.date.today().isoformat())
 
     @app.get("/birthdays", response_class=HTMLResponse, include_in_schema=False)
     def birthdays_page(request: Request):

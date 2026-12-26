@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Photos{% endblock %}
+{% block main %}
+<div class="head-row">
+  <h1>Photos</h1>
+  {% if v %}<p class="up-storage" id="storage">
+    <span class="meter" aria-hidden="true"><span style="width: {{ [100, (v.used / v.quota * 100) | round(1)] | min if v.quota else 0 }}%"></span></span>
+    <span class="muted small" id="storage-text">{{ v.storage }}</span></p>{% endif %}
+</div>
+{% if error %}<div class="banner error">{{ error }}</div>{% endif %}
+
+{% if v %}
+<section class="card" id="people-card">
+  <h2>People</h2>
+  <p class="muted">Add everyone who might be on a calendar or card. Their picture comes from the photos where you
+    name their face.</p>
+  <ul class="up-people" id="people"></ul>
+  <form id="add-person" class="up-add" autocomplete="off">
+    <label>Name <input name="name" required maxlength="80" placeholder="e.g. Grandma Rose"></label>
+    <label>Birthday <small>Optional. No year? Leave it out on the Birthdays page.</small>
+      <input name="birthday" type="date" max="{{ today }}"></label>
+    <button class="btn primary">{{ icon("check") }} Add person</button>
+  </form>
+</section>
+
+<section class="card" id="upload-card">
+  <h2>Add photos</h2>
+  <p class="muted">Choose photos from your phone or computer, or drop them here. Photos of one person on their own
+    and group photos both work. Then tap each photo to say who's in it.</p>
+  <label class="btn primary up-pick">{{ icon("photos") }} Choose photos
+    <input type="file" id="files" accept="image/jpeg,image/png,image/webp,image/tiff,image/*" multiple hidden></label>
+  <div class="progress" id="up-progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+</section>
+
+<section id="library">
+  <div class="head-row">
+    <h2 class="section-title">Your photos</h2>
+    <div class="row" id="filters" role="group" aria-label="Show"></div>
+  </div>
+  <ul class="up-grid" id="grid"></ul>
+  <p class="muted" id="empty" hidden>No photos yet. Add some above.</p>
+</section>
+
+<dialog id="tagger" aria-labelledby="tag-title">
+  <div class="picker-head">
+    <h2 id="tag-title">Who's in this photo?</h2>
+    <button type="button" class="btn small" data-close>Cancel</button>
+  </div>
+  <p class="muted hint">Tap a face to mark it, then choose who it is. Drag a circle to move it; pinch or use
+    the slider to make it fit the face.</p>
+  <div class="tag-stage" id="stage"><img alt="" draggable="false"></div>
+  <div class="tag-panel" id="panel" hidden>
+    <p class="muted small" id="panel-hint">Who is this?</p>
+    <div class="row tag-who" id="who"></div>
+    <form class="row" id="new-person" autocomplete="off">
+      <input name="name" maxlength="80" placeholder="Someone new…" aria-label="Someone new">
+      <button class="btn small">Add</button>
+    </form>
+    <div class="row">
+      <label class="tag-size">Size <input type="range" id="size" min="2" max="45" step="0.5"></label>
+      <button type="button" class="btn small" id="remove-face">{{ icon("x") }} Not a face</button>
+    </div>
+  </div>
+  <div class="row tag-photo">
+    <label class="check"><input type="checkbox" id="favourite"> Favourite</label>
+    <label class="tag-taken">Taken <input type="date" id="taken" max="{{ today }}"></label>
+    <button type="button" class="btn small" id="delete-photo">{{ icon("trash") }} Delete photo</button>
+  </div>
+  <div class="row">
+    <button type="button" class="btn primary" id="save-tags">{{ icon("check") }} Save</button>
+  </div>
+</dialog>
+
+<dialog id="person" aria-labelledby="person-title">
+  <form id="person-form" autocomplete="off">
+    <div class="picker-head">
+      <h2 id="person-title">Person</h2>
+      <button type="button" class="btn small" data-close>Cancel</button>
+    </div>
+    <label>Name <input name="name" required maxlength="80"></label>
+    <label>Birthday <input name="birthday" type="date" max="{{ today }}">
+      <small>Clear it to remove the birthday. A birthday without a year can be set on the Birthdays page.</small></label>
+    <label class="check"><input name="hide" type="checkbox"> Hide: leave them out of calendars and cards</label>
+    <div class="row">
+      <button class="btn primary">{{ icon("check") }} Save</button>
+      <button type="button" class="btn" id="delete-person">{{ icon("trash") }} Remove person</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}
+{% block script %}{% if v %}<script>Pages.photos({{ v|tojson }});</script>{% endif %}{% endblock %}

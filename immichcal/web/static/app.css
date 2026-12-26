@@ -535,6 +535,50 @@ dialog.card-dlg { width: min(860px, 94vw); }
 .cands em { position: absolute; left: 4px; bottom: 4px; font-style: normal; font-size: .7rem; font-weight: 700;
             background: rgba(0,0,0,.7); color: #fff; padding: 1px 6px; border-radius: 999px; }
 
+/* Photos (uploaded to Paper Folk) */
+.up-storage { display: flex; align-items: center; gap: 10px; margin: 0; }
+.meter { display: inline-block; width: 140px; height: 8px; border-radius: 999px; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); }
+.up-people { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.up-person { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; text-align: left; font: inherit;
+             color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.up-person:hover { border-color: var(--muted); }
+.up-person img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
+.up-person b { display: block; font-weight: 700; }
+.up-person small { display: block; color: var(--faint); font-size: .78rem; }
+.up-person.hidden-person { opacity: .55; }
+.up-add { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: end; }
+.up-add label { margin: 0; }
+.up-pick { cursor: pointer; }
+.up-pick input { display: none !important; }   /* the button is the label; "label > input" would show the box */
+#upload-card.drop { border-color: var(--paper); border-style: dashed; }
+.up-grid { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.up-photo { position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+            background: var(--raised); cursor: pointer; color: var(--ink); font: inherit; }
+.up-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.up-badge { position: absolute; top: 6px; left: 6px; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+            background: var(--paper); color: var(--paper-ink); }
+.up-badge.warn { background: var(--warn); color: #2a1d08; }
+.up-fav { position: absolute; top: 4px; right: 8px; color: #f5c542; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.up-names { display: block; padding: 5px 8px; font-size: .78rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.9em; }
+.tag-stage { position: relative; width: fit-content; max-width: 100%; margin: 8px auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tag-stage img { display: block; max-width: 100%; max-height: 56vh; border-radius: 6px; cursor: crosshair; }
+.tag-face { position: absolute; padding: 0; border-radius: 50%; border: 3px solid var(--paper); background: transparent; cursor: grab;
+            box-shadow: 0 0 0 1px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(0 0 0 / .4); }
+.tag-face.unknown { border-color: var(--warn); border-style: dashed; }
+.tag-face.on { border-color: var(--m-lit); border-style: solid; box-shadow: 0 0 0 3px rgb(0 0 0 / .45); }
+.tag-face span { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); white-space: nowrap; font-size: .78rem; font-weight: 700;
+                 padding: 1px 8px; border-radius: 999px; background: rgb(0 0 0 / .75); color: #fff; pointer-events: none; }
+.tag-panel { border-top: 1px solid var(--line); padding-top: 4px; }
+.tag-panel .row { margin-top: 8px; }
+.tag-who { gap: 6px; }
+.tag-size { display: flex; align-items: center; gap: 8px; margin: 0; flex: 1; }
+.tag-size input { flex: 1; }
+.tag-photo { border-top: 1px solid var(--line); padding-top: 10px; }
+.tag-photo label { margin: 0; }
+.tag-taken { display: flex; align-items: center; gap: 8px; }
+#new-person input { flex: 1; min-width: 0; }
+
 /* =========================================================== 6. responsive & motion */
 @media (max-width: 980px) {
   .cal-layout, .cal-layout.fresh { grid-template-columns: minmax(0, 1fr); }
@@ -576,7 +620,7 @@ dialog.card-dlg { width: min(860px, 94vw); }
   .yearpick label { font-size: 0; gap: 0; }          /* the box says enough */
   .yearpick input { width: 5em; }
   .top nav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; flex: none; gap: 0;
-             display: grid; grid-template-columns: repeat(6, 1fr);
+             display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
              padding: 4px 4px max(4px, env(safe-area-inset-bottom));
              background: rgb(22 48 47 / .96); border-top: 1px solid var(--line);
              -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
@@ -607,6 +651,12 @@ dialog.card-dlg { width: min(860px, 94vw); }
   table.exports, .comfy-flow table, .stats-table, .help-table { display: block; overflow-x: auto; max-width: 100%; }
   .stats-table tbody th { position: sticky; left: 0; background: var(--raised); z-index: 1; }
 
+  /* Photos */
+  .up-add { grid-template-columns: 1fr; }
+  .up-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .up-names { font-size: .7rem; padding: 3px 5px; }
+  .up-people { grid-template-columns: 1fr; }
+  .tag-stage img { max-height: 48vh; }
   /* Trump Cards categories: one small form per category */
   .cats-table thead { display: none; }
   .cats-table, .cats-table tbody { display: block; }

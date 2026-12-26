@@ -32,6 +32,7 @@ from .pairs import PairsMixin
 from .perpetual import PERPETUAL_EXPORT_RE, PerpetualMixin
 from .bday import BDAY_EXPORT_RE, BdayMixin
 from .birthdays import BirthdaysMixin
+from .uploads import UploadsMixin
 from .trumps import TrumpsMixin
 from .years import YEARS_EXPORT_RE, YearsMixin
 from .config import Paths, SettingsStore
@@ -72,6 +73,19 @@ def check_id(value, what="id"):
     return value
 
 
+def size_text(n):
+    """Bytes as people read them: 850 MB, 1.4 GB."""
+    if n >= 1024 ** 3:
+        return f"{n / 1024 ** 3:.1f} GB".replace(".0 GB", " GB")
+    return f"{max(n / 1024 ** 2, 0.1 if n else 0):.0f} MB" if n >= 1024 ** 2 or not n else "less than 1 MB"
+
+
+def storage_text(used, quota):
+    if not quota:
+        return f"{size_text(used)} used."
+    return f"{size_text(used)} of {size_text(quota)} used."
+
+
 def check_year(year):
     year = int(year)
     if not 1900 <= year <= 2200:
@@ -104,7 +118,7 @@ def keep_pin_positions(old_ids, pinned, new_ids):
 
 
 class Service(AIMixin, ComfyMixin, PrintAIMixin, DeckMixin, TrumpsMixin, PairsMixin, DeckAIMixin, PerpetualMixin, YearsMixin, BdayMixin,
-              BirthdaysMixin):
+              BirthdaysMixin, UploadsMixin):
     def __init__(self, paths: Paths, environ=None, font_css=None, preview_font_css=None,
                  timeout=30):
         self.paths = paths
@@ -133,7 +147,8 @@ class Service(AIMixin, ComfyMixin, PrintAIMixin, DeckMixin, TrumpsMixin, PairsMi
             what = "address, user name and password" if s["needs_user"] else "address and key"
             raise NotConfigured(f"Set your {s['source_label']} {what} in Settings first.")
         src = make_source(s["source"], url, key, insecure=insecure, timeout=self.timeout,
-                          data_dir=os.path.join(self.paths.config, "sources"), user=user)
+                          data_dir=os.path.join(self.paths.config, "sources"), user=user,
+                          quota_mb=s["upload_quota_mb"])
         return WithBirthdays(src, self.birthdays.load())
 
     def test_connection(self, url=None, key=None, insecure=None, user=None):
@@ -142,6 +157,9 @@ class Service(AIMixin, ComfyMixin, PrintAIMixin, DeckMixin, TrumpsMixin, PairsMi
         people = [p for p in api.people() if (p.get("name") or "").strip()]
         out = {"ok": True, "user": user.get("name") or user.get("email"),
                "named_people": len(people), "server": api.web_base}
+        if "uploads" in user:  # uploads: what's there and how much room is left
+            out["message"] = (f"{user['uploads']} uploaded photos of {user['people_count']} people. "
+                              f"{storage_text(user['used'], user['quota'])}")
         if "photos" in user:  # a folder: say what Paper Folk read in it
             msg = f"Read {user['photos']} photos in {user['folder']}: {len(people)} named people found."
             if user.get("unreadable"):

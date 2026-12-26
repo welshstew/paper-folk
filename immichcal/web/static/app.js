@@ -177,7 +177,7 @@
     const form = $("#settings"), out = $("#result");
     // A photo folder has a path only: no key, no certificate box.
     const values = () => ({
-      immich_url: form.immich_url.disabled ? null : form.immich_url.value.trim(),
+      immich_url: !form.immich_url || form.immich_url.disabled ? null : form.immich_url.value.trim(),
       api_key: !form.api_key || form.api_key.disabled ? null : form.api_key.value.trim() || null,
       insecure: form.insecure ? form.insecure.checked : null,
       write_birthdays: form.write_birthdays ? form.write_birthdays.checked : null,
@@ -2375,6 +2375,289 @@
       if (!window.confirm(`Delete "${V.name}"? Its exported PDFs stay in /output.`)) return;
       busy(e.currentTarget, async () => { await api("DELETE", base); location.href = "/"; });
     });
+  };
+
+  /* ---------------------------------------------------------------- photos (uploads) */
+  Pages.photos = function (V) {
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const byId = () => Object.fromEntries(V.people.map((p) => [p.id, p]));
+    const nice = (d) => {
+      if (!d) return "";
+      const m = /^(\d{4}|-)-?(\d{2})-(\d{2})$/.exec(d);
+      if (!m) return d;
+      const month = new Date(2000, +m[2] - 1, 1).toLocaleString(undefined, { month: "short" });
+      return `${+m[3]} ${month}${m[1] !== "-" ? " " + m[1] : ""}`;
+    };
+    let filter = "all";
+
+    async function refresh() {
+      V = (await api("GET", "/api/uploads")).data;
+      render();
+    }
+    function render() {
+      const meter = $("#storage .meter span");
+      if (meter) meter.style.width = V.quota ? `${Math.min(100, (V.used / V.quota) * 100)}%` : "0";
+      $("#storage-text").textContent = V.storage;
+      $("#people").innerHTML = V.people.map((p) => `<li><button type="button" class="up-person${p.hidden ? " hidden-person" : ""}" data-person="${p.id}">
+          <img src="${esc(p.face_url)}" alt="" loading="lazy">
+          <span><b>${esc(p.name)}</b><small>${p.birthday ? esc(nice(p.birthday)) : "No birthday"} · ${p.photos} photo${p.photos === 1 ? "" : "s"}${p.hidden ? " · hidden" : ""}</small></span>
+        </button></li>`).join("") || `<li class="muted">Nobody yet: add the first person below.</li>`;
+      const unnamed = V.photos.filter((ph) => ph.unnamed).length;
+      const chips = [["all", `All ${V.photos.length}`], ["unnamed", `Need names ${unnamed}`],
+        ...V.people.filter((p) => p.photos).map((p) => [p.id, p.name])];
+      if (!chips.some(([k]) => k === filter)) filter = "all";
+      $("#filters").innerHTML = chips.map(([k, label]) =>
+        `<button type="button" class="chip${k === filter ? " on" : ""}" data-filter="${esc(k)}">${esc(label)}</button>`).join("");
+      const people = byId();
+      const shown = V.photos.filter((ph) => filter === "all" || (filter === "unnamed" ? ph.unnamed : ph.faces.some((f) => f.person === filter)));
+      $("#grid").innerHTML = shown.map((ph) => {
+        const names = [...new Set(ph.faces.map((f) => f.person).filter(Boolean))].map((k) => people[k]?.name).filter(Boolean);
+        const tag = ph.unnamed ? `<span class="up-badge warn">${ph.faces.length ? "Name everyone" : "Tap to name"}</span>` : "";
+        return `<li><button type="button" class="up-photo" data-photo="${ph.id}" aria-label="Photo: ${esc(names.join(", ") || "nobody named yet")}">
+          <img src="${esc(ph.thumb_url)}" alt="" loading="lazy">${tag}${ph.favourite ? `<span class="up-fav" aria-hidden="true">★</span>` : ""}
+          <span class="up-names">${esc(names.join(", "))}</span></button></li>`;
+      }).join("");
+      $("#empty").hidden = V.photos.length > 0;
+    }
+
+    $("#filters").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-filter]");
+      if (b) { filter = b.dataset.filter; render(); }
+    });
+
+    // -- people
+    $("#add-person").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.currentTarget;
+      busy($("button", f), async () => {
+        await api("POST", "/api/uploads/people", { name: f.name.value.trim(), birthday: f.birthday.value || null });
+        toast(`${f.name.value.trim()} added.`);
+        f.reset();
+        await refresh();
+      });
+    });
+    const pd = $("#person"), pf = $("#person-form");
+    let editing = null;
+    $("#people").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-person]");
+      if (!b) return;
+      editing = byId()[b.dataset.person];
+      $("#person-title").textContent = editing.name;
+      pf.name.value = editing.name;
+      pf.birthday.value = /^\d{4}-\d{2}-\d{2}$/.test(editing.birthday || "") ? editing.birthday : "";
+      pf.hide.checked = editing.hidden;
+      pd.showModal();
+    });
+    pf.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const body = { name: pf.name.value.trim(), hidden: pf.hide.checked };
+      // A birthday without a year (set on the Birthdays page) stays unless the date box is used.
+      if (pf.birthday.value || /^\d{4}-/.test(editing.birthday || "")) body.birthday = pf.birthday.value || "";
+      busy($("button.primary", pf), async () => {
+        await api("PUT", `/api/uploads/people/${editing.id}`, body);
+        pd.close();
+        await refresh();
+      });
+    });
+    $("#delete-person").addEventListener("click", (e) => {
+      if (!window.confirm(`Remove ${editing.name}? Their photos stay, with their face unnamed.`)) return;
+      busy(e.currentTarget, async () => {
+        await api("DELETE", `/api/uploads/people/${editing.id}`);
+        pd.close();
+        await refresh();
+      });
+    });
+    $$("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+
+    // -- uploading: one request per photo, so a big batch shows its progress and one bad file doesn't stop the rest
+    async function upload(files) {
+      files = [...files].filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|tiff?)$/i.test(f.name));
+      if (!files.length) return;
+      const box = $("#up-progress"), bar = $(".bar span", box), msg = $(".msg", box);
+      box.hidden = false;
+      box.classList.remove("error");
+      let added = 0, same = 0;
+      const failed = [];
+      for (const [i, f] of files.entries()) {
+        msg.textContent = `Uploading ${i + 1} of ${files.length}: ${f.name}`;
+        bar.style.width = `${(i / files.length) * 100}%`;
+        try {
+          const res = await fetch("/api/uploads/photos", { method: "POST", body: f,
+            headers: { "Content-Type": f.type || "application/octet-stream", "X-Filename": encodeURIComponent(f.name), Accept: "application/json" } });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            failed.push(`${f.name}: ${data.error || `HTTP ${res.status}`}`);
+            if (data.code === "storage_full") break;
+          } else if (data.new) added += 1; else same += 1;
+        } catch (e) {
+          failed.push(`${f.name}: can't reach Paper Folk`);
+        }
+      }
+      bar.style.width = "100%";
+      const parts = [`${added} photo${added === 1 ? "" : "s"} added`];
+      if (same) parts.push(`${same} already here`);
+      msg.textContent = parts.join(", ") + (failed.length ? `. Not added: ${failed.join("; ")}` : ". Now tap each one to name who's in it.");
+      box.classList.toggle("error", failed.length > 0 && !added);
+      filter = added ? "unnamed" : filter;
+      await refresh();
+    }
+    $("#files").addEventListener("change", (e) => { upload(e.target.files); e.target.value = ""; });
+    const card = $("#upload-card");
+    card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("drop"); });
+    card.addEventListener("dragleave", () => card.classList.remove("drop"));
+    card.addEventListener("drop", (e) => { e.preventDefault(); card.classList.remove("drop"); upload(e.dataTransfer.files); });
+
+    // -- naming faces: circles over the photo, kept as boxes from 0 to 1 of the upright photo
+    const tg = $("#tagger"), stage = $("#stage"), img = $("img", stage), panel = $("#panel"), size = $("#size");
+    let photo = null, faces = [], sel = -1;
+    const dims = () => ({ w: img.clientWidth, h: img.clientHeight });
+    // circle <-> box: the radius is kept as a % of the photo's shorter side
+    const toCircle = (b) => {
+      const ar = photo.w / photo.h, short = Math.min(photo.w, photo.h);
+      return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, r: Math.max((b[2] - b[0]) * photo.w, (b[3] - b[1]) * photo.h) / 2 / short * 100, ar };
+    };
+    const toBox = (c) => {
+      const short = Math.min(photo.w, photo.h), rx = (c.r / 100) * short / photo.w, ry = (c.r / 100) * short / photo.h;
+      return [c.x - rx, c.y - ry, c.x + rx, c.y + ry].map((v) => Math.min(1, Math.max(0, +v.toFixed(5))));
+    };
+    function draw() {
+      $$(".tag-face", stage).forEach((n) => n.remove());
+      const { w, h } = dims(), short = Math.min(w, h), people = byId();
+      faces.forEach((c, i) => {
+        const d = document.createElement("button");
+        d.type = "button";
+        d.className = `tag-face${i === sel ? " on" : ""}${c.person ? "" : " unknown"}`;
+        d.dataset.i = i;
+        const r = (c.r / 100) * short;
+        Object.assign(d.style, { left: `${c.x * w - r}px`, top: `${c.y * h - r}px`, width: `${2 * r}px`, height: `${2 * r}px` });
+        d.innerHTML = `<span>${esc(c.person ? people[c.person]?.name || "?" : "Who?")}</span>`;
+        d.setAttribute("aria-label", c.person ? people[c.person]?.name || "Someone" : "Face not named yet");
+        stage.append(d);
+      });
+      panel.hidden = sel < 0;
+      if (sel >= 0) {
+        const c = faces[sel];
+        size.value = c.r;
+        $("#who").innerHTML = V.people.map((p) =>
+          `<button type="button" class="chip${p.id === c.person ? " on" : ""}" data-who="${p.id}">${esc(p.name)}</button>`).join("") ||
+          `<span class="muted small">Add the first person here:</span>`;
+        $("#panel-hint").textContent = c.person ? "Tap another name to change it." : "Who is this?";
+      }
+    }
+    $("#grid").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-photo]");
+      if (!b) return;
+      photo = V.photos.find((p) => p.id === b.dataset.photo);
+      faces = photo.faces.map((f) => ({ ...toCircle(f.box), person: f.person }));
+      sel = faces.findIndex((f) => !f.person);
+      $("#favourite").checked = photo.favourite;
+      $("#taken").value = (photo.taken || "").slice(0, 10);
+      img.onload = draw;
+      img.src = photo.preview_url;
+      tg.showModal();
+      if (img.complete) draw();
+    });
+    addEventListener("resize", () => tg.open && draw());
+
+    // Pointer handling: tap empty space = new face; drag a circle = move it; two fingers = resize.
+    const pts = new Map();
+    let drag = null, pinch = null, moved = false;
+    stage.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      stage.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && sel >= 0) {
+        const [a, b2] = [...pts.values()];
+        pinch = { d: Math.hypot(a.x - b2.x, a.y - b2.y) || 1, r: faces[sel].r };
+        drag = null;
+        return;
+      }
+      const hit = e.target.closest(".tag-face");
+      moved = false;
+      if (hit) {
+        sel = +hit.dataset.i;
+        drag = { x: e.clientX, y: e.clientY, c: { ...faces[sel] } };
+        draw();
+      } else drag = { x: e.clientX, y: e.clientY, add: true };
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size === 2) {
+        const [a, b2] = [...pts.values()];
+        faces[sel].r = Math.min(45, Math.max(2, pinch.r * (Math.hypot(a.x - b2.x, a.y - b2.y) / pinch.d)));
+        return draw();
+      }
+      if (!drag || drag.add) return;
+      const { w, h } = dims(), dx = (e.clientX - drag.x) / w, dy = (e.clientY - drag.y) / h;
+      if (Math.abs(dx) + Math.abs(dy) > 0.005) moved = true;
+      faces[sel].x = Math.min(1, Math.max(0, drag.c.x + dx));
+      faces[sel].y = Math.min(1, Math.max(0, drag.c.y + dy));
+      draw();
+    });
+    const up = (e) => {
+      pts.delete(e.pointerId);
+      if (pinch) { if (!pts.size) pinch = null; return; }
+      if (drag && drag.add && faces.length < 40) {
+        const r = img.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+          faces.push({ x, y, r: 9, person: null });
+          sel = faces.length - 1;
+          draw();
+        }
+      }
+      drag = null;
+    };
+    stage.addEventListener("pointerup", up);
+    stage.addEventListener("pointercancel", (e) => { pts.delete(e.pointerId); drag = null; pinch = null; });
+    size.addEventListener("input", () => { if (sel >= 0) { faces[sel].r = +size.value; draw(); } });
+    $("#who").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-who]");
+      if (!b || sel < 0) return;
+      faces[sel].person = b.dataset.who;
+      sel = faces.findIndex((f) => !f.person);   // on to the next unnamed face
+      draw();
+    });
+    $("#remove-face").addEventListener("click", () => {
+      if (sel < 0) return;
+      faces.splice(sel, 1);
+      sel = -1;
+      draw();
+    });
+    $("#new-person").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.currentTarget, name = f.name.value.trim();
+      if (!name || sel < 0) return;
+      busy($("button", f), async () => {
+        const { data } = await api("POST", "/api/uploads/people", { name });
+        V = (await api("GET", "/api/uploads")).data;
+        faces[sel].person = data.id;
+        f.reset();
+        sel = faces.findIndex((x) => !x.person);
+        draw();
+      });
+    });
+    $("#save-tags").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+      await api("PUT", `/api/uploads/photos/${photo.id}`, {
+        faces: faces.map((c) => ({ box: toBox(c), person: c.person || null })),
+        favourite: $("#favourite").checked,
+        // only a changed date: the box shows the day, the photo may know the time too
+        taken: $("#taken").value !== (photo.taken || "").slice(0, 10) ? $("#taken").value : undefined,
+      });
+      tg.close();
+      await refresh();
+    }));
+    $("#delete-photo").addEventListener("click", (e) => {
+      if (!window.confirm("Delete this photo from Paper Folk? Calendars and cards that use it will pick another.")) return;
+      busy(e.currentTarget, async () => {
+        await api("DELETE", `/api/uploads/photos/${photo.id}`);
+        tg.close();
+        await refresh();
+      });
+    });
+
+    render();
   };
 
   window.Pages = Pages;

@@ -240,13 +240,15 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 |---|---|---|
 | `IMMICH_URL` | *(none)* | Immich address. Overrides the Settings page. |
 | `IMMICH_API_KEY` | *(none)* | Immich API key. Overrides the Settings page. Never logged. |
-| `PHOTO_SOURCE` | `immich` | `immich`, `photoprism`, `librephotos` or `folder`. Overrides the Settings page. |
+| `PHOTO_SOURCE` | `immich` | `immich`, `photoprism`, `librephotos`, `folder` or `uploads`. Overrides the Settings page. |
 | `PHOTOPRISM_URL` | *(none)* | PhotoPrism address, when the source is PhotoPrism. |
 | `PHOTOPRISM_APP_PASSWORD` | *(none)* | A PhotoPrism app password. Never logged. |
 | `LIBREPHOTOS_URL` | *(none)* | LibrePhotos address, when the source is LibrePhotos. |
 | `LIBREPHOTOS_USER` | *(none)* | The LibrePhotos user name. |
 | `LIBREPHOTOS_PASSWORD` | *(none)* | That user's password. Never logged. |
 | `PHOTO_FOLDER` | `/photos` | The photo folder inside the container, when the source is a folder. |
+| `UPLOADS_DIR` | `/config/uploads` | Where photos uploaded to Paper Folk are kept, when the source is uploads. |
+| `UPLOAD_QUOTA_MB` | `2048` | The most photo storage uploads may use, in MB. `0` for no limit. |
 | `PORT` | `8080` | Port the web app listens on inside the container. |
 | `PUID` / `PGID` | `99` / `100` | User and group the app runs as (Unraid's `nobody:users`). The container starts as root only to fix the ownership of `/config` and `/output`, then drops to this user. |
 | `TZ` | `Europe/London` | Time zone, used for export timestamps. |
@@ -257,6 +259,7 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 | `/config/settings.json` | Immich URL, API key, self-signed option (mode 600) |
 | `/config/groups.json` | Your people groups |
 | `/config/calendars/<year>.json` | Selected people, options and every month's photo choices and pins |
+| `/config/uploads/` | Photos uploaded to Paper Folk, and `library.json` with their people and named faces. Back it up. |
 | `/config/cache/` | Downloaded faces and photos, keyed by Immich ID. Safe to delete. |
 | `/output/` | Exports |
 

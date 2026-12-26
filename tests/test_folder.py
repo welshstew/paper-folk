@@ -286,3 +286,10 @@ def test_calendar_from_a_folder_with_paper_folk_birthdays(app, family):
     assert any(b["name"] == "Alice Smith" for b in months[3]["birthdays"])
     # August's photos come from the "Calendar 2027 - August" sub-folder.
     assert months[8].get("album") == "Calendar 2027 - August", months[8]
+
+
+def test_home_page_opens_for_a_folder(app, family):
+    client, _svc, _tmp = app
+    client.post("/api/settings", json={"source": "folder"})
+    client.post("/api/settings", json={"immich_url": family})
+    assert client.get("/", follow_redirects=False).status_code == 200   # a folder has no key to wait for

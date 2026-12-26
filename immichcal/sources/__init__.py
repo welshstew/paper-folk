@@ -3,12 +3,13 @@
 from .base import (FEATURES, SEARCH_FILTERS, AuthError, NotSupported, Source, SourceError,
                    UnreachableError)
 
-KINDS = ("immich", "photoprism", "folder", "librephotos")
+KINDS = ("immich", "photoprism", "folder", "librephotos", "uploads")
 
 
-def make_source(kind, url, key, insecure=False, timeout=60, data_dir=None, user=None):
+def make_source(kind, url, key, insecure=False, timeout=60, data_dir=None, user=None, quota_mb=None):
     """The source for the settings. url is the folder's path for "folder"; data_dir is
-    where a source keeps its own files (the folder's index); user is LibrePhotos' user name."""
+    where a source keeps its own files (the folder's index); user is LibrePhotos' user name.
+    For "uploads", url is the uploads folder and quota_mb its storage limit."""
     kind = kind or "immich"
     if kind == "immich":
         from ..client import Immich
@@ -24,6 +25,9 @@ def make_source(kind, url, key, insecure=False, timeout=60, data_dir=None, user=
         if not data_dir:
             raise ValueError("The folder source needs a data_dir for its index")
         return Folder(url, data_dir, timeout=timeout)
+    if kind == "uploads":
+        from .uploads import DEFAULT_QUOTA_MB, Uploads
+        return Uploads(url, DEFAULT_QUOTA_MB if quota_mb is None else quota_mb)
     raise ValueError(f"Unknown photo source: {kind}")
 
 
