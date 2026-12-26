@@ -2386,6 +2386,10 @@
   /* Public server: sign out and change password, on the Settings page. */
   function account() {
     const out = $("#sign-out"), pw = $("#password");
+    $$("[data-unlink]").forEach((b) => b.addEventListener("click", () => busy(b, async () => {
+      await api("DELETE", `/api/account/links/${b.dataset.unlink}`);
+      location.reload();
+    })));
     if (out) out.addEventListener("click", () => busy(out, async () => {
       await api("POST", "/api/auth/logout");
       location.href = "/login";
@@ -2393,9 +2397,11 @@
     if (pw) pw.addEventListener("submit", (e) => {
       e.preventDefault();
       busy($("button", pw), async () => {
-        await api("PUT", "/api/account/password", { old: pw.old.value, new: pw.new.value });
+        const first = !pw.old;
+        await api("PUT", "/api/account/password", { old: pw.old ? pw.old.value : null, new: pw.new.value });
         pw.reset();
-        toast("Password changed.");
+        toast(first ? "Password set." : "Password changed.");
+        if (first) location.reload();
       });
     });
   }
@@ -2424,6 +2430,7 @@
         <li data-id="${esc(u.id)}" data-name="${esc(u.name)}" class="${u.disabled ? "off" : ""}">
           <div class="who"><b>${esc(u.name)}</b>${u.role === "admin" ? ' <span class="tag">admin</span>' : ""}${
             u.disabled ? ' <span class="tag">switched off</span>' : u.invited && !u.has_password ? ' <span class="tag warn">invited</span>' : ""}
+            ${u.links.map((l) => ` <span class="tag">${l === "google" ? "Google" : "OIDC"}</span>`).join("")}
             <span class="muted small">${esc(u.email)}</span></div>
           <div class="muted small">${used(u.used)}${u.root || !u.quota_mb ? "" : ` of ${gb(u.quota_mb)}`} used</div>
           ${u.id === me ? '<div class="muted small">You</div>' : `<div class="acts">
@@ -2494,7 +2501,55 @@
       });
     });
     load().catch((e) => (box.innerHTML = `<p class="banner error">${esc(e.message)}</p>`));
+    if ($("#sso-forms")) signInProviders(esc);
   };
+
+  /* People and limits, first admin: Google and OpenID Connect. */
+  async function signInProviders(esc) {
+    const box = $("#sso-forms");
+    const { data } = await api("GET", "/api/admin/signin");
+    box.innerHTML = data.providers.map((p) => `
+      <form class="card inner" data-p="${p.name}" autocomplete="off">
+        <h3>${p.name === "google" ? "Google" : "OpenID Connect"} ${p.ready ? '<span class="tag">on</span>' : ""}</h3>
+        <p class="muted small">${p.name === "google"
+          ? `In the <a href="${p.console}" target="_blank" rel="noopener">Google Cloud console</a>, create an <b>OAuth client ID</b> for a <b>Web application</b>, with this <b>authorised redirect URI</b>:`
+          : "For Authentik, Authelia, Keycloak, Pocket ID, Microsoft and others. Create an app (client) there with this redirect URI:"}</p>
+        <p class="uri">${esc(p.redirect_uri)}</p>
+        ${p.from_env ? '<p class="muted small">Set by environment variables.</p>' : ""}
+        ${p.name === "oidc" ? `
+          <label>Button name <input name="label" value="${esc(p.label)}" maxlength="40" placeholder="e.g. Authentik"></label>
+          <label>Issuer <small>The address its set-up is under: it has /.well-known/openid-configuration.</small>
+            <input name="issuer" value="${esc(p.issuer)}" placeholder="https://auth.example.com/application/o/paper-folk/"></label>` : ""}
+        <label>Client ID <input name="client_id" value="${esc(p.client_id)}" ${p.from_env ? "disabled" : ""}></label>
+        <label>Client secret <input name="client_secret" type="password" placeholder="${p.has_secret ? esc(p.secret_masked) + " (saved)" : ""}" ${p.from_env ? "disabled" : ""}></label>
+        ${p.name === "oidc" ? `<label class="check"><input type="checkbox" name="trust_email" ${p.trust_email ? "checked" : ""}> Trust its emails
+          <small>Only if it checks everyone's email. Otherwise people link by opening their invite link.</small></label>` : ""}
+        <label class="check"><input type="checkbox" name="enabled" ${p.enabled ? "checked" : ""}> Show the button</label>
+        <div class="row"><button class="btn small primary">Save</button> <button type="button" class="btn small" data-check>Check</button></div>
+        <p class="result" hidden></p>
+      </form>`).join("");
+    $$("form", box).forEach((f) => {
+      const out = $(".result", f), show = (t, ok) => { out.hidden = false; out.textContent = t; out.className = `result ${ok ? "ok" : "error"}`; };
+      f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        busy($("button", f), async () => {
+          const body = { enabled: f.enabled.checked };
+          if (!f.client_id.disabled) body.client_id = f.client_id.value.trim();
+          if (f.client_secret.value && !f.client_secret.disabled) body.client_secret = f.client_secret.value;
+          if (f.issuer) body.issuer = f.issuer.value.trim();
+          if (f.label) body.name = f.label.value.trim();
+          if (f.trust_email) body.trust_email = f.trust_email.checked;
+          const { data: p } = await api("PUT", `/api/admin/signin/${f.dataset.p}`, body);
+          f.client_secret.value = "";
+          show(p.ready ? "Saved. The button is on the sign-in page." : "Saved. Add the client ID and secret to switch it on.", true);
+        });
+      });
+      $("[data-check]", f).addEventListener("click", (e) => busy(e.target, async () => {
+        const { data: r } = await api("POST", `/api/admin/signin/${f.dataset.p}/check`);
+        show(r.message, r.ok);
+      }));
+    });
+  }
 
   Pages.photos = function (V) {
     const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

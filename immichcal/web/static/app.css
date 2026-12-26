@@ -760,3 +760,13 @@ form.src code { font-size: .85em; }
   .adm-users li { grid-template-columns: minmax(0, 1fr); }
 }
 .adm-policy label.check small { display: block; margin-left: 1.9rem; }
+.signin .sso { display: grid; gap: .6rem; margin: 1rem 0 .4rem; }
+.signin .sso .btn { justify-content: center; gap: .6rem; min-height: 46px; }
+.signin .sso .g { width: 18px; height: 18px; }
+.signin .or { display: flex; align-items: center; gap: .8rem; color: var(--muted, #9bb); font-size: .85rem; margin: .8rem 0; }
+.signin .or::before, .signin .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.sso-admin { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+.sso-admin form { display: grid; gap: .7rem; align-content: start; }
+.sso-admin .uri { font-family: ui-monospace, monospace; font-size: .8rem; overflow-wrap: anywhere; user-select: all; }
+.hint code.path { overflow-wrap: anywhere; }
+.sso-admin label.check small { display: block; margin-left: 1.9rem; }

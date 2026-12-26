@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextvars
 import logging
 import os
+import secrets
 import shutil
 import threading
 import urllib.parse
@@ -22,6 +23,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from .auth import COOKIE, AuthStore, check_public_url, mode
+from .oidc import PROVIDERS, OIDC, STATE_COOKIE, OIDCError
 from .config import Paths, write_json
 
 log = logging.getLogger("paperfolk.auth")
@@ -32,7 +34,7 @@ _user = contextvars.ContextVar("paperfolk_user", default=None)
 # Open without signing in.
 OPEN = ("/static/", "/healthz", "/login", "/setup", "/invite/", "/api/auth/")
 # Only for the first admin: the AI providers and ComfyUI are theirs, set up for everyone.
-ROOT_ONLY = ("/api/ai/providers", "/api/comfyui")
+ROOT_ONLY = ("/api/ai/providers", "/api/comfyui", "/api/admin/signin")
 ADMIN_ONLY = ("/admin", "/api/admin/")
 
 
@@ -133,6 +135,21 @@ class UserIn(BaseModel):
     disabled: bool | None = None
 
 
+class SignInProviderIn(BaseModel):
+    client_id: str | None = Field(None, max_length=400)
+    client_secret: str | None = Field(None, max_length=400)
+    issuer: str | None = Field(None, max_length=400)
+    name: str | None = Field(None, max_length=40)
+    trust_email: bool | None = None
+    enabled: bool | None = None
+
+
+def safe_next(n):
+    """Only a path on this site: never send someone on to another one after signing in."""
+    n = n or "/"
+    return n if n.startswith("/") and not n.startswith(("//", "/\\")) else "/"
+
+
 class PolicyIn(BaseModel):
     default_quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
     ai_for_users: bool | None = None
@@ -152,7 +169,9 @@ def install(app, root, make, environ=None):
         return root
     auth = AuthStore(root.paths.config)
     services = Services(root, auth, make)
-    app.state.auth, app.state.services = auth, services
+    oidc = OIDC(auth, environ)
+    app.state.auth, app.state.services, app.state.oidc = auth, services, oidc
+    errors = {}     # short id -> message, for the sign-in page after a provider sends people back
     token = auth.setup_token()
     if token:
         log.warning("Paper Folk is public and has no admin yet. Open /setup?token=%s on this server "
@@ -235,6 +254,73 @@ def install(app, root, make, environ=None):
         except PermissionError as e:
             return JSONResponse({"error": str(e), "code": "forbidden"}, 403)
         return set_cookie(JSONResponse({"ok": True}), request, auth.start_session(uid, ip(request)))
+
+    # -- Google and OpenID Connect ----------------------------------------------- #
+    def base(request):
+        return str(request.base_url).rstrip("/")
+
+    def back_with(message):
+        k = secrets.token_urlsafe(8)
+        if len(errors) > 500:
+            errors.clear()
+        errors[k] = message
+        return RedirectResponse(f"/login?error={k}", status_code=303)
+
+    app.state.signin_error = lambda k: errors.pop(k, None) if k else None
+
+    @app.get("/api/auth/oidc/{name}/start")
+    def oidc_start(name: str, request: Request, next: str = "/", invite: str | None = None):
+        if name not in PROVIDERS:
+            return back_with("That way of signing in isn't set up.")
+        try:
+            state, url = oidc.start(name, base(request), safe_next(next), invite)
+        except OIDCError as e:
+            log.warning("Sign-in with %s didn't start: %s", name, e)
+            return back_with(str(e))
+        resp = RedirectResponse(url, status_code=303)
+        resp.set_cookie(STATE_COOKIE, state, max_age=600, httponly=True, samesite="lax",
+                        secure=cookie_secure(request), path="/api/auth/oidc")
+        return resp
+
+    @app.get("/api/auth/oidc/{name}/callback")
+    def oidc_callback(name: str, request: Request, state: str = "", code: str = "", error: str = ""):
+        if name not in PROVIDERS:
+            return back_with("That way of signing in isn't set up.")
+        if error:
+            return back_with("Signing in was cancelled." if error == "access_denied"
+                             else f"The sign-in provider said no ({error[:60]}).")
+        try:
+            claims, pending = oidc.finish(name, state, code, request.cookies.get(STATE_COOKIE))
+            uid, _u = oidc.match(name, claims, pending.get("invite"))
+        except OIDCError as e:
+            log.info("Sign-in with %s refused: %s", name, e)
+            return back_with(str(e))
+        resp = RedirectResponse(pending.get("next") or "/", status_code=303)
+        resp.delete_cookie(STATE_COOKIE, path="/api/auth/oidc")
+        return set_cookie(resp, request, auth.start_session(uid, ip(request)))
+
+    @app.get("/api/admin/signin")
+    def signin_providers(request: Request):
+        return {"providers": [oidc.public(n, base(request)) for n in PROVIDERS]}
+
+    @app.put("/api/admin/signin/{name}")
+    def save_signin_provider(name: str, body: SignInProviderIn, request: Request):
+        oidc.save(name, body.model_dump(exclude_unset=True))
+        return oidc.public(name, base(request))
+
+    @app.post("/api/admin/signin/{name}/check")
+    def check_signin_provider(name: str):
+        if name not in PROVIDERS:
+            raise KeyError("No such sign-in provider")
+        try:
+            return {"ok": True, "message": oidc.check(name)}
+        except OIDCError as e:
+            return {"ok": False, "message": str(e)}
+
+    @app.delete("/api/account/links/{name}")
+    def unlink(name: str):
+        oidc.unlink(current_user()["id"], name)
+        return {"ok": True}
 
     @app.put("/api/account/password")
     def password(body: PasswordIn):
