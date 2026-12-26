@@ -281,7 +281,7 @@ By default Paper Folk is for one household on a home server: no sign-in, and who
 
 Everyone has their own calendars, cards, birthdays, settings and uploaded photos, kept in `/config/users/<id>`. As the first admin, you keep the install's own data, so a home install that goes public keeps your calendars. You set up the AI providers and ComfyUI for everyone. On **People and limits** you also choose:
 - each person's photo storage (2 GB unless you change it);
-- whether people may use AI pictures (they may cost you money);
+- whether people may use AI pictures (they may cost you money), and how many each person may make a month: 50 unless you change it, for everyone or for one person. Each edit, sharpen, fill, sticker or card back counts as one, and failed ones don't count. You have no limit;
 - which photo sources people may choose. A folder of photos is never one of them, because it reads the server's disk;
 - local network addresses people may connect to. By default Paper Folk won't connect to private addresses for anyone but you;
 - how long people stay signed in, and how long invite links last.
@@ -299,6 +299,8 @@ Only people you've invited can sign in this way:
 - or by clicking the button on their invite link, whatever email they use there.
 
 After that their account stays linked. People can unlink it on Settings once they've set a password. Passwords keep working alongside.
+
+Everyone can download their data from **Settings → Your data**: a zip of their calendars, cards, birthdays, uploaded photos with their names and faces, and exports, with keys and passwords taken out of settings. People can also delete their own account there, which removes all of it at once. The first admin's download skips everyone else's folders, and the first admin's account can't be deleted.
 
 Wrong passwords are paused after 8 tries in 15 minutes. Passwords are stored as scrypt hashes, and session and invite tokens only as hashes.
 

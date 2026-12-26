@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from .auth import COOKIE, AuthStore, check_public_url, mode
 from .oidc import PROVIDERS, OIDC, STATE_COOKIE, OIDCError
+from .ai_usage import AIMeter
 from .config import Paths, write_json
 
 log = logging.getLogger("paperfolk.auth")
@@ -87,7 +88,18 @@ class Services:
                 got = self.by_user[uid] = (svc, env)
             svc, env = got
         env["UPLOAD_QUOTA_MB"] = str(u.get("quota_mb", 0))     # the admin may have changed it
+        svc.ai_limit = self.ai_limit(u)
         return svc
+
+    def ai_limit(self, u):
+        if u.get("root"):
+            return 0
+        return u["ai_limit"] if u.get("ai_limit") is not None else self.auth.policy()["ai_monthly_limit"]
+
+    def ai_used(self, uid, u):
+        if u.get("root"):
+            return AIMeter(self.root.paths.config).used()
+        return AIMeter(self.dirs(uid)[0]).used()
 
     def forget(self, uid, delete_data=False):
         with self.lock:
@@ -103,6 +115,53 @@ class Services:
             return sum(e.stat().st_size for e in os.scandir(root) if e.is_file())
         except FileNotFoundError:
             return 0
+
+
+SECRET_WORDS = ("key", "password", "secret", "token")
+SKIP_DIRS = {"cache", "auth", "users"}      # never in anyone's download
+
+
+def _redacted(obj):
+    """Settings without keys and passwords: a download may be passed on."""
+    if isinstance(obj, dict):
+        return {k: ("" if any(w in k.lower() for w in SECRET_WORDS) and isinstance(v, str) else _redacted(v))
+                for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redacted(v) for v in obj]
+    return obj
+
+
+def write_data_zip(dest, config_dir, output_dir, about):
+    """Everything a person keeps, as a zip: config (calendars, cards, birthdays, uploads,
+    settings without secrets) and exports. The first admin's skips other people's folders."""
+    import json
+    import zipfile
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+        z.writestr("README.txt", about)
+        for top, prefix in ((config_dir, "config"), (output_dir, "exports")):
+            for dirpath, dirs, files in os.walk(top):
+                rel = os.path.relpath(dirpath, top)
+                if rel == ".":
+                    dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+                dirs.sort()
+                for name in sorted(files):
+                    path = os.path.join(dirpath, name)
+                    arc = os.path.normpath(os.path.join(prefix, rel, name))
+                    if name.endswith((".tmp", ".lock")) or os.path.islink(path):
+                        continue
+                    if name.endswith(".json") and name.startswith(("settings", "providers")):
+                        try:
+                            with open(path, encoding="utf-8") as fh:
+                                z.writestr(arc, json.dumps(_redacted(json.load(fh)), indent=1))
+                        except (OSError, ValueError):
+                            pass
+                        continue
+                    stored = name.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".pdf", ".zip", ".heic"))
+                    z.write(path, arc, compress_type=zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED)
+
+
+class DeleteMeIn(BaseModel):
+    email: str = Field(max_length=254)
 
 
 class LoginIn(BaseModel):
@@ -133,6 +192,7 @@ class UserIn(BaseModel):
     role: str | None = None
     quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
     disabled: bool | None = None
+    ai_limit: int | None = Field(None, ge=-1, le=100000)
 
 
 class SignInProviderIn(BaseModel):
@@ -153,6 +213,7 @@ def safe_next(n):
 class PolicyIn(BaseModel):
     default_quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
     ai_for_users: bool | None = None
+    ai_monthly_limit: int | None = Field(None, ge=0, le=100000)
     sources_for_users: list[str] | None = Field(None, max_length=10)
     allowed_hosts: list[str] | None = Field(None, max_length=50)
     session_days: int | None = Field(None, ge=1, le=365)
@@ -322,6 +383,49 @@ def install(app, root, make, environ=None):
         oidc.unlink(current_user()["id"], name)
         return {"ok": True}
 
+    @app.get("/api/account/data")
+    def my_data():
+        """Download everything of yours, as a zip."""
+        import datetime as dt
+        import tempfile
+        from starlette.background import BackgroundTask
+        from fastapi.responses import FileResponse
+        me = current_user()
+        u = auth.user(me["id"])
+        if u.get("root"):
+            config, output = root.paths.config, root.paths.output
+        else:
+            config, output = services.dirs(me["id"])
+        fd, tmp = tempfile.mkstemp(prefix="paperfolk-", suffix=".zip")
+        os.close(fd)
+        try:
+            write_data_zip(tmp, config, output, (
+                f"Paper Folk: everything kept for {u['name']} ({u['email']}), {dt.date.today().isoformat()}.\n\n"
+                "config/   calendars, cards, birthdays, groups, uploaded photos (uploads/photos) and\n"
+                "          their names and faces (uploads/library.json). Settings have no keys or passwords.\n"
+                "exports/  the PDFs and images you exported.\n"))
+        except Exception:
+            os.remove(tmp)
+            raise
+        name = f"paper-folk-{dt.date.today().isoformat()}.zip"
+        return FileResponse(tmp, filename=name, media_type="application/zip",
+                            background=BackgroundTask(os.remove, tmp))
+
+    @app.delete("/api/account")
+    def delete_me(body: DeleteMeIn, request: Request):
+        """Delete your own account and everything of yours. The first admin can't."""
+        me = current_user()
+        if me["root"]:
+            raise ValueError("The first admin's account can't be deleted: it holds this Paper Folk's own data")
+        if body.email.strip().lower() != me["email"]:
+            raise ValueError("Type your email address to confirm")
+        auth.delete_user(me["id"])
+        services.forget(me["id"], delete_data=True)
+        log.info("%s deleted their own account", me["id"])
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE, path="/")
+        return resp
+
     @app.put("/api/account/password")
     def password(body: PasswordIn):
         me = current_user()
@@ -336,7 +440,8 @@ def install(app, root, make, environ=None):
         return str(request.base_url).rstrip("/") + f"/invite/{token}"
 
     def user_rows():
-        return [{**auth.public_user(k, u), "used": services.used(k, u)} for k, u in
+        return [{**auth.public_user(k, u), "used": services.used(k, u), "ai_used": services.ai_used(k, u),
+                 "ai_allowance": services.ai_limit(u)} for k, u in
                 sorted(auth.users().items(), key=lambda kv: (not kv[1].get("root"), kv[1]["name"].casefold()))]
 
     @app.get("/api/admin/users")
@@ -352,7 +457,8 @@ def install(app, root, make, environ=None):
     def admin_update(uid: str, body: UserIn):
         if uid == current_user()["id"] and (body.disabled or (body.role and body.role != "admin")):
             raise ValueError("You can't switch off your own admin account")
-        u = auth.update_user(uid, name=body.name, role=body.role, quota_mb=body.quota_mb, disabled=body.disabled)
+        u = auth.update_user(uid, name=body.name, role=body.role, quota_mb=body.quota_mb, disabled=body.disabled,
+                             ai_limit=body.ai_limit)
         if u.get("disabled"):
             services.forget(uid)
         return {"user": auth.public_user(uid, u)}

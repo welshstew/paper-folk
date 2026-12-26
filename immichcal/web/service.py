@@ -35,6 +35,7 @@ from .birthdays import BirthdaysMixin
 from .uploads import UploadsMixin
 from .trumps import TrumpsMixin
 from .years import YEARS_EXPORT_RE, YearsMixin
+from .ai_usage import AIMeter
 from .config import Paths, SettingsStore
 from .jobs import JobManager
 from .state import BirthdayStore, CalendarStore, GroupStore
@@ -127,6 +128,8 @@ class Service(AIMixin, ComfyMixin, PrintAIMixin, DeckMixin, TrumpsMixin, PairsMi
         # whose AI set-up they use, and rules() what the admin allows them (see auth.py).
         self.shared = shared
         self.settings = SettingsStore(paths, environ, shared=shared.settings if shared else None, rules=rules)
+        self.ai_meter = AIMeter(paths.config)
+        self.ai_limit = 0          # AI pictures a month for an invited person; 0: no limit (set per request)
         self.groups = GroupStore(paths)
         self.birthdays = BirthdayStore(paths)
         self.calendars = CalendarStore(paths)

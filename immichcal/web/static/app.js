@@ -2386,6 +2386,15 @@
   /* Public server: sign out and change password, on the Settings page. */
   function account() {
     const out = $("#sign-out"), pw = $("#password");
+    const del = $("#delete-me");
+    if (del) del.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!confirm("Delete your account and everything in it? This can't be undone.")) return;
+      busy($("button", del), async () => {
+        await api("DELETE", "/api/account", { email: del.email.value.trim() });
+        location.href = "/login";
+      });
+    });
     $$("[data-unlink]").forEach((b) => b.addEventListener("click", () => busy(b, async () => {
       await api("DELETE", `/api/account/links/${b.dataset.unlink}`);
       location.reload();
@@ -2432,9 +2441,11 @@
             u.disabled ? ' <span class="tag">switched off</span>' : u.invited && !u.has_password ? ' <span class="tag warn">invited</span>' : ""}
             ${u.links.map((l) => ` <span class="tag">${l === "google" ? "Google" : "OIDC"}</span>`).join("")}
             <span class="muted small">${esc(u.email)}</span></div>
-          <div class="muted small">${used(u.used)}${u.root || !u.quota_mb ? "" : ` of ${gb(u.quota_mb)}`} used</div>
+          <div class="muted small">${used(u.used)}${u.root || !u.quota_mb ? "" : ` of ${gb(u.quota_mb)}`} used<br>
+            ${u.ai_used}${u.root || !u.ai_allowance ? "" : ` of ${u.ai_allowance}`} AI picture${(u.root || !u.ai_allowance) && u.ai_used === 1 ? "" : "s"} this month${u.ai_limit != null ? " (their own limit)" : ""}</div>
           ${u.id === me ? '<div class="muted small">You</div>' : `<div class="acts">
             <button class="btn mini" data-act="quota">Storage</button>
+            <button class="btn mini" data-act="ai">AI pictures</button>
             <button class="btn mini" data-act="link">${u.has_password ? "Password link" : "New invite link"}</button>
             <button class="btn mini" data-act="${u.disabled ? "on" : "off"}">${u.disabled ? "Switch on" : "Switch off"}</button>
             <button class="btn mini danger" data-act="delete">Delete</button></div>`}
@@ -2459,7 +2470,11 @@
           showLink(name, data.invite_url);
           return;
         }
-        if (act === "quota") {
+        if (act === "ai") {
+          const v = prompt(`AI pictures ${name} may make a month (0 for no limit; leave empty for everyone's ${policy.ai_monthly_limit || "no limit"}):`);
+          if (v === null || (v.trim() !== "" && (isNaN(+v) || +v < 0))) return;
+          await api("PUT", `/api/admin/users/${id}`, { ai_limit: v.trim() === "" ? -1 : Math.round(+v) });
+        } else if (act === "quota") {
           const v = prompt(`Photo storage for ${name}, in GB (0 for no limit):`);
           if (v === null || v.trim() === "" || isNaN(+v)) return;
           await api("PUT", `/api/admin/users/${id}`, { quota_mb: Math.round(+v * 1024) });
@@ -2492,6 +2507,7 @@
         const { data } = await api("PUT", "/api/admin/policy", {
           default_quota_mb: Math.round(+pol.default_quota_gb.value * 1024),
           ai_for_users: pol.ai_for_users.checked,
+          ai_monthly_limit: +pol.ai_monthly_limit.value,
           sources_for_users: $$('[name="sources_for_users"]:checked', pol).map((c) => c.value),
           allowed_hosts: pol.allowed_hosts.value.split(/[\s,]+/).filter(Boolean),
           session_days: +pol.session_days.value, invite_days: +pol.invite_days.value,

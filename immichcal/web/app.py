@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from .. import __version__
 from ..ai.providers import CATALOGUE, AIError
 from ..client import AuthError, ImmichError, UnreachableError
+from .ai_usage import AllowanceUsed
 from .config import Paths
 from .jobs import friendly_error
 from .service import Busy, NotConfigured, NotFound, Service
@@ -403,6 +404,10 @@ def create_app(service: Service | None = None) -> FastAPI:
         if getattr(e, "source", None) == "Uploads":   # Paper Folk's own uploads: not a remote server
             return err(e.status or 400, str(e), "storage_full" if e.status == 413 else "uploads")
         return err(502, str(e), "immich_error")
+
+    @app.exception_handler(AllowanceUsed)
+    async def _allowance(_r: Request, e: AllowanceUsed):
+        return err(429, str(e), "ai_allowance")
 
     @app.exception_handler(AIError)
     async def _ai(_r: Request, e: AIError):
