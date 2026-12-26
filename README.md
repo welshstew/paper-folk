@@ -250,6 +250,9 @@ Double-format and print-service exports use Immich's **full-size** images (scale
 | `UPLOADS_DIR` | `/config/uploads` | Where photos uploaded to Paper Folk are kept, when the source is uploads. |
 | `UPLOAD_QUOTA_MB` | `2048` | The most photo storage uploads may use, in MB. `0` for no limit. |
 | `PAPER_FOLK_MODE` | `local` | `local`: no sign-in, full access, for a home server. `public`: everyone signs in and has their own data; see [public mode](#running-it-for-other-people-public-mode). |
+| `PUBLIC_URL` | *(none)* | Public mode: the address people open Paper Folk at, for sign-in redirect URIs, when the proxy doesn't pass it. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | *(none)* | Public mode: sign in with Google. Or set them on People and limits. |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` / `OIDC_NAME` | *(none)* | Public mode: sign in with an OpenID Connect provider. |
 | `PORT` | `8080` | Port the web app listens on inside the container. |
 | `PUID` / `PGID` | `99` / `100` | User and group the app runs as (Unraid's `nobody:users`). The container starts as root only to fix the ownership of `/config` and `/output`, then drops to this user. |
 | `TZ` | `Europe/London` | Time zone, used for export timestamps. |
@@ -282,6 +285,20 @@ Everyone has their own calendars, cards, birthdays, settings and uploaded photos
 - which photo sources people may choose. A folder of photos is never one of them, because it reads the server's disk;
 - local network addresses people may connect to. By default Paper Folk won't connect to private addresses for anyone but you;
 - how long people stay signed in, and how long invite links last.
+
+### Sign in with Google or OpenID Connect
+
+On **People and limits → Sign in with Google and others**, Paper Folk shows the **redirect URI** to give your provider. Only the first admin sees this card.
+- **Google:** in the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an **OAuth client ID** for a **Web application**, and add that redirect URI. Then paste the client ID and secret into Paper Folk.
+- **OpenID Connect** (Authentik, Authelia, Keycloak, Pocket ID, Microsoft and others): create an app or client there with that redirect URI. Then enter its **issuer** (the address with `/.well-known/openid-configuration` under it), client ID and secret, and a name for the button. Click **Check** to test it.
+
+You can also use environment variables instead: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OIDC_NAME`, `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. If Paper Folk can't work out its own public address from the proxy, set `PUBLIC_URL`, such as `https://folk.example.com`.
+
+Only people you've invited can sign in this way:
+- with the email you invited, when the provider has checked that email (Google always has);
+- or by clicking the button on their invite link, whatever email they use there.
+
+After that their account stays linked. People can unlink it on Settings once they've set a password. Passwords keep working alongside.
 
 Wrong passwords are paused after 8 tries in 15 minutes. Passwords are stored as scrypt hashes, and session and invite tokens only as hashes.
 

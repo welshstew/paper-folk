@@ -20,8 +20,9 @@ from ..cards import deck as D
 from ..cards.impose import MODES
 from ..cards.sizes import CARD_SIZES, PAPERS
 from ..render_double import FORMATS
-from .accounts import current_user
+from .accounts import current_user, safe_next
 from .auth import COOKIE, SOURCES_FOR_USERS
+from .oidc import PROVIDERS
 from .jobs import friendly_error
 from .service import NotConfigured, check_month, check_year
 
@@ -87,12 +88,13 @@ def register_pages(app, svc):
         auth = app.state.auth
 
         @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
-        def login_page(request: Request, next: str = "/"):
+        def login_page(request: Request, next: str = "/", error: str = ""):
             if auth.session_user(request.cookies.get(COOKIE))[0]:
                 return RedirectResponse(safe_next(next), status_code=303)
             if not auth.has_admin():
                 return signin(request, "no-admin")
-            return signin(request, "login", next=safe_next(next))
+            return signin(request, "login", next=safe_next(next), providers=app.state.oidc.ready(),
+                          error=app.state.signin_error(error))
 
         @app.get("/setup", response_class=HTMLResponse, include_in_schema=False)
         def setup_page(request: Request, token: str = ""):
@@ -106,7 +108,7 @@ def register_pages(app, svc):
             if not uid:
                 return signin(request, "expired")
             return signin(request, "invite", token=token, name=u["name"], email=u["email"],
-                          reset=bool(u.get("password")))
+                          reset=bool(u.get("password")), providers=app.state.oidc.ready())
 
         @app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
         def admin_page(request: Request):
@@ -176,14 +178,15 @@ def register_pages(app, svc):
             error = immich_error(e)
         return page(request, "perpetual.html", "home", v=v, error=error, **choices)
 
-    def safe_next(n):
-        """Only a path on this site: never send someone on to another one after signing in."""
-        return n if n.startswith("/") and not n.startswith(("//", "/\\")) else "/"
-
     @app.get("/settings", response_class=HTMLResponse, include_in_schema=False)
     def settings_page(request: Request):
+        me, links, has_password = current_user(), [], True
+        if me:
+            u = app.state.auth.user(me["id"]) or {}
+            has_password = bool(u.get("password"))
+            links = [(n, app.state.oidc.config(n)["name"]) for n in sorted(u.get("links") or {}) if n in PROVIDERS]
         return page(request, "settings.html", "settings", settings=svc.settings.public(),
-                    ai=svc.settings.ai_public(), catalogue=CATALOGUE)
+                    ai=svc.settings.ai_public(), catalogue=CATALOGUE, links=links, has_password=has_password)
 
     @app.get("/photos", response_class=HTMLResponse, include_in_schema=False)
     def photos_page(request: Request):

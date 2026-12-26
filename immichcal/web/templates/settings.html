@@ -11,11 +11,13 @@
     {% if me.role == 'admin' %}<a class="btn" href="/admin">{{ icon("people") }} People and limits</a>{% endif %}
     <button type="button" class="btn" id="sign-out">Sign out</button>
   </div>
+  {% if links %}<p class="muted small" id="links">Also signs in with {% for name, label in links %}<b>{{ label }}</b>
+    <button type="button" class="btn mini" data-unlink="{{ name }}">Unlink</button>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
   <details>
-    <summary>Change your password</summary>
+    <summary>{{ 'Change your password' if has_password else 'Set a password' }}</summary>
     <form id="password" autocomplete="on">
       <input type="email" name="email" value="{{ me.email }}" autocomplete="username" hidden>
-      <label>Current password <input name="old" type="password" autocomplete="current-password" required></label>
+      {% if has_password %}<label>Current password <input name="old" type="password" autocomplete="current-password" required></label>{% endif %}
       <label>New password <small>At least 10 characters.</small>
         <input name="new" type="password" autocomplete="new-password" minlength="10" required></label>
       <button class="btn small primary">Change password</button>
@@ -34,8 +36,8 @@
   </label>
   {% if settings.source == "uploads" %}
   <p class="hint">Add people and upload photos on the <a href="/photos">Photos</a> page, from your phone or computer,
-    then tap each face to say who it is. Paper Folk keeps the photos in its own folder
-    (<code>{{ settings.immich_url }}</code>){% if settings.upload_quota_mb %}, up to {{ ((settings.upload_quota_mb / 1024) | round(1) | string).replace('.0', '') }} GB{% endif %}.
+    then tap each face to say who it is. Paper Folk keeps the photos{% if settings.admin %} in its own folder
+    (<code class="path">{{ settings.immich_url }}</code>){% else %} for you{% endif %}{% if settings.upload_quota_mb %}, up to {{ ((settings.upload_quota_mb / 1024) | round(1) | string).replace('.0', '') }} GB{% endif %}.
     Birthdays: set them when you add someone, or on the Birthdays page.</p>
   {% elif settings.source == "folder" %}
   <label>Photo folder

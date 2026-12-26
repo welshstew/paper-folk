@@ -24,6 +24,15 @@
   </div>
 </section>
 
+{% if me.root %}
+<section class="card" id="sso">
+  <h2>Sign in with Google and others</h2>
+  <p class="muted narrow">Let people sign in with an account they already have, instead of a password. Only people
+    you've invited can: by the email you invited, or by opening their invite link first. Passwords still work.</p>
+  <div class="sso-admin" id="sso-forms"><p class="muted">Loading…</p></div>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>What people may use</h2>
   <form id="policy" class="adm-policy" autocomplete="off">
