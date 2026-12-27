@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 
 from .sources.base import AuthError, Source, SourceError, UnreachableError
+from . import netguard
 
 # The source errors were Immich's first; the old names still work.
 ImmichError = SourceError
@@ -55,7 +56,7 @@ class Immich(Source):
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx) as r:
+            with netguard.open_url(req, timeout=self.timeout, context=self.ctx) as r:
                 payload = r.read()
                 ctype = r.headers.get("Content-Type", "image/jpeg")
         except urllib.error.HTTPError as e:

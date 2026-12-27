@@ -145,7 +145,15 @@ class Service(AIMixin, ComfyMixin, PrintAIMixin, DeckMixin, TrumpsMixin, PairsMi
     # ------------------------------------------------------------------ immich
     def api(self, url=None, key=None, insecure=None, user=None):
         s = self.settings.effective()
-        url = (url or "").strip() or s["immich_url"]
+        url = (url or "").strip()
+        if url and self.settings.rules is not None:
+            # Public mode: a folder or uploads path is never the person's to choose, and an
+            # address to test is checked like one being saved.
+            if s["source"] in ("folder", "uploads"):
+                url = ""
+            else:
+                self.settings._check_url(url)
+        url = url or s["immich_url"]
         key = key if key and "•" not in key else s["api_key"]
         user = (user or "").strip() or s["user"]
         insecure = s["insecure"] if insecure is None else insecure

@@ -51,6 +51,10 @@ OWNER_ONLY = (
     # Approving a month: in a space, that's the owner's sign-off (review.py).
     ("POST", re.compile(r"^/api/calendars/\d+/months/\d+/approve$")),
     ("DELETE", re.compile(r"^/api/(decks|perpetual|years|bday)/[^/]+$")),
+    # Removing a person takes their name off every face (in everyone's photos) and their
+    # birthday; a group is everyone's work too.
+    ("DELETE", re.compile(r"^/api/uploads/people/[^/]+$")),
+    ("DELETE", re.compile(r"^/api/groups/[^/]+$")),
 )
 # Reviewers change nothing, but may make exports to look at.
 REVIEWER_OK = re.compile(r"^/api/.+/(export|vistaprint)$")

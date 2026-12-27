@@ -36,6 +36,7 @@ import urllib.parse
 import urllib.request
 
 from .base import AuthError, Source, SourceError, UnreachableError
+from .. import netguard
 
 PAGE = 1000
 INDEX_TTL = 300   # seconds
@@ -129,7 +130,7 @@ class LibrePhotos(Source):
             headers["Authorization"] = f"Bearer {token}"
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx) as r:
+            with netguard.open_url(req, timeout=self.timeout, context=self.ctx) as r:
                 return r.status, r.read(), r.headers
         except urllib.error.HTTPError as e:
             return e.code, e.read()[:600], e.headers
