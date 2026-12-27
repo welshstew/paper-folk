@@ -605,6 +605,82 @@
   };
 
   /* ---------------------------------------------------------------- month */
+  /* ---- Reviewing together in a shared space (review.py): comments, votes, sign-off ---- */
+  const SPACE = document.body.dataset.spaceId || null;
+  const ROLE = document.body.dataset.spaceRole || null;
+  const CAN_EDIT = ROLE !== "reviewer";
+
+  /* A comments box (the _review.html macro). Returns null outside a space.
+     show(target, item) points it at a month or card; item is the photo a vote would be for. */
+  function reviewBox(box, onThread = () => {}) {
+    if (!box || !SPACE) return null;
+    const url = `/api/spaces/${SPACE}/review`;
+    const list = $(".comments", box), form = $(".comment-form", box), voteBtn = $(".vote-this", box);
+    let target = box.dataset.target, item = null, thread = null, seq = 0;
+    const when = (iso) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+    function render(t) {
+      if (t.target !== target) return;
+      thread = t;
+      $(".count", box).textContent = t.comments.length ? String(t.comments.length) : "";
+      list.innerHTML = t.comments.length ? "" : `<li class="muted small">No comments yet.</li>`;
+      t.comments.forEach((c) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<div class="c-head"><b></b> <span class="muted small"></span>
+          ${c.can_delete ? `<button type="button" class="mini" data-del="${c.id}" aria-label="Delete comment">${icon("trash")}</button>` : ""}</div><p></p>`;
+        $("b", li).textContent = c.mine ? "You" : c.name;
+        $(".c-head span", li).textContent = when(c.at);
+        $("p", li).textContent = c.text;
+        list.append(li);
+      });
+      if (voteBtn) {
+        voteBtn.hidden = !item;
+        const v = (item && t.votes[item]) || { count: 0, mine: false, names: [] };
+        voteBtn.classList.toggle("on", v.mine);
+        voteBtn.setAttribute("aria-pressed", v.mine ? "true" : "false");
+        $("span", voteBtn).textContent = (v.mine ? "You'd keep this photo" : "Keep this photo") + (v.count ? ` · ${v.count}` : "");
+        voteBtn.title = v.names.length ? `Keep: ${v.names.join(", ")}` : "Say you'd keep this photo";
+      }
+      onThread(t);
+    }
+    async function load() {
+      const mine = ++seq;
+      try {
+        const t = (await api("GET", `${url}?target=${encodeURIComponent(target)}`)).data;
+        if (mine === seq) render(t);
+      } catch (e) { list.innerHTML = `<li class="muted small"></li>`; $("li", list).textContent = e.message; }
+    }
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", form), async () => {
+        render((await api("POST", `${url}/comments`, { target, text: form.text.value })).data);
+        form.reset();
+      });
+    });
+    list.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-del]");
+      if (!b) return;
+      try {
+        render((await api("DELETE", `${url}/comments/${b.dataset.del}?target=${encodeURIComponent(target)}`)).data);
+      } catch (err) { toast(err.message, "error"); }
+    });
+    async function vote(it, on) {
+      try { render((await api("POST", `${url}/votes`, { target, item: it, on })).data); }
+      catch (err) { toast(err.message, "error"); }
+    }
+    if (voteBtn) voteBtn.addEventListener("click", () => vote(item, !(thread && thread.votes[item] && thread.votes[item].mine)));
+    return {
+      load, vote, render,
+      get thread() { return thread; },
+      get target() { return target; },
+      show(t, it = null) {
+        item = it;
+        if (t === target && thread) { render(thread); return; }
+        target = t; thread = null; box.dataset.target = t; list.innerHTML = ""; load();
+      },
+    };
+  }
+
   Pages.month = function () {
     const root = $(".layout.month"), M = parseInt(root.dataset.month, 10);
     const base = `/api/calendars/${YEAR}/months/${M}`;
@@ -633,6 +709,7 @@
         strip.append(li);
       });
       setApproved(view.approved);
+      if (review) review.load();   // the month changed: older sign-offs no longer count
     }
 
     function setApproved(on, state) {
@@ -696,7 +773,7 @@
     /* Make the photos on the rendered page clickable (same-origin iframe). */
     frame.addEventListener("load", () => {
       const doc = frame.contentDocument;
-      if (!doc) return;
+      if (!doc || !CAN_EDIT) return;
       const st = doc.createElement("style");
       st.textContent = `.collage img{cursor:pointer;transition:filter .15s}
         .collage img:hover{filter:brightness(1.12) saturate(1.1);outline:6px solid rgba(255,255,255,.9);outline-offset:-6px}`;
@@ -711,7 +788,8 @@
       const btn = e.target.closest("button");
       if (!btn) return;
       const li = btn.closest("li");
-      if (btn.dataset.cycle !== undefined) cycle(li.dataset.index);
+      if (btn.dataset.vote !== undefined) review.vote(li.dataset.id, btn.getAttribute("aria-pressed") !== "true");
+      else if (btn.dataset.cycle !== undefined) cycle(li.dataset.index);
       else if (btn.dataset.pin !== undefined)
         edit(async () => (await api("POST", `${base}/pin`,
           { asset_id: li.dataset.id, pinned: !li.classList.contains("pinned") })).data, "Saving…");
@@ -735,6 +813,73 @@
       adjust.open({ id: li.dataset.id, label: `#${index + 1}`, ratio,
                     crop: JSON.parse(li.dataset.crop || "null") || { x: 50, y: 50, zoom: 1 } });
     }
+
+    /* ---- In a space: hearts on photos, comments, and each person's sign-off ---- */
+    const signBtn = $("#signoff"), status = $("#signoff-status");
+    function hearts(t) {
+      $$("li[data-id]", strip).forEach((li) => {
+        const v = t.votes[li.dataset.id] || { count: 0, mine: false, names: [] };
+        let b = $("[data-vote]", li);
+        if (!b) {
+          b = document.createElement("button");
+          b.type = "button";
+          b.className = "mini vote";
+          b.dataset.vote = "";
+          $(".ph", li).append(b);
+        }
+        b.classList.toggle("on", v.mine);
+        b.setAttribute("aria-pressed", v.mine ? "true" : "false");
+        b.innerHTML = icon("heart") + (v.count ? ` ${v.count}` : "");
+        b.title = (v.mine ? "You'd keep this photo" : "Keep this photo") + (v.names.length ? ` (${v.names.join(", ")})` : "");
+        b.setAttribute("aria-label", b.title);
+      });
+    }
+    const andList = (names) => names.length < 3 ? names.join(" and ") : names.slice(0, -1).join(", ") + " and " + names.at(-1);
+    function signed(t) {
+      hearts(t);
+      const s = t.signoff;
+      if (!s) return;
+      signBtn.classList.toggle("primary", !s.mine);
+      $("span", signBtn).textContent = s.mine ? "You're happy (undo)" : `I'm happy with ${MONTH_NAMES[M - 1]}`;
+      const happy = s.happy.map((n, i) => (i === 0 && s.mine ? "you" : n));
+      let txt = `${s.count} of ${s.of} happy with ${MONTH_NAMES[M - 1]}`;
+      if (happy.length) txt += `: ${andList(happy)}`;
+      txt += ".";
+      // The server lists the signed-in person first, so they're "you".
+      if (s.count < s.of) txt += ` Waiting for ${andList(s.mine ? s.waiting : ["you", ...s.waiting.slice(1)])}.`;
+      if (s.earlier.length) txt += ` ${andList(s.earlier)} were happy with an earlier version.`;
+      status.textContent = txt;
+    }
+    const review = reviewBox($(".review-box"), signed);
+    if (review) review.load();
+    if (signBtn) signBtn.addEventListener("click", async () => {
+      signBtn.disabled = true;
+      try {
+        const on = !(review.thread && review.thread.signoff && review.thread.signoff.mine);
+        const { data } = await api("POST", `/api/spaces/${SPACE}/review/signoff`, { target: review.target, on });
+        review.render(data);
+        if (ROLE === "owner") setApproved(on, data.state);
+        const next = signBtn.dataset.next;
+        if (on && next) location.href = `/calendar/${YEAR}/month/${next}`;
+        else if (on) toast(ROLE === "owner" ? "December approved." : "Thanks: you're happy with December.");
+        if (ROLE === "owner") waitingFor();
+      } catch (e) {
+        toast(e.message, "error");
+      } finally {
+        signBtn.disabled = false;
+      }
+    });
+    async function waitingFor() {
+      const box = $("#waiting");
+      if (!box) return;
+      try {
+        const { data } = await api("GET", `/api/spaces/${SPACE}/review/calendar/${YEAR}`);
+        const rows = Object.entries(data.waiting).map(([n, ms]) => `${n} (${ms.length === 12 ? "every month" : ms.join(", ")})`);
+        box.textContent = rows.length ? `Still to sign off: ${rows.join("; ")}.` : "Everyone is happy with every month.";
+        box.hidden = false;
+      } catch (e) { /* only a hint */ }
+    }
+    waitingFor();
 
     $("#reshuffle").addEventListener("click", () =>
       edit(async () => (await api("POST", `${base}/reshuffle`)).data, "Reshuffling…"));
@@ -1277,6 +1422,7 @@
 
     /* ---- one card: person, photo, pin, move & zoom ---- */
     const dlg = $("#card-dlg"), sel = $(".cd-person", dlg), cands = $(".cands", dlg);
+    const cardReview = reviewBox($(".review-box", dlg));
     const names = Object.fromEntries($$("option", sel).filter((o) => o.value).map((o) => [o.value, o.textContent]));
     let cur = null, working = false;
     const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
@@ -1308,6 +1454,7 @@
       $(".cd-nophoto", dlg).hidden = back || c.photo;
       $(".cd-photos", dlg).hidden = !back && !c.photo;
       const now = back ? V.options.back_photo : c.asset;
+      if (cardReview) cardReview.show(`deck:${V.id}:${cur}`, now || null);
       $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === now));
       if (back || !c.photo) return;
       sel.value = c.chosen ? c.person : "";
@@ -1442,6 +1589,7 @@
 
     /* ---- one card ---- */
     const dlg = $("#card-dlg"), cands = $(".cands", dlg);
+    const cardReview = reviewBox($(".review-box", dlg));
     let cur = null, working = false;
     const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
     const ai = deckAI(dlg, base, () => V, (nv) => { V = nv; }, (cid) => { refreshTile(cid); showCard(); });
@@ -1471,6 +1619,7 @@
       $(".cd-face", dlg).hidden = back;
       $(".cd-photos", dlg).hidden = !back && !f.c.photo;
       const now = back ? V.options.back_photo : f.c.asset;
+      if (cardReview) cardReview.show(`deck:${V.id}:${cur}`, now || null);
       $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === now));
       if (back) return;
       const then = V.options.pair_kind === "then-now";
@@ -1708,6 +1857,7 @@
 
     /* ---- one card ---- */
     const dlg = $("#card-dlg"), form = $(".cd-text", dlg), sel = $(".cd-person", dlg), cands = $(".cands", dlg);
+    const cardReview = reviewBox($(".review-box", dlg));
     const names = Object.fromEntries($$("option", sel).map((o) => [o.value, o.textContent]));
     let cur = null, working = false;
     const adjust = moveZoom($("#adjust"), (A) => change({ crop: { x: A.x, y: A.y, zoom: A.zoom } }));
@@ -1742,6 +1892,7 @@
       $(".cd-back", dlg).hidden = !back;
       form.hidden = back;
       const now = back ? V.options.back_photo : c.asset;
+      if (cardReview) cardReview.show(`deck:${V.id}:${cur}`, now || null);
       $$("button", cands).forEach((b) => b.classList.toggle("current", b.dataset.id === now));
       if (back) return;
       if (fill) {

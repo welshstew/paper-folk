@@ -830,3 +830,33 @@ form.src code { font-size: .85em; }
 .send-photo.on .tick { background: var(--m-lit); color: var(--paper-ink); }
 .send-photo.on img { opacity: .82; }
 .send-foot { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* ---- Reviewing together in a space: comments, hearts, sign-off (review.py) ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.review-box { margin-top: 22px; }
+.review-box h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.review-box h3 .count:not(:empty)::before { content: "· "; }
+.review-box .comments { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; max-height: 340px; overflow-y: auto; }
+.review-box .comments li:not(.muted) { background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.review-box .c-head { display: flex; align-items: center; gap: 6px; }
+.review-box .c-head .mini { margin-left: auto; min-height: 28px; min-width: 28px; padding: 2px 6px; }
+.review-box .comments p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.comment-form textarea { width: 100%; resize: vertical; min-height: 44px; }
+.vote-this .ic, .strip .vote .ic { width: 1.05em; height: 1.05em; }
+.vote-this.on, .strip .vote.on { color: #f29191; border-color: #f29191; }
+.vote-this.on { background: var(--err-bg); }
+.vote-this.on .ic, .strip .vote.on .ic { fill: currentColor; }
+.strip .vote { position: absolute; right: 6px; bottom: 6px; background: rgb(0 0 0 / .55); border-color: rgb(255 255 255 / .25);
+               color: #fff; gap: 4px; backdrop-filter: blur(2px); }
+.signoff-status { margin: 10px 0 0; }
+#approve[hidden] { display: none; }
+.review-bar .waiting { grid-column: 1 / -1; margin: 0; }
+
+/* In a space, controls someone's role can't use are hidden (the server refuses them anyway). */
+body[data-space-role="reviewer"] :is(#generate, #fresh, #options, #reshuffle, #rename, #delete, #delete-deck,
+  #new-deck, #new-perpetual, #new-years, #new-bday, #people-box, #rules-box, #cats-box, #photos-box, #rebalance, #faces,
+  #deck-ai, #new-group, #import, #sources, #copy, .strip .acts, .cd-face, .cd-back, .cd-photos, .cd-ai,
+  [data-add-group], [data-deck-all], [data-group-select], [data-dismiss], [data-dismiss-all],
+  .approve-row a[href$="/ai"]) { display: none !important; }
+body[data-space-role]:not([data-space-role="owner"]) :is(#finalize, #delete, #delete-deck) { display: none !important; }

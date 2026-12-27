@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_colourbar.html" import colourbar %}
+{% from "_review.html" import review_box with context %}
 {% block title %}Review {{ m.name }} {{ year }}{% endblock %}
 {% block main %}
 <section class="review-bar">
@@ -15,6 +16,7 @@
               title="{{ 'Approve every month first' if s.approved_count < 12 else 'Lock in the calendar and unlock export' }}">Finalise calendar</button>
     {% endif %}
   </div>
+  {% if space and space.role == 'owner' %}<p class="muted small waiting" id="waiting" hidden></p>{% endif %}
 </section>
 
 <div class="layout month review" data-month="{{ m.month }}">
@@ -44,7 +46,11 @@
     </p>
 
     <div class="row approve-row">
-      <button class="btn {{ '' if m.approved else 'primary' }}" id="approve" data-approved="{{ 1 if m.approved else 0 }}"
+      {% if space %}
+      <button class="btn primary" id="signoff" data-next="{{ m.month + 1 if m.month < 12 else '' }}">
+        {{ icon("check") }} <span>I'm happy with {{ m.name }}</span></button>
+      {% endif %}
+      <button class="btn {{ '' if m.approved else 'primary' }}" id="approve" {% if space %}hidden{% endif %} data-approved="{{ 1 if m.approved else 0 }}"
               data-next="{{ m.month + 1 if m.month < 12 else '' }}">
         {{ icon("check") }} {% if m.approved %}Approved (undo){% else %}{% if m.month < 12 %}Approve and go to {{ MONTHS[m.month] }}{% else %}Approve December{% endif %}{% endif %}
       </button>
@@ -52,6 +58,10 @@
       {% if s.options.ai_enabled %}<a class="btn" href="/calendar/{{ year }}/ai">{{ icon("sparkle") }} AI</a>{% endif %}
     </div>
 
+    {% if space %}
+    <p class="muted small signoff-status" id="signoff-status">&nbsp;</p>
+    {% if space.role == 'owner' %}<p class="muted small">Your sign-off approves the month. You finalise once every month is approved.</p>{% endif %}
+    {% endif %}
     <ol class="strip" id="strip">
       {% for p in m.photos %}
       <li class="{% if p.pinned %}pinned{% endif %}{% if p.crop %} framed{% endif %}" data-id="{{ p.id }}" data-index="{{ p.index }}" data-crop='{{ p.crop|tojson }}'>
@@ -71,6 +81,7 @@
     <h2 class="bd-title">Birthdays</h2>
     <ul class="bdays">{% for b in m.birthdays %}<li><b>{{ b.date[8:]|int }}</b> <span>{{ b.name }}</span></li>{% endfor %}</ul>
     {% endif %}
+    {{ review_box("cal:%d:%d" % (year, m.month), m.name) }}
   </section>
 </div>
 

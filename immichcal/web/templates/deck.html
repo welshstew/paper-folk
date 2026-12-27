@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_deck_ai.html" import card_panel, deck_panel %}
 {% from "_back_art.html" import back_art %}
+{% from "_review.html" import review_box with context %}
 {% block title %}{{ v.name }}{% endblock %}
 {% macro tile(c) -%}
 <li><button type="button" class="ctile{% if c.pinned %} pinned{% endif %}{% if c.chosen %} chosen{% endif %}" data-cid="{{ c.id }}"
@@ -234,6 +235,7 @@
         <ul class="cands"></ul>
       </div>
       {{ card_panel(v) }}
+      {{ review_box(vote=True, what="this card") }}
     </div>
   </div>
 </dialog>

@@ -27,6 +27,7 @@ from .oidc import PROVIDERS, OIDC, STATE_COOKIE, OIDCError
 from .ai_usage import AIMeter
 from .config import Paths, write_json
 from . import spaces as sp_mod
+from .review import ReviewStore
 from .spaces import SPACE_COOKIE, SpaceStore, _person, _space, personal_path, refusal
 
 log = logging.getLogger("paperfolk.auth")
@@ -150,8 +151,9 @@ class Services:
                 continue
             try:
                 self.for_space(sid, sp).remove_uploads_by(uid)
+                ReviewStore(sp_mod.space_dirs(self.root.paths, sid)[0]).forget_user(uid)
             except Exception:  # noqa: BLE001 - the account goes regardless; log it
-                log.exception("Couldn't remove %s's photos from space %s", uid, sid)
+                log.exception("Couldn't remove %s's photos and comments from space %s", uid, sid)
 
     def ai_limit(self, u):
         if u.get("root"):

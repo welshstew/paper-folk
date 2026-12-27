@@ -1,0 +1,17 @@
+{# Comments (and a vote) in a shared space: the month page and the card dialogs. app.js: reviewBox(). #}
+{% from "_icons.html" import icon %}
+{% macro review_box(target="", what="this", vote=False) -%}
+{% if space %}
+<section class="review-box" data-target="{{ target }}">
+  <h3>{{ icon("comment") }} Comments <span class="muted small count"></span></h3>
+  {% if vote %}<button type="button" class="chip vote-this" hidden>{{ icon("heart") }} <span>Keep this photo</span></button>{% endif %}
+  <ol class="comments" aria-live="polite"></ol>
+  <form class="comment-form">
+    <label class="sr-only" for="c-{{ target|replace(':', '-') or 'card' }}">Comment</label>
+    <textarea id="c-{{ target|replace(':', '-') or 'card' }}" name="text" rows="2" maxlength="1000" required
+              placeholder="What do you think of {{ what }}?"></textarea>
+    <button class="btn small">Post</button>
+  </form>
+</section>
+{% endif %}
+{%- endmacro %}
