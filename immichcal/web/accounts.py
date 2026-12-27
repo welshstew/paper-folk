@@ -39,6 +39,11 @@ ROOT_ONLY = ("/api/ai/providers", "/api/comfyui", "/api/admin/signin")
 ADMIN_ONLY = ("/admin", "/api/admin/")
 
 
+def svc_now():
+    """The signed-in person's Service, for routes defined here."""
+    return _service.get()
+
+
 def current_user():
     """{"id", "name", "email", "role", "root"} of the signed-in person, or None (local mode)."""
     return _user.get()
@@ -67,7 +72,7 @@ class Services:
 
     def rules(self):
         p = self.auth.policy()
-        return {"sources": p["sources_for_users"], "ai": p["ai_for_users"],
+        return {"sources": p["sources_for_users"], "ai": p["ai_for_users"], "own_keys": p["own_ai_keys"],
                 "check_url": lambda url: check_public_url(url, p["allowed_hosts"])}
 
     def dirs(self, uid):
@@ -160,6 +165,12 @@ def write_data_zip(dest, config_dir, output_dir, about):
                     z.write(path, arc, compress_type=zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED)
 
 
+class OwnKeyIn(BaseModel):
+    api_key: str | None = Field(None, max_length=400)
+    model: str | None = Field(None, max_length=80)
+    enabled: bool | None = None
+
+
 class DeleteMeIn(BaseModel):
     email: str = Field(max_length=254)
 
@@ -213,6 +224,7 @@ def safe_next(n):
 class PolicyIn(BaseModel):
     default_quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
     ai_for_users: bool | None = None
+    own_ai_keys: bool | None = None
     ai_monthly_limit: int | None = Field(None, ge=0, le=100000)
     sources_for_users: list[str] | None = Field(None, max_length=10)
     allowed_hosts: list[str] | None = Field(None, max_length=50)
@@ -383,6 +395,19 @@ def install(app, root, make, environ=None):
     def unlink(name: str):
         oidc.unlink(current_user()["id"], name)
         return {"ok": True}
+
+    # -- people's own AI keys -------------------------------------------------- #
+    @app.put("/api/account/ai/{name}")
+    def save_own_key(name: str, body: OwnKeyIn):
+        return svc_now().settings.save_own_ai(name, api_key=body.api_key, model=body.model, enabled=body.enabled)
+
+    @app.delete("/api/account/ai/{name}")
+    def remove_own_key(name: str):
+        return svc_now().settings.save_own_ai(name, remove=True)
+
+    @app.post("/api/account/ai/{name}/test")
+    def test_own_key(name: str):
+        return svc_now().test_own_ai_key(name)
 
     @app.get("/api/account/data")
     def my_data():

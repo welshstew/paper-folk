@@ -78,11 +78,28 @@ class AIMixin:
             raise ValueError("Set the local server's base URL in Settings first.")
         if name == "comfyui":
             p = self.comfy_provider()
+        elif cfg.get("own"):
+            return make(name, cfg)                   # their own key, their own bill: no allowance
         else:
             p = self._metered(make(name, cfg))
         if self.shared is not None:
             self.ai_meter.check(self.ai_limit)       # fail fast, before a job starts
         return p
+
+    def test_own_ai_key(self, name):
+        """Check a person's own key, whatever else is set up."""
+        mine = self.settings.own_ai(name)
+        if not mine.get("api_key"):
+            return {"ok": False, "message": "Paste your API key first."}
+        try:
+            cfg = {"enabled": True, "api_key": mine["api_key"], "model": mine.get("model", ""), "base_url": ""}
+            return {"ok": True, "message": make(name, cfg).test()}
+        except AIError as e:
+            msg = str(e)
+            if e.status in (400, 401, 403, 422) or re.search(r"HTTP 4(00|01|03|22)\b", msg):
+                msg = (f"{CATALOGUE[name]['label'].split(' (')[0]} didn't accept that key. Copy it again from "
+                       "the service (with nothing missing at either end), and check its billing is set up.")
+            return {"ok": False, "message": msg}
 
     def _metered(self, provider):
         """On a public server, an invited person's pictures count towards their allowance."""

@@ -150,7 +150,8 @@ def test_what_people_may_use(public, monkeypatch):
     a.put("/api/admin/policy", json={"allowed_hosts": ["127.0.0.1"], "sources_for_users": ["uploads"]})
     assert b.post("/api/settings", json={"source": "immich"}).status_code == 403
     assert b.get("/api/settings").json()["source"] == "uploads"
-    # The admin's AI set-up is shared, without its key, unless the admin switches it off.
+    # The admin's AI set-up is shared (when switched on), without its key.
+    a.put("/api/admin/policy", json={"ai_for_users": True, "own_ai_keys": False})
     a.put("/api/ai/providers/openai", json={"enabled": True, "api_key": "sk-secret-123456"})
     p = b.get("/api/settings").json()
     ai = b.get("/api/ai/providers")

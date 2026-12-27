@@ -50,7 +50,8 @@ COOKIE = "pf_session"
 SOURCES_FOR_USERS = ("uploads", "immich", "photoprism", "librephotos")   # never "folder": it reads the server's disk
 POLICY_DEFAULTS = {
     "default_quota_mb": 2048,          # photo storage for each new person
-    "ai_for_users": True,              # people may use the AI providers the admin set up
+    "own_ai_keys": True,               # people may add their own cloud AI keys (their own bill)
+    "ai_for_users": False,             # people may also use the AI providers the admin set up
     "ai_monthly_limit": 50,            # AI pictures each person may make a month; 0: no limit
     "sources_for_users": ["uploads", "immich", "photoprism", "librephotos"],
     "allowed_hosts": [],               # private-network hosts people may connect to anyway
@@ -193,7 +194,7 @@ class AuthStore:
                     v = max(0, min(int(v), 100000))
                 elif k in ("session_days", "invite_days"):
                     v = max(1, min(int(v), 365))
-                elif k == "ai_for_users":
+                elif k in ("ai_for_users", "own_ai_keys"):
                     v = bool(v)
                 elif k == "sources_for_users":
                     v = [s for s in v if s in SOURCES_FOR_USERS]

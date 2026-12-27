@@ -2386,6 +2386,34 @@
   /* Public server: sign out and change password, on the Settings page. */
   function account() {
     const out = $("#sign-out"), pw = $("#password");
+    $$("form[data-own]").forEach((f) => {
+      const name = f.dataset.own, out = $(".result", f);
+      const show = (t, ok) => { out.hidden = false; out.textContent = t; out.className = `result ${ok ? "ok" : "error"}`; };
+      f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        busy($("button.primary", f), async () => {
+          const body = { model: f.model.value };
+          if (f.api_key.value.trim()) body.api_key = f.api_key.value.trim();
+          if (f.enabled) body.enabled = f.enabled.checked;
+          await api("PUT", `/api/account/ai/${name}`, body);
+          if (body.api_key) {
+            const { data: r } = await api("POST", `/api/account/ai/${name}/test`);
+            if (!r.ok) { show(`Saved, but the check failed: ${r.message}`, false); return; }
+          }
+          location.reload();
+        });
+      });
+      const t = $("[data-test]", f), r = $("[data-remove]", f);
+      if (t) t.addEventListener("click", () => busy(t, async () => {
+        const { data: res } = await api("POST", `/api/account/ai/${name}/test`);
+        show(res.message, res.ok);
+      }));
+      if (r) r.addEventListener("click", () => busy(r, async () => {
+        if (!confirm("Remove your key from Paper Folk? To stop it working everywhere, delete it at the service too.")) return;
+        await api("DELETE", `/api/account/ai/${name}`);
+        location.reload();
+      }));
+    });
     const del = $("#delete-me");
     if (del) del.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -2452,7 +2480,7 @@
         </li>`).join("")}</ul>`;
       for (const [k, v] of Object.entries(policy)) {
         if (k === "default_quota_mb") pol.default_quota_gb.value = +(v / 1024).toFixed(1);
-        else if (k === "ai_for_users") pol.ai_for_users.checked = v;
+        else if (k === "ai_for_users" || k === "own_ai_keys") pol[k].checked = v;
         else if (k === "sources_for_users") $$('[name="sources_for_users"]', pol).forEach((c) => (c.checked = v.includes(c.value)));
         else if (k === "allowed_hosts") pol.allowed_hosts.value = v.join("\n");
         else if (pol[k]) pol[k].value = v;
@@ -2507,6 +2535,7 @@
         const { data } = await api("PUT", "/api/admin/policy", {
           default_quota_mb: Math.round(+pol.default_quota_gb.value * 1024),
           ai_for_users: pol.ai_for_users.checked,
+          own_ai_keys: pol.own_ai_keys.checked,
           ai_monthly_limit: +pol.ai_monthly_limit.value,
           sources_for_users: $$('[name="sources_for_users"]:checked', pol).map((c) => c.value),
           allowed_hosts: pol.allowed_hosts.value.split(/[\s,]+/).filter(Boolean),
