@@ -48,6 +48,8 @@ PERSONAL = ("/settings", "/api/settings", "/api/ai/providers", "/api/comfyui", "
 # In a space, only the owner may do these.
 OWNER_ONLY = (
     ("POST", re.compile(r"^/api/calendars/\d+/finalize$")),
+    # Approving a month: in a space, that's the owner's sign-off (review.py).
+    ("POST", re.compile(r"^/api/calendars/\d+/months/\d+/approve$")),
     ("DELETE", re.compile(r"^/api/(decks|perpetual|years|bday)/[^/]+$")),
 )
 # Reviewers change nothing, but may make exports to look at.
@@ -461,6 +463,9 @@ def install(app, auth, services, current_user):
         job, started = space.send_to_space(acting_person(), body.ids, names=body.names,
                                            birthdays=body.birthdays, by=me()["id"])
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
+
+    from . import review
+    review.install(app, auth, services, mine, me)
 
     # -- the admin ------------------------------------------------------------- #
     @app.get("/api/admin/spaces")
