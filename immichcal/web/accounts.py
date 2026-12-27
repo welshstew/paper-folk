@@ -28,6 +28,7 @@ from .ai_usage import AIMeter
 from .config import Paths, write_json
 from . import spaces as sp_mod
 from .review import ReviewStore
+from . import activity as act
 from .spaces import SPACE_COOKIE, SpaceStore, _person, _space, personal_path, refusal
 
 log = logging.getLogger("paperfolk.auth")
@@ -125,6 +126,9 @@ class Services:
         env["UPLOAD_QUOTA_MB"] = str(self.space_quota(sp))
         return svc
 
+    def activity(self, sid):
+        return act.ActivityStore(sp_mod.space_dirs(self.root.paths, sid)[0])
+
     def space_used(self, sid):
         root = os.path.join(sp_mod.space_dirs(self.root.paths, sid)[0], "uploads", "photos")
         try:
@@ -152,6 +156,7 @@ class Services:
             try:
                 self.for_space(sid, sp).remove_uploads_by(uid)
                 ReviewStore(sp_mod.space_dirs(self.root.paths, sid)[0]).forget_user(uid)
+                self.activity(sid).forget_user(uid)
             except Exception:  # noqa: BLE001 - the account goes regardless; log it
                 log.exception("Couldn't remove %s's photos and comments from space %s", uid, sid)
 
@@ -364,7 +369,24 @@ def install(app, root, make, environ=None):
                   (_user, _user.set({"id": uid, "name": u["name"], "email": u["email"], "role": u["role"],
                                      "root": is_root}))]
         try:
-            return await call_next(request)
+            if svc is person:
+                return await call_next(request)
+            # In a space: refuse an edit to something someone else changed since the page was drawn,
+            # and note what this request changed, for everyone's "What's new" and live pages.
+            store = services.activity(space["id"])
+            target = act.conflict_target(request.method, path)
+            seen = request.headers.get(act.SEEN_HEADER, "")
+            if target and seen.isdigit():
+                e = store.conflict(uid, target, int(seen))
+                if e:
+                    who = (auth.users().get(e["by"]) or {}).get("name", "Someone")
+                    return JSONResponse({"error": f"{who} {e['text']} {act.ago(e['at'])}. Reload to see it, "
+                                                  "then make your change.", "code": "changed"}, 409)
+            what = act.describe(request.method, path, svc)
+            resp = await call_next(request)
+            if what and resp.status_code < 400:
+                resp.headers["X-PF-Seq"] = str(store.record(uid, *what))
+            return resp
         finally:
             for var, tok in reversed(tokens):
                 var.reset(tok)

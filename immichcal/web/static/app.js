@@ -9,6 +9,9 @@
 
   async function api(method, url, body) {
     const opts = { method, headers: { Accept: "application/json" } };
+    // In a shared space: what this page has seen, so an edit to something someone else has
+    // just changed is refused rather than quietly overwriting it (activity.py).
+    if (method !== "GET" && document.body.dataset.seq) opts.headers["X-PF-Seen"] = document.body.dataset.seq;
     if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -669,6 +672,8 @@
       catch (err) { toast(err.message, "error"); }
     }
     if (voteBtn) voteBtn.addEventListener("click", () => vote(item, !(thread && thread.votes[item] && thread.votes[item].mine)));
+    // Someone else commented or signed off here: show it (live()).
+    document.addEventListener("pf:review", (e) => { if (e.detail.some((t) => covers(t, target))) load(); });
     return {
       load, vote, render,
       get thread() { return thread; },
@@ -680,6 +685,93 @@
       },
     };
   }
+
+  const covers = (a, b) => !!a && !!b && (a === b || a.startsWith(b + ":") || b.startsWith(a + ":"));
+
+  /* What this page shows, as an activity target (activity.py), or null. */
+  function watching() {
+    const p = location.pathname, q = new URLSearchParams(location.search);
+    let m;
+    if ((m = p.match(/^\/calendar\/(\d{4})\/month\/(\d+)$/))) return `cal:${m[1]}:${m[2]}`;
+    if ((m = p.match(/^\/calendar\/(\d{4})(?:\/ai)?$/))) return `cal:${m[1]}`;
+    if (p === "/calendar") return `cal:${q.get("year") || document.body.dataset.year}`;
+    if ((m = p.match(/^\/cards\/([0-9a-f]{12})$/))) return `deck:${m[1]}`;
+    if (p === "/cards") return "decks";
+    if ((m = p.match(/^\/(perpetual|years|bday)\/([0-9a-f]{12})$/))) return `${m[1]}:${m[2]}`;
+    if (p === "/photos") return "photos";
+    if (p === "/people" || p === "/birthdays") return "people";
+    return null;
+  }
+
+  /* In a space: "What's new", and keeping the page up to date while others work on it. */
+  function live() {
+    if (!SPACE || !document.body.dataset.seq) return;
+    const url = `/api/spaces/${SPACE}/activity`;
+    const dlg = $("#whats-new"), badge = $("#whats-new-n"), bar = $("#live-bar");
+    const watch = watching();
+    let since = parseInt(document.body.dataset.seq, 10), stale = null;
+
+    function setBadge(n) {
+      badge.textContent = String(n);
+      badge.hidden = !n;
+    }
+    function row(e) {
+      const li = document.createElement("li");
+      if (e.new) li.className = "new";
+      li.innerHTML = `<a><b></b> <span></span></a> <small class="muted"></small>`;
+      $("a", li).href = e.url;
+      $("b", li).textContent = e.name;
+      $("span", li).textContent = e.text;
+      $("small", li).textContent = e.ago;
+      return li;
+    }
+    $("#whats-new-open").addEventListener("click", async () => {
+      dlg.showModal();
+      const list = $(".events", dlg);
+      try {
+        const { data } = await api("GET", url);
+        list.innerHTML = data.events.length ? "" : `<li class="muted">Nothing yet. Changes, photos and comments show up here.</li>`;
+        data.events.forEach((e) => list.append(row(e)));
+        await api("POST", `${url}/seen`);
+        setBadge(0);
+      } catch (e) { list.innerHTML = `<li class="muted"></li>`; $("li", list).textContent = e.message; }
+    });
+
+    // Is the person in the middle of something? Then don't reload under them.
+    const busyNow = () => !!document.querySelector("dialog[open]")
+      || $$("textarea").some((t) => t.value.trim())
+      || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement && document.activeElement.tagName)
+      || $$(".progress").some((el) => !el.hidden)
+      || !!document.querySelector(".busy");
+    function tryReload() {
+      if (!stale) return;
+      if (!busyNow() && document.visibilityState === "visible") { location.reload(); return; }
+      $("span", bar).textContent = `${stale.name} ${stale.text}.`;
+      bar.hidden = false;
+    }
+    $("[data-reload]", bar).addEventListener("click", () => location.reload());
+
+    let polling = false;
+    async function poll() {
+      if (polling || document.visibilityState !== "visible") return;
+      polling = true;
+      try {
+        const { data } = await api("GET", `${url}?since=${since}`);
+        since = data.seq;
+        setBadge(data.unread);
+        const reviews = data.events.filter((e) => e.kind === "review").map((e) => e.target);
+        if (reviews.length) document.dispatchEvent(new CustomEvent("pf:review", { detail: reviews }));
+        const changed = data.events.filter((e) => e.kind !== "review" && watch
+          && (covers(e.target, watch) || (watch === "decks" && e.target.startsWith("deck"))));
+        if (changed.length) { stale = changed.at(-1); tryReload(); }
+      } catch (e) { /* offline for a moment: try again next time */ }
+      finally { polling = false; }
+    }
+    setInterval(poll, 15000);
+    setInterval(tryReload, 5000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); });
+  }
+  live();
 
   Pages.month = function () {
     const root = $(".layout.month"), M = parseInt(root.dataset.month, 10);

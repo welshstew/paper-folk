@@ -183,6 +183,16 @@ def install(app, auth, services, mine, me):
         users = auth.users()
         return {uid: (users.get(uid) or {}).get("name", "Someone") for uid in sp["members"]}
 
+    def note(sid, sp, target, verb):
+        """For everyone's "What's new": "commented on March 2027"."""
+        from .activity import _name
+        kind, a, *rest = target.split(":")
+        if kind == "cal":
+            what, url = f"{MONTHS[int(rest[0]) - 1]} {a}", f"/calendar/{a}/month/{rest[0]}"
+        else:
+            what, url = f"a card in {_name(services.for_space(sid, sp), 'deck', a)}", f"/cards/{a}"
+        services.activity(sid).record(me()["id"], "review", target, f"{verb} {what}", url)
+
     def cal_parts(target):
         _, y, m = target.split(":")
         return int(y), int(m)
@@ -229,6 +239,7 @@ def install(app, auth, services, mine, me):
         sp, role = mine(sid)
         target = check_target(body.target)
         store(sid).add_comment(target, me()["id"], body.text)
+        note(sid, sp, target, "commented on")
         return thread(sid, sp, role, target)
 
     @app.delete("/api/spaces/{sid}/review/comments/{cid}")
@@ -259,6 +270,8 @@ def install(app, auth, services, mine, me):
         fp = month_fingerprint(space, y, m)
         state = space.approve(y, m, body.on) if role == "owner" else space.review_state(space._generated(y))
         store(sid).sign(target, me()["id"], fp, body.on)
+        if body.on:
+            note(sid, sp, target, "approved" if role == "owner" else "is happy with")
         return {**thread(sid, sp, role, target), "state": state}
 
     @app.get("/api/spaces/{sid}/review/calendar/{year}")

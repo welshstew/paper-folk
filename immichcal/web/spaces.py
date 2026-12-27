@@ -462,10 +462,13 @@ def install(app, auth, services, current_user):
         space = services.for_space(sid, sp)
         job, started = space.send_to_space(acting_person(), body.ids, names=body.names,
                                            birthdays=body.birthdays, by=me()["id"])
+        if started:
+            services.activity(sid).record(me()["id"], "photos", "photos", "added photos from their library", "/photos")
         return JSONResponse(job.to_dict(), status_code=202 if started else 409)
 
-    from . import review
+    from . import activity, review
     review.install(app, auth, services, mine, me)
+    activity.install(app, auth, services, mine, me)
 
     # -- the admin ------------------------------------------------------------- #
     @app.get("/api/admin/spaces")
