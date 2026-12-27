@@ -75,7 +75,11 @@ class UploadsMixin:
 
     def add_upload(self, data, filename=""):
         up = self._uploads()
-        pid, entry, new = up.add_photo(data, filename)
+        by = None
+        if getattr(self, "space_id", None):      # a shared space remembers who added each photo
+            from .accounts import current_user
+            by = (current_user() or {}).get("id")
+        pid, entry, new = up.add_photo(data, filename, added_by=by)
         return {"id": pid, "new": new, "taken": entry.get("taken"), "w": entry["w"], "h": entry["h"],
                 "thumb_url": f"/img/thumb/{pid}", "preview_url": f"/img/preview/{pid}"}
 
@@ -83,6 +87,10 @@ class UploadsMixin:
         _svc().check_id(asset_id, "photo")
         ph = self._uploads().update_photo(asset_id, faces=faces, favourite=favourite, taken=taken)
         return {"id": asset_id, "faces": ph["faces"], "favourite": ph["favourite"], "taken": ph.get("taken")}
+
+    def remove_uploads_by(self, uid):
+        """A shared space: remove the photos someone added (their account was deleted)."""
+        return self._uploads().remove_photos_by(uid)
 
     def delete_upload(self, asset_id):
         _svc().check_id(asset_id, "photo")

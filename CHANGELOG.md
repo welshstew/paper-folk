@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Shared spaces** (public mode): make calendars and cards together with your family or friends. Make a space at **Spaces** (from the new switcher at the top of every page) and add people who sign in here. Everyone in it sees the same calendars, cards and photos, and **My things** stays your own.
+  - Owners manage the people, finalise calendars and delete things. Editors add photos and make changes. Reviewers look and export.
+  - A space has its own photo storage (5 GB by default; the admin sets it on **People and limits**, where every space is listed), and each photo remembers who added it.
+  - AI pictures in a space use the key or allowance of whoever makes them.
+  - Leaving keeps the photos you added; deleting your account removes them and hands your spaces on.
 - **OpenRouter as an AI provider** (Settings → AI image providers → **OpenRouter**, or `OPENROUTER_API_KEY`): one key and one bill for image models from Google (Nano Banana), OpenAI, Black Forest Labs (FLUX), ByteDance (Seedream 5.5), Qwen (Qwen Image 3) and xAI. On a public Paper Folk people can use their own OpenRouter key too, with step-by-step instructions. **Test** shows what's left on the key's credit limit, and running out of credit gives a plain message.
 - **Newer AI models:** Black Forest Labs uses **FLUX 3.1 Image** by default (FLUX 3 Image and the cheaper FLUX 3 Klein are in the list; Kontext still works), and the edit keeps the photo's size and shape. Gemini lists **Nano Banana 3**; OpenAI lists GPT Image 2.5 Flare.
 - **ComfyUI as an AI provider** (Settings → AI image providers → **ComfyUI**): runs the AI jobs on your own ComfyUI server, so photos stay at home and images are free. Paper Folk sends the photo, runs a workflow and fetches the result through ComfyUI's own API; nothing is installed on the server, and photos only go to its temp folder. Also `COMFYUI_URL`.

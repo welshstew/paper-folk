@@ -20,6 +20,19 @@
 {% from "_icons.html" import sprite, icon %}{{ sprite() }}
 <header class="top">
   <a class="brand" href="/"><img src="/static/icon.svg" alt="">Paper Folk</a>
+  {% if public and me %}
+  <details class="space-pick" id="space-pick">
+    <summary aria-label="Choose a space">{{ icon('people') }}<span>{{ space.name if space else 'My things' }}</span></summary>
+    <div class="space-menu">
+      <button type="button" data-space="" {% if not space %}aria-current="true"{% endif %}>My things <small>only you</small></button>
+      {% for sid, sp, role in my_spaces %}
+      <button type="button" data-space="{{ sid }}" {% if space and space.id == sid %}aria-current="true"{% endif %}>{{ sp.name }}
+        <small>{{ sp.members | length }} {{ 'person' if sp.members | length == 1 else 'people' }} · {{ role }}</small></button>
+      {% endfor %}
+      <a href="/spaces">{{ icon('settings') }} Spaces: make one, add people</a>
+    </div>
+  </details>
+  {% endif %}
   <nav>
     {%- for key, href, name in [('home', '/', 'Home'), ('people', '/people?year=' ~ year, 'People'),
                                 ('calendar', '/calendar/' ~ year, 'Calendar'), ('cards', '/cards', 'Cards'),
@@ -38,6 +51,12 @@
   </form>
   {% endif %}
 </header>
+{% if space %}
+<div class="banner space-banner">You're in <b>{{ space.name }}</b> as {{ 'the owner' if space.role == 'owner' else ('an editor' if space.role == 'editor' else 'a reviewer') }}:
+  everyone in it sees the same calendars, cards and photos.{% if space.role == 'reviewer' %} You can look and export, but not change things.{% endif %}
+  {% if active == 'settings' %}Settings are your own.{% endif %}
+  <button type="button" class="btn mini" data-space="">Switch to My things</button></div>
+{% endif %}
 {% if not configured and active != 'settings' %}
 <div class="banner warn">{% if src_kind == 'folder' %}No photo folder yet. <a href="/settings">Choose your photo folder</a>.{% else %}{{ src }} isn't connected yet. <a href="/settings">Add your {{ src }} address and {{ 'app password' if src_kind == 'photoprism' else ('user name and password' if src_kind == 'librephotos' else 'API key') }}</a>.{% endif %}</div>
 {% endif %}

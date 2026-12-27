@@ -22,6 +22,7 @@ from ..cards.impose import MODES
 from ..cards.sizes import CARD_SIZES, PAPERS
 from ..render_double import FORMATS
 from .accounts import current_user, safe_next
+from .spaces import current_space
 from .auth import COOKIE, SOURCES_FOR_USERS
 from .oidc import PROVIDERS
 from .jobs import friendly_error
@@ -74,10 +75,16 @@ def register_pages(app, svc):
 
     def page(request, name, active, year=None, **ctx):
         s = svc.settings.public()
+        space = current_space()
+        nav = {"configured": configured(s), "src": s["source_phrase"], "src_kind": s["source"],
+               "write_back": s["write_birthdays"]}
+        if space:   # a space always keeps its own photos, even on pages that are the person's own
+            nav = {"configured": True, "src": "the space's photos", "src_kind": "uploads", "write_back": False}
+        me = current_user()
         return templates.TemplateResponse(request, name, {
-            "active": active, "year": year or next_year(), "configured": configured(s), "src": s["source_phrase"],
-            "src_kind": s["source"], "write_back": s["write_birthdays"],
-            "me": current_user(), "public": public, "support": support_url(), **ctx})
+            "active": active, "year": year or next_year(), **nav,
+            "me": me, "public": public, "support": support_url(), "space": space,
+            "my_spaces": app.state.services.spaces.of(me["id"]) if me else [], **ctx})
 
     def support_url():
         """Public mode only: the admin's Buy Me a Coffee (or similar) page, or None."""
@@ -120,6 +127,10 @@ def register_pages(app, svc):
                 return signin(request, "expired")
             return signin(request, "invite", token=token, name=u["name"], email=u["email"],
                           reset=bool(u.get("password")), providers=app.state.oidc.ready())
+
+        @app.get("/spaces", response_class=HTMLResponse, include_in_schema=False)
+        def spaces_page(request: Request):
+            return page(request, "spaces.html", "settings")
 
         @app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
         def admin_page(request: Request):

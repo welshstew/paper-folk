@@ -259,8 +259,8 @@ class Uploads(Source):
         return out
 
     # -- adding and changing photos --------------------------------------- #
-    def add_photo(self, data, filename=""):
-        """Store an uploaded photo. Returns (id, entry, is_new)."""
+    def add_photo(self, data, filename="", added_by=None):
+        """Store an uploaded photo. Returns (id, entry, is_new). added_by: who, in a shared space."""
         if not data:
             raise ValueError("That file is empty")
         if len(data) > MAX_FILE:
@@ -300,6 +300,8 @@ class Uploads(Source):
             entry = {"ext": KINDS[fmt], "name": os.path.basename(filename or "")[:120], "w": w, "h": h,
                      "taken": taken, "favourite": False, "bytes": len(data), "faces": [],
                      "added": dt.datetime.now().isoformat(timespec="seconds")}
+            if added_by:
+                entry["added_by"] = added_by
             path = self._file(pid, entry)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
@@ -347,6 +349,17 @@ class Uploads(Source):
                     d["people"][who]["rev"] = d["people"][who].get("rev", 0) + 1
             self._save(d)
             return ph
+
+    def remove_photos_by(self, uid):
+        """Remove every photo someone added (their account was deleted). Returns how many."""
+        with self.lock:
+            ids = [pid for pid, ph in self._load()["photos"].items() if ph.get("added_by") == uid]
+        for pid in ids:
+            try:
+                self.remove_photo(pid)
+            except KeyError:
+                pass
+        return len(ids)
 
     def remove_photo(self, asset_id):
         with self.lock:

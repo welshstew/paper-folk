@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import threading
 import time
@@ -78,7 +79,8 @@ class JobManager:
             job = Job(kind, year)
             self.jobs[job.id] = job
             self._trim()
-        self.pool.submit(self._run, job, fn)
+        # The job runs with the request's context: in a shared space, AI is billed to whoever started it.
+        self.pool.submit(contextvars.copy_context().run, self._run, job, fn)
         return job, True
 
     def _run(self, job, fn):

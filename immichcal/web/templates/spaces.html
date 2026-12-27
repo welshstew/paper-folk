@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Spaces{% endblock %}
+{% block main %}
+<p class="crumbs"><a href="/settings">Settings</a></p>
+<h1>Spaces</h1>
+<p class="muted narrow">A space is for making calendars and cards together, with your family or friends. Everyone in it
+  sees the same calendars, cards and photos, and adds their own photos. Choose a space at the top of any page; <b>My
+  things</b> stays only yours.</p>
+<ul class="muted narrow small">
+  <li><b>Owner:</b> adds and removes people, finalises calendars, and deletes things.</li>
+  <li><b>Editor:</b> adds photos and changes calendars and cards.</li>
+  <li><b>Reviewer:</b> looks and exports, but changes nothing.</li>
+</ul>
+<p class="muted narrow small">AI pictures in a space go on the bill of whoever makes them: their own key, or their
+  allowance. If someone leaves, the photos they added stay; if they delete their account, their photos go too.</p>
+
+<div id="spaces" aria-live="polite"><p class="muted">Loading…</p></div>
+
+<section class="card narrow">
+  <h2>Make a space</h2>
+  <form id="new-space" class="row" autocomplete="off">
+    <label>Name <input name="name" required maxlength="60" placeholder="e.g. Winchester family"></label>
+    <button class="btn primary">{{ icon("check") }} Make it</button>
+  </form>
+  <p class="muted small">You'll be its owner. Then add people who already sign in here; the admin invites anyone new.</p>
+</section>
+{% endblock %}
+{% block script %}<script>Pages.spaces();</script>{% endblock %}
