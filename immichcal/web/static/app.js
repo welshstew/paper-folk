@@ -2626,19 +2626,23 @@
           <span><b>${esc(p.name)}</b><small>${p.birthday ? esc(nice(p.birthday)) : "No birthday"} · ${p.photos} photo${p.photos === 1 ? "" : "s"}${p.hidden ? " · hidden" : ""}</small></span>
         </button></li>`).join("") || `<li class="muted">Nobody yet: add the first person below.</li>`;
       const unnamed = V.photos.filter((ph) => ph.unnamed).length;
+      const mine = V.photos.filter((ph) => ph.mine).length;
       const chips = [["all", `All ${V.photos.length}`], ["unnamed", `Need names ${unnamed}`],
+        ...(V.space && mine ? [["mine", `Added by me ${mine}`]] : []),
         ...V.people.filter((p) => p.photos).map((p) => [p.id, p.name])];
       if (!chips.some(([k]) => k === filter)) filter = "all";
       $("#filters").innerHTML = chips.map(([k, label]) =>
         `<button type="button" class="chip${k === filter ? " on" : ""}" data-filter="${esc(k)}">${esc(label)}</button>`).join("");
       const people = byId();
-      const shown = V.photos.filter((ph) => filter === "all" || (filter === "unnamed" ? ph.unnamed : ph.faces.some((f) => f.person === filter)));
+      const shown = V.photos.filter((ph) => filter === "all" || (filter === "unnamed" ? ph.unnamed
+        : filter === "mine" ? ph.mine : ph.faces.some((f) => f.person === filter)));
       $("#grid").innerHTML = shown.map((ph) => {
         const names = [...new Set(ph.faces.map((f) => f.person).filter(Boolean))].map((k) => people[k]?.name).filter(Boolean);
         const tag = ph.unnamed ? `<span class="up-badge warn">${ph.faces.length ? "Name everyone" : "Tap to name"}</span>` : "";
         return `<li><button type="button" class="up-photo" data-photo="${ph.id}" aria-label="Photo: ${esc(names.join(", ") || "nobody named yet")}">
           <img src="${esc(ph.thumb_url)}" alt="" loading="lazy">${tag}${ph.favourite ? `<span class="up-fav" aria-hidden="true">★</span>` : ""}
-          <span class="up-names">${esc(names.join(", "))}</span></button></li>`;
+          <span class="up-names">${esc(names.join(", "))}</span>${V.space && ph.added_by_name
+            ? `<span class="up-by">${ph.mine ? "Added by you" : `Added by ${esc(ph.added_by_name)}`}</span>` : ""}</button></li>`;
       }).join("");
       $("#empty").hidden = V.photos.length > 0;
     }
@@ -2649,7 +2653,7 @@
     });
 
     // -- people
-    $("#add-person").addEventListener("submit", (e) => {
+    $("#add-person")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = e.currentTarget;
       busy($("button", f), async () => {
@@ -2724,11 +2728,14 @@
       filter = added ? "unnamed" : filter;
       await refresh();
     }
-    $("#files").addEventListener("change", (e) => { upload(e.target.files); e.target.value = ""; });
     const card = $("#upload-card");
-    card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("drop"); });
-    card.addEventListener("dragleave", () => card.classList.remove("drop"));
-    card.addEventListener("drop", (e) => { e.preventDefault(); card.classList.remove("drop"); upload(e.dataTransfer.files); });
+    if (card) {
+      $("#files").addEventListener("change", (e) => { upload(e.target.files); e.target.value = ""; });
+      card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("drop"); });
+      card.addEventListener("dragleave", () => card.classList.remove("drop"));
+      card.addEventListener("drop", (e) => { e.preventDefault(); card.classList.remove("drop"); upload(e.dataTransfer.files); });
+    }
+    if ($("#send")) sendFromMine(esc, refresh);
 
     // -- naming faces: circles over the photo, kept as boxes from 0 to 1 of the upright photo
     const tg = $("#tagger"), stage = $("#stage"), img = $("img", stage), panel = $("#panel"), size = $("#size");
@@ -2775,6 +2782,8 @@
       sel = faces.findIndex((f) => !f.person);
       $("#favourite").checked = photo.favourite;
       $("#taken").value = (photo.taken || "").slice(0, 10);
+      $("#save-tags").hidden = V.can_edit === false;
+      $("#delete-photo").hidden = photo.can_delete === false;
       img.onload = draw;
       img.src = photo.preview_url;
       tg.showModal();
@@ -3008,6 +3017,78 @@
     });
     load().catch((err) => (box.innerHTML = `<p class="banner error">${esc(err.message)}</p>`));
   };
+
+  /* A space's Photos page: copy photos from your own library into the space. */
+  function sendFromMine(esc, refresh) {
+    const dlg = $("#send"), grid = $("#send-grid"), more = $("#send-more"), go = $("#send-go");
+    const who = $("#send-person"), album = $("#send-album"), fav = $("#send-fav");
+    const chosen = new Set();
+    let next = null, loaded = false;
+    const SID = document.body.dataset.spaceId;
+    const count = () => {
+      $("span", go).textContent = chosen.size;
+      go.disabled = !chosen.size;
+    };
+    async function page(fresh) {
+      const q = new URLSearchParams();
+      if (who.value) q.set("person", who.value);
+      if (album.value) q.set("album", album.value);
+      if (fav.checked) q.set("favourites", "true");
+      if (!fresh && next) q.set("before", next);
+      if (fresh) grid.innerHTML = '<li class="muted">Loading…</li>';
+      const { data } = await api("GET", `/api/spaces/mine/photos?${q}`);
+      if (data.people && !loaded) {
+        loaded = true;
+        who.insertAdjacentHTML("beforeend", data.people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(""));
+        if (data.albums.length) {
+          album.insertAdjacentHTML("beforeend", data.albums.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(""));
+          $("#send-album-l").hidden = false;
+        }
+        $("#send-from").firstChild.textContent = `Your own photos, from ${data.source}. `;
+      }
+      const html = data.photos.map((p) => `<li><button type="button" class="send-photo${chosen.has(p.id) ? " on" : ""}" data-id="${esc(p.id)}"
+          aria-pressed="${chosen.has(p.id)}" aria-label="Photo${p.taken ? " from " + esc(p.taken.slice(0, 10)) : ""}">
+          <img src="${esc(p.thumb_url)}" alt="" loading="lazy"><span class="tick" aria-hidden="true">✓</span></button></li>`).join("");
+      if (fresh) grid.innerHTML = html || '<li class="muted">No photos here.</li>';
+      else grid.insertAdjacentHTML("beforeend", html);
+      next = data.next;
+      more.hidden = !data.more;
+    }
+    const reload = () => page(true).catch((e) => (grid.innerHTML = `<li class="banner error">${esc(e.message)}</li>`));
+    $("#send-open").addEventListener("click", () => {
+      dlg.showModal();
+      if (!loaded) reload();
+    });
+    [who, album, fav].forEach((el) => el.addEventListener("change", reload));
+    more.addEventListener("click", () => busy(more, () => page(false)));
+    grid.addEventListener("click", (e) => {
+      const b = e.target.closest(".send-photo");
+      if (!b) return;
+      const id = b.dataset.id, on = !chosen.has(id);
+      if (on && chosen.size >= 200) return toast("At most 200 at a time.", "error");
+      on ? chosen.add(id) : chosen.delete(id);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on);
+      count();
+    });
+    go.addEventListener("click", () => busy(go, async () => {
+      const box = $("#send-progress");
+      const { data: job } = await api("POST", `/api/spaces/${SID}/photos`, {
+        ids: [...chosen], names: $("#send-names").checked, birthdays: $("#send-bdays").checked });
+      const done = await follow(job, box);
+      const r = done.result || {};
+      const parts = [`${r.added} photo${r.added === 1 ? "" : "s"} added`];
+      if (r.same) parts.push(`${r.same} already here`);
+      if (r.people) parts.push(`${r.people} ${r.people === 1 ? "person" : "people"} named`);
+      $(".msg", box).textContent = parts.join(", ") + (r.failed && r.failed.length ? `. Not added: ${r.failed.join("; ")}` : ".");
+      box.classList.toggle("error", !!(r.failed && r.failed.length) && !r.added);
+      chosen.clear();
+      count();
+      $$(".send-photo.on", grid).forEach((b) => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); });
+      toast(parts[0] + ".");
+      await refresh();
+    }));
+  }
 
   /* People and limits: the spaces everyone has made, and their storage. */
   async function adminSpaces(esc, gb, used) {

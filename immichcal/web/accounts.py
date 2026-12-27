@@ -116,6 +116,7 @@ class Services:
                 fresh = not os.path.exists(os.path.join(config, "settings.json"))
                 env = {}
                 svc = self.make(Paths(config, output), env, self.root, self.space_rules, space_id=sid)
+                svc.member_names = lambda: {k: u["name"] for k, u in self.auth.users().items()}
                 if fresh:
                     write_json(svc.paths.settings, {"source": "uploads"}, mode=0o600)
                 got = self.by_space[sid] = (svc, env)

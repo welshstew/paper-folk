@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="/static/app.css?v={{ version }}">
 </head>
 {%- set accent_month = accent_month | default(this_month()) %}
-<body data-year="{{ year }}" style="--m: {{ ACCENTS[accent_month - 1] }}">
+<body data-year="{{ year }}" {% if space %}data-space-id="{{ space.id }}"{% endif %} style="--m: {{ ACCENTS[accent_month - 1] }}">
 {% from "_icons.html" import sprite, icon %}{{ sprite() }}
 <header class="top">
   <a class="brand" href="/"><img src="/static/icon.svg" alt="">Paper Folk</a>
