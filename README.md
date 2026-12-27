@@ -274,7 +274,7 @@ The image has a `HEALTHCHECK` on `/healthz`, runs as a non-root user, and is bui
 
 ## Running it for other people (public mode)
 
-By default Paper Folk is for one household on a home server: no sign-in, and whoever opens it can change everything. To run it on a VPS or anywhere on the internet, set `PAPER_FOLK_MODE=public`:
+By default Paper Folk is for one household on a home server: no sign-in, and whoever opens it can change everything. To run it on a VPS or anywhere on the internet, set `PAPER_FOLK_MODE=public` (on a VPS, [`deploy/vps`](deploy/vps/README.md) sets up all of this, with HTTPS and encrypted nightly backups):
 
 1. Put it behind HTTPS, with a reverse proxy such as Caddy, Traefik or Nginx Proxy Manager. Set `FORWARDED_ALLOW_IPS` to the proxy's address (or `*` if only the proxy can reach the container), so Paper Folk sees that the connection is HTTPS and marks its sign-in cookie secure.
 2. Start it, and look in the log for **Open /setup?token=… to create the admin account**. Open that link and create your account. The link works once.

@@ -1,0 +1,21 @@
+# Caddy gets and renews the HTTPS certificate for each site by itself.
+# DOMAIN comes from .env (see compose.yml).
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy paper-folk:8080
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# Another project on the same server: point its subdomain at the VPS (an A record),
+# add its service to compose.yml, then a block like this, and run
+#   docker compose up -d && docker compose restart caddy
+#
+# thing2.example.com {
+# 	reverse_proxy thing2:3000
+# }
