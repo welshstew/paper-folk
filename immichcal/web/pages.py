@@ -81,10 +81,16 @@ def register_pages(app, svc):
         if space:   # a space always keeps its own photos, even on pages that are the person's own
             nav = {"configured": True, "src": "the space's photos", "src_kind": "uploads", "write_back": False}
         me = current_user()
+        services = getattr(app.state, "services", None)   # public mode only
+        mine = services.spaces.of(me["id"]) if me and services else []
+        unread = {sid: services.activity(sid).unread(me["id"]) for sid, _sp, _r in mine} if mine else {}
+        live = {"seq": services.activity(space["id"]).seq(), "unread": unread.get(space["id"], 0)} if space else None
         return templates.TemplateResponse(request, name, {
+            "live": live, "unread": unread,
+            "elsewhere": sum(n for k, n in unread.items() if not space or k != space["id"]),
             "active": active, "year": year or next_year(), **nav,
             "me": me, "public": public, "support": support_url(), "space": space,
-            "my_spaces": app.state.services.spaces.of(me["id"]) if me else [], **ctx})
+            "my_spaces": mine, **ctx})
 
     def support_url():
         """Public mode only: the admin's Buy Me a Coffee (or similar) page, or None."""

@@ -860,3 +860,21 @@ body[data-space-role="reviewer"] :is(#generate, #fresh, #options, #reshuffle, #r
   [data-add-group], [data-deck-all], [data-group-select], [data-dismiss], [data-dismiss-all],
   .approve-row a[href$="/ai"]) { display: none !important; }
 body[data-space-role]:not([data-space-role="owner"]) :is(#finalize, #delete, #delete-deck) { display: none !important; }
+
+/* ---- Live spaces: What's new, badges, "someone changed this" (activity.py) ---- */
+.new-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pin); margin-left: 6px; }
+.space-menu .new { color: var(--pin); font-weight: 700; }
+.space-banner .space-acts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.badge-n { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-left: 4px; border-radius: 999px;
+           background: var(--pin); color: #1d1d1f; font-size: .78em; line-height: 1.4em; text-align: center; }
+.badge-n[hidden] { display: none; }
+.whats-new { width: min(520px, calc(100vw - 24px)); }
+.whats-new .events { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 65vh; overflow-y: auto; }
+.whats-new .events li { padding: 9px 10px; border-radius: 8px; display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+.whats-new .events li.new { background: var(--pin-bg); }
+.whats-new .events a { color: var(--ink); text-decoration: none; }
+.whats-new .events a:hover span { text-decoration: underline; }
+.whats-new .events small { white-space: nowrap; }
+.live-bar { position: sticky; top: 0; z-index: 30; display: flex; gap: 10px; align-items: center; justify-content: center;
+            padding: 8px 14px; background: var(--warn-bg); border-bottom: 1px solid var(--warn-line); }
+.live-bar[hidden] { display: none; }

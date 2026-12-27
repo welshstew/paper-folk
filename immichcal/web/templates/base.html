@@ -16,18 +16,18 @@
   <link rel="stylesheet" href="/static/app.css?v={{ version }}">
 </head>
 {%- set accent_month = accent_month | default(this_month()) %}
-<body data-year="{{ year }}" {% if space %}data-space-id="{{ space.id }}" data-space-role="{{ space.role }}"{% endif %} style="--m: {{ ACCENTS[accent_month - 1] }}">
+<body data-year="{{ year }}" {% if space %}data-space-id="{{ space.id }}" data-space-role="{{ space.role }}" data-seq="{{ live.seq }}"{% endif %} style="--m: {{ ACCENTS[accent_month - 1] }}">
 {% from "_icons.html" import sprite, icon %}{{ sprite() }}
 <header class="top">
   <a class="brand" href="/"><img src="/static/icon.svg" alt="">Paper Folk</a>
   {% if public and me %}
   <details class="space-pick" id="space-pick">
-    <summary aria-label="Choose a space">{{ icon('people') }}<span>{{ space.name if space else 'My things' }}</span></summary>
+    <summary aria-label="Choose a space{% if elsewhere %} (new in your other spaces){% endif %}">{{ icon('people') }}<span>{{ space.name if space else 'My things' }}</span>{% if elsewhere %}<i class="new-dot" title="New in your other spaces"></i>{% endif %}</summary>
     <div class="space-menu">
       <button type="button" data-space="" {% if not space %}aria-current="true"{% endif %}>My things <small>only you</small></button>
       {% for sid, sp, role in my_spaces %}
       <button type="button" data-space="{{ sid }}" {% if space and space.id == sid %}aria-current="true"{% endif %}>{{ sp.name }}
-        <small>{{ sp.members | length }} {{ 'person' if sp.members | length == 1 else 'people' }} · {{ role }}</small></button>
+        <small>{{ sp.members | length }} {{ 'person' if sp.members | length == 1 else 'people' }} · {{ role }}{% if unread.get(sid) %} · <b class="new">{{ unread[sid] }} new</b>{% endif %}</small></button>
       {% endfor %}
       <a href="/spaces">{{ icon('settings') }} Spaces: make one, add people</a>
     </div>
@@ -55,7 +55,14 @@
 <div class="banner space-banner">You're in <b>{{ space.name }}</b> as {{ 'the owner' if space.role == 'owner' else ('an editor' if space.role == 'editor' else 'a reviewer') }}:
   everyone in it sees the same calendars, cards and photos.{% if space.role == 'reviewer' %} You can look and export, but not change things.{% endif %}
   {% if active == 'settings' %}Settings are your own.{% endif %}
-  <button type="button" class="btn mini" data-space="">Switch to My things</button></div>
+  <span class="space-acts">
+    <button type="button" class="btn mini" id="whats-new-open" aria-haspopup="dialog">What's new{% if live.unread %} <b class="badge-n" id="whats-new-n">{{ live.unread }}</b>{% else %} <b class="badge-n" id="whats-new-n" hidden></b>{% endif %}</button>
+    <button type="button" class="btn mini" data-space="">Switch to My things</button></span></div>
+<div class="live-bar" id="live-bar" role="status" hidden><span></span> <button type="button" class="btn mini primary" data-reload>Reload</button></div>
+<dialog id="whats-new" class="whats-new" aria-labelledby="whats-new-h">
+  <form method="dialog" class="picker-head"><h2 id="whats-new-h">What's new in {{ space.name }}</h2><button class="btn small" value="cancel">Close</button></form>
+  <ol class="events"><li class="muted">Loading…</li></ol>
+</dialog>
 {% endif %}
 {% if not configured and active != 'settings' %}
 <div class="banner warn">{% if src_kind == 'folder' %}No photo folder yet. <a href="/settings">Choose your photo folder</a>.{% else %}{{ src }} isn't connected yet. <a href="/settings">Add your {{ src }} address and {{ 'app password' if src_kind == 'photoprism' else ('user name and password' if src_kind == 'librephotos' else 'API key') }}</a>.{% endif %}</div>
