@@ -6,7 +6,7 @@ This runs Paper Folk for family and friends on a small rented server, such as a 
 - **Paper Folk** in public mode: people sign in, and each person has their own calendars, cards and photos.
 - **A nightly backup:** restic encrypts everything before uploading it to Backblaze B2 or Cloudflare R2.
 
-Public mode arrives in the release after 1.6.1. Until that's out, `latest` doesn't have it: build the image from `main`, or wait for the release.
+Public mode needs Paper Folk 1.7.0 or later.
 
 Other projects can share the server. Each gets its own subdomain; see [More projects on the same server](#more-projects-on-the-same-server).
 
