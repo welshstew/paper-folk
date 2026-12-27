@@ -16,26 +16,37 @@
   <p class="muted">Add everyone who might be on a calendar or card. Their picture comes from the photos where you
     name their face.</p>
   <ul class="up-people" id="people"></ul>
+  {% if v.can_edit %}
   <form id="add-person" class="up-add" autocomplete="off">
     <label>Name <input name="name" required maxlength="80" placeholder="e.g. Grandma Rose"></label>
     <label>Birthday <small>Optional. No year? Leave it out on the Birthdays page.</small>
       <input name="birthday" type="date" max="{{ today }}"></label>
     <button class="btn primary">{{ icon("check") }} Add person</button>
   </form>
+  {% endif %}
 </section>
 
+{% if v.can_edit %}
 <section class="card" id="upload-card">
   <h2>Add photos</h2>
-  <p class="muted">Choose photos from your phone or computer, or drop them here. Photos of one person on their own
-    and group photos both work. Then tap each photo to say who's in it.</p>
+  <p class="muted">{% if v.space %}Add photos for everyone in {{ space.name }}: from your phone or computer, or from
+    your own photos in Paper Folk (Immich, uploads and the rest), with the names you've already given.
+    {% else %}Choose photos from your phone or computer, or drop them here. Photos of one person on their own
+    and group photos both work. Then tap each photo to say who's in it.{% endif %}</p>
+  <div class="row">
   <label class="btn primary up-pick">{{ icon("photos") }} Choose photos
     <input type="file" id="files" accept="image/jpeg,image/png,image/webp,image/tiff,image/*" multiple hidden></label>
+  {% if v.space %}<button type="button" class="btn" id="send-open">{{ icon("people") }} Add from my photos</button>{% endif %}
+  </div>
   <div class="progress" id="up-progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
 </section>
+{% else %}
+<p class="muted narrow">You're a reviewer in {{ space.name }}: you can look at the photos, but not add or change them.</p>
+{% endif %}
 
 <section id="library">
   <div class="head-row">
-    <h2 class="section-title">Your photos</h2>
+    <h2 class="section-title">{% if v.space %}Photos in {{ space.name }}{% else %}Your photos{% endif %}</h2>
     <div class="row" id="filters" role="group" aria-label="Show"></div>
   </div>
   <ul class="up-grid" id="grid"></ul>
@@ -71,6 +82,30 @@
     <button type="button" class="btn primary" id="save-tags">{{ icon("check") }} Save</button>
   </div>
 </dialog>
+
+{% if v.space and v.can_edit %}
+<dialog id="send" class="send-dialog" aria-labelledby="send-title">
+  <div class="picker-head">
+    <h2 id="send-title">Add from my photos</h2>
+    <button type="button" class="btn small" data-close>Cancel</button>
+  </div>
+  <p class="muted small" id="send-from">Your own photos. Tap the ones to add to {{ space.name }}: they're copied,
+    and everyone in it will see them.</p>
+  <div class="row send-filters">
+    <label>Who <select id="send-person"><option value="">Everyone</option></select></label>
+    <label id="send-album-l" hidden>Album <select id="send-album"><option value="">Any album</option></select></label>
+    <label class="check" id="send-fav-l"><input type="checkbox" id="send-fav"> Favourites only</label>
+  </div>
+  <ul class="send-grid" id="send-grid" aria-live="polite"></ul>
+  <p class="row"><button type="button" class="btn small" id="send-more" hidden>Show more</button></p>
+  <div class="send-foot">
+    <label class="check"><input type="checkbox" id="send-names" checked> Bring the names of the people in them</label>
+    <label class="check"><input type="checkbox" id="send-bdays" checked> And their birthdays, where the space has none</label>
+    <div class="row"><button type="button" class="btn primary" id="send-go" disabled>{{ icon("check") }} Add <span>0</span> photos</button></div>
+    <div class="progress" id="send-progress" hidden><div class="bar"><span></span></div><p class="msg"></p></div>
+  </div>
+</dialog>
+{% endif %}
 
 <dialog id="person" aria-labelledby="person-title">
   <form id="person-form" autocomplete="off">

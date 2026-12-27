@@ -221,3 +221,110 @@ def test_local_mode_has_no_spaces(tmp_path):
     c = TestClient(create_app(Service(Paths(str(tmp_path / "c"), str(tmp_path / "o")), environ={}, timeout=5)))
     assert 'id="space-pick"' not in c.get("/settings").text
     assert c.get("/api/spaces").status_code == 404 and c.get("/spaces").status_code == 404
+
+
+# --------------------------------------------------------------------------- stage 2: sending photos
+from mock_immich import MockImmich  # noqa: E402
+
+IMMICH_KEY = "secret-key-ABCD1234"
+
+
+def wait(client, job):
+    import time
+    for _ in range(200):
+        j = client.get(f"/api/jobs/{job['id']}").json()
+        if j["status"] in ("done", "error"):
+            return j
+        time.sleep(0.05)
+    raise AssertionError("job didn't finish")
+
+
+@pytest.fixture
+def immich():
+    with MockImmich(key=IMMICH_KEY) as m:
+        yield m
+
+
+def connect_immich(group, immich):
+    """Ben's own photos are in Immich (the admin allows it, and the local address)."""
+    a, b = group["a"], group["b"]
+    a.put("/api/admin/policy", json={"sources_for_users": ["uploads", "immich"], "allowed_hosts": ["127.0.0.1"]})
+    use(b, None)
+    r = b.post("/api/settings", json={"source": "immich", "immich_url": immich.url, "api_key": IMMICH_KEY})
+    assert r.status_code == 200, r.text
+    use(b, group["sid"])
+
+
+def test_sending_photos_from_your_own_immich(group, immich):
+    b, c, sid = group["b"], group["c"], group["sid"]
+    connect_immich(group, immich)
+    # Browsing is Ben's own library, even with the space chosen.
+    r = b.get("/api/spaces/mine/photos?limit=5")
+    assert r.status_code == 200, r.text
+    mine = r.json()
+    assert mine["source"] == "Immich" and len(mine["photos"]) == 5 and mine["more"]
+    alice = next(p for p in mine["people"] if p["name"] == "Alice Smith")
+    only_alice = b.get(f"/api/spaces/mine/photos?person={alice['id']}&limit=3").json()["photos"]
+    assert b.get(only_alice[0]["thumb_url"]).headers["content-type"].startswith("image/")
+    more = b.get(f"/api/spaces/mine/photos?limit=5&before={mine['next']}").json()
+    assert not {p["id"] for p in more["photos"]} & {p["id"] for p in mine["photos"]}
+    # Send three of Alice: they're copied, with her name on her face and her birthday.
+    r = b.post(f"/api/spaces/{sid}/photos", json={"ids": [p["id"] for p in only_alice]})
+    assert r.status_code == 202, r.text
+    j = wait(b, r.json())
+    assert j["status"] == "done" and j["result"]["added"] == 3 and j["result"]["people"] == 1, j
+    v = b.get("/api/uploads").json()
+    assert [p["name"] for p in v["people"]] == ["Alice Smith"] and v["people"][0]["photos"] == 3
+    assert v["people"][0]["birthday"] == next(p for p in immich.world.people if p["name"] == "Alice Smith")["birthDate"]
+    assert all(ph["added_by_name"] == "Ben Brown" and ph["mine"] and not ph["unnamed"] for ph in v["photos"])
+    # Sending them again adds nothing; without names, faces stay unnamed.
+    j = wait(b, b.post(f"/api/spaces/{sid}/photos", json={"ids": [only_alice[0]["id"]]}).json())
+    assert j["result"]["added"] == 0 and j["result"]["same"] == 1
+    other = [p["id"] for p in mine["photos"] if p["id"] not in {x["id"] for x in only_alice}][:1]
+    j = wait(b, b.post(f"/api/spaces/{sid}/photos", json={"ids": other, "names": False}).json())
+    assert j["result"]["added"] == 1 and j["result"]["people"] == 0
+    # Cara, a reviewer, sees them but can't send; someone outside can't either.
+    b.post(f"/api/spaces/{sid}/members", json={"email": "cara@example.com", "role": "reviewer"})
+    use(c, sid)
+    v = c.get("/api/uploads").json()
+    assert len(v["photos"]) == 4 and not v["can_edit"] and not any(ph["mine"] for ph in v["photos"])
+    assert c.post(f"/api/spaces/{sid}/photos", json={"ids": other}).status_code == 403
+    page = c.get("/photos").text
+    assert "Add from my photos" not in page and "You're a reviewer" in page
+    assert group["a"].post(f"/api/spaces/{sid}/photos", json={"ids": other}).status_code == 404
+
+
+def test_sending_needs_your_own_photos_connected(group):
+    b, sid = group["b"], group["sid"]
+    # Ben's own source is uploads, with nothing in it yet: nothing to choose.
+    assert b.get("/api/spaces/mine/photos").json()["photos"] == []
+    assert b.post(f"/api/spaces/{sid}/photos", json={"ids": []}).status_code == 400
+    assert b.post(f"/api/spaces/{sid}/photos", json={"ids": ["../etc"]}).status_code == 404
+
+
+def test_sending_from_your_own_uploads_and_who_may_delete(group):
+    b, c, sid, cid = group["b"], group["c"], group["sid"], group["cid"]
+    b.post(f"/api/spaces/{sid}/members", json={"email": "cara@example.com", "role": "editor"})
+    # Cara's own uploads: a photo with Dan named in it.
+    use(c, None)
+    pid = c.post("/api/uploads/people", json={"name": "Dan Dee", "birthday": "1990-05-04"}).json()["id"]
+    ph = post_photo(c, jpeg(11)).json()["id"]
+    c.put(f"/api/uploads/photos/{ph}", json={"faces": [{"box": [0.2, 0.2, 0.4, 0.5], "person": pid}]})
+    use(c, sid)
+    j = wait(c, c.post(f"/api/spaces/{sid}/photos", json={"ids": [ph]}).json())
+    assert j["result"] == {"added": 1, "same": 0, "failed": [], "people": 1}
+    use(b, sid)
+    assert post_photo(b, jpeg(12)).status_code in (200, 201)
+    v = c.get("/api/uploads").json()
+    by = {p["added_by_name"]: p for p in v["photos"]}
+    assert set(by) == {"Ben Brown", "Cara Cole"} and v["people"][0]["birthday"] == "1990-05-04"
+    assert by["Cara Cole"]["can_delete"] and not by["Ben Brown"]["can_delete"]
+    # An editor deletes only her own; the owner deletes any.
+    r = c.delete(f"/api/uploads/photos/{by['Ben Brown']['id']}")
+    assert r.status_code == 403 and "photos you added" in r.json()["error"]
+    assert c.delete(f"/api/uploads/photos/{by['Cara Cole']['id']}").status_code == 200
+    post_photo(c, jpeg(13))
+    mine = next(p for p in c.get("/api/uploads").json()["photos"] if p["mine"])
+    assert b.delete(f"/api/uploads/photos/{mine['id']}").status_code == 200
+    page = c.get("/photos").text
+    assert "Add from my photos" in page and 'data-space-id="' in page

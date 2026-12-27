@@ -116,6 +116,10 @@ class SpaceService(Service):
     def comfy_provider(self):
         return self._acting().comfy_provider()
 
+    def member_names(self):
+        """{user id: name}, for "added by" (set by accounts.Services)."""
+        return {}
+
 
 class SpaceStore:
     """/config/auth/spaces.json: {"spaces": {id: {"name", "created", "quota_mb", "members":
@@ -286,6 +290,12 @@ class QuotaIn(BaseModel):
     quota_mb: int | None = Field(None, ge=-1, le=1024 * 1024)
 
 
+class SendIn(BaseModel):
+    ids: list[str] = Field(max_length=200)
+    names: bool = True
+    birthdays: bool = True
+
+
 def install(app, auth, services, current_user):
     """The /spaces page's API, and the admin's view of spaces. Called from accounts.install."""
     store = services.spaces
@@ -395,6 +405,62 @@ def install(app, auth, services, current_user):
         store.delete(sid)
         services.forget_space(sid, delete_data=True)
         return switch_cookie(JSONResponse({"ok": True}), request, None)
+
+    # -- sending photos from your own library to a space ----------------------- #
+    # Under /api/spaces, so they run on the person's own Service whichever space is chosen.
+    @app.get("/api/spaces/mine/photos")
+    def my_photos(person: str | None = None, album: str | None = None, favourites: bool = False,
+                  before: str | None = None, limit: int = 60):
+        from .service import check_id
+        own = acting_person()
+        api = own.api()
+        filters = {"order": "desc"}
+        if person:
+            filters["personIds"] = [check_id(person, "person")]
+        if album:
+            filters["albumIds"] = [check_id(album, "album")]
+        if favourites and "favourites" in api.features:
+            filters["isFavorite"] = True
+        if before:
+            filters["takenBefore"] = before[:40]
+        limit = max(1, min(int(limit), 120))
+        items = api.search(size=limit + 1, **filters)
+        items = [a for a in items if a.get("id")][: limit + 1]
+        more = len(items) > limit
+        items = items[:limit]
+        photos = [{"id": a["id"], "taken": (a.get("localDateTime") or a.get("fileCreatedAt") or "")[:19],
+                   "thumb_url": f"/api/spaces/mine/img/thumb/{a['id']}"} for a in items]
+        out = {"photos": photos, "more": more, "next": photos[-1]["taken"] if more and photos else None,
+               "source": own.settings.public()["source_label"]}
+        if not before:          # the first page also lists who and which albums, for the filters
+            try:
+                out["people"] = sorted(({"id": p["id"], "name": p["name"]} for p in api.people()
+                                        if p.get("name") and not p.get("isHidden")),
+                                       key=lambda p: p["name"].casefold())
+            except Exception:  # noqa: BLE001 - photos without the person filter
+                out["people"] = []
+            out["albums"] = [{"id": a["id"], "name": a["albumName"]} for a in api.albums()] \
+                if "albums" in api.features else []
+        return out
+
+    @app.get("/api/spaces/mine/img/{kind}/{ident}")
+    def my_image(kind: str, ident: str):
+        from fastapi.responses import Response
+        if kind not in ("thumb", "face"):
+            raise KeyError("No such image")
+        blob, ctype = acting_person().image(kind, ident)
+        return Response(blob, media_type=ctype, headers={"Cache-Control": "private, max-age=3600"})
+
+    @app.post("/api/spaces/{sid}/photos", status_code=202)
+    def send_photos(sid: str, body: SendIn):
+        sp, role = mine(sid)
+        if role == "reviewer":
+            raise PermissionError("Reviewers can look and export, but not add photos. Ask the space's owner "
+                                  "to make you an editor.")
+        space = services.for_space(sid, sp)
+        job, started = space.send_to_space(acting_person(), body.ids, names=body.names,
+                                           birthdays=body.birthdays, by=me()["id"])
+        return JSONResponse(job.to_dict(), status_code=202 if started else 409)
 
     # -- the admin ------------------------------------------------------------- #
     @app.get("/api/admin/spaces")
