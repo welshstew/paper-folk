@@ -207,3 +207,23 @@ def test_password_change(public):
     users = AuthStore(str(tmp / "config")).users()
     assert all(PW not in str(u) for u in users.values())
     assert oct(os.stat(tmp / "config" / "auth" / "users.json").st_mode & 0o777) == "0o600"
+
+
+def test_support_link(public, tmp_path):
+    app, _svc, _tmp = public
+    a = admin_client(app)
+    assert "Buy me a coffee" not in a.get("/settings").text
+    assert a.put("/api/admin/policy", json={"support_url": "javascript:alert(1)"}).status_code == 400
+    assert a.put("/api/admin/policy", json={"support_url": "http://buymeacoffee.com/x"}).status_code == 400
+    assert a.put("/api/admin/policy", json={"support_url": "https://buymeacoffee.com/paperfolk"}).status_code == 200
+    b, _bid, _ = invite(a, app)
+    page = b.get("/settings").text
+    assert page.count("https://buymeacoffee.com/paperfolk") == 2 and "Help keep this running" in page
+    assert "Help keep this running" not in a.get("/settings").text          # not asked of the admin
+    assert "buy me a coffee" in TestClient(app).get("/login").text
+    a.put("/api/admin/policy", json={"support_url": ""})
+    assert "buymeacoffee" not in b.get("/settings").text
+    # Local mode never shows it, even with SUPPORT_URL set.
+    svc = Service(Paths(str(tmp_path / "c2"), str(tmp_path / "o2")),
+                  environ={"SUPPORT_URL": "https://buymeacoffee.com/x"}, timeout=5)
+    assert "buymeacoffee" not in TestClient(create_app(svc)).get("/settings").text

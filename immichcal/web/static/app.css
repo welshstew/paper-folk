@@ -770,3 +770,6 @@ form.src code { font-size: .85em; }
 .sso-admin .uri { font-family: ui-monospace, monospace; font-size: .8rem; overflow-wrap: anywhere; user-select: all; }
 .hint code.path { overflow-wrap: anywhere; }
 .sso-admin label.check small { display: block; margin-left: 1.9rem; }
+.coffee { white-space: nowrap; }
+.signin .coffee-line { margin-top: 2rem; text-align: center; }
+.adm-policy > label:has(input[name=support_url]) { grid-column: 1 / -1; }

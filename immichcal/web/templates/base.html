@@ -43,7 +43,8 @@
 {% endif %}
 <main>{% block main %}{% endblock %}</main>
 <div id="toasts" aria-live="polite"></div>
-<footer>Paper Folk {{ version }} · for {{ src }} · {{ 'photos kept in Paper Folk' if src_kind == 'uploads' else ('reads your library and saves birthdays to it' if write_back else 'read-only access to your library') }}</footer>
+<footer>Paper Folk {{ version }} · for {{ src }} · {{ 'photos kept in Paper Folk' if src_kind == 'uploads' else ('reads your library and saves birthdays to it' if write_back else 'read-only access to your library') }}{% if support %}
+  · <a class="coffee" href="{{ support }}" target="_blank" rel="noopener">☕ Buy me a coffee</a>{% endif %}</footer>
 <script src="/static/app.js?v={{ version }}"></script>
 {% block script %}{% endblock %}
 </body>

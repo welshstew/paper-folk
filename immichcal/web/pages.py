@@ -76,13 +76,23 @@ def register_pages(app, svc):
         return templates.TemplateResponse(request, name, {
             "active": active, "year": year or next_year(), "configured": configured(s), "src": s["source_phrase"],
             "src_kind": s["source"], "write_back": s["write_birthdays"],
-            "me": current_user(), "public": public, **ctx})
+            "me": current_user(), "public": public, "support": support_url(), **ctx})
+
+    def support_url():
+        """Public mode only: the admin's Buy Me a Coffee (or similar) page, or None."""
+        if not public:
+            return None
+        env = (svc.settings.env.get("SUPPORT_URL") if not svc.settings.shared else
+               svc.settings.shared.env.get("SUPPORT_URL")) or ""
+        url = env.strip() or app.state.auth.policy().get("support_url") or ""
+        return url if url.startswith("https://") else None
 
     public = getattr(app.state, "mode", "local") == "public"
 
     def signin(request, kind, **ctx):
         """The sign-in, first-admin and invite pages: no nav, and nothing of anyone's data."""
-        return templates.TemplateResponse(request, "signin.html", {"kind": kind, "year": next_year(), **ctx})
+        return templates.TemplateResponse(request, "signin.html", {"kind": kind, "year": next_year(),
+                                                                   "support": support_url(), **ctx})
 
     if public:
         auth = app.state.auth
