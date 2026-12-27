@@ -50,6 +50,7 @@ COOKIE = "pf_session"
 SOURCES_FOR_USERS = ("uploads", "immich", "photoprism", "librephotos")   # never "folder": it reads the server's disk
 POLICY_DEFAULTS = {
     "default_quota_mb": 2048,          # photo storage for each new person
+    "space_quota_mb": 5120,            # photo storage for each shared space
     "own_ai_keys": True,               # people may add their own cloud AI keys (their own bill)
     "ai_for_users": False,             # people may also use the AI providers the admin set up
     "ai_monthly_limit": 50,            # AI pictures each person may make a month; 0: no limit
@@ -188,7 +189,7 @@ class AuthStore:
             for k, v in changes.items():
                 if k not in POLICY_DEFAULTS or v is None:
                     continue
-                if k == "default_quota_mb":
+                if k in ("default_quota_mb", "space_quota_mb"):
                     v = max(0, min(int(v), 1024 * 1024))
                 elif k == "ai_monthly_limit":
                     v = max(0, min(int(v), 100000))

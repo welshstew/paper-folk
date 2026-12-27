@@ -2480,6 +2480,7 @@
         </li>`).join("")}</ul>`;
       for (const [k, v] of Object.entries(policy)) {
         if (k === "default_quota_mb") pol.default_quota_gb.value = +(v / 1024).toFixed(1);
+        else if (k === "space_quota_mb") $("#space-default").value = +(v / 1024).toFixed(1);
         else if (k === "ai_for_users" || k === "own_ai_keys") pol[k].checked = v;
         else if (k === "sources_for_users") $$('[name="sources_for_users"]', pol).forEach((c) => (c.checked = v.includes(c.value)));
         else if (k === "allowed_hosts") pol.allowed_hosts.value = v.join("\n");
@@ -2534,6 +2535,7 @@
       busy($("button", pol), async () => {
         const { data } = await api("PUT", "/api/admin/policy", {
           default_quota_mb: Math.round(+pol.default_quota_gb.value * 1024),
+          space_quota_mb: Math.round(+$("#space-default").value * 1024),
           ai_for_users: pol.ai_for_users.checked,
           own_ai_keys: pol.own_ai_keys.checked,
           ai_monthly_limit: +pol.ai_monthly_limit.value,
@@ -2548,6 +2550,8 @@
     });
     load().catch((e) => (box.innerHTML = `<p class="banner error">${esc(e.message)}</p>`));
     if ($("#sso-forms")) signInProviders(esc);
+    adminSpacesEvents(esc, gb, used);
+    adminSpaces(esc, gb, used).catch((e) => ($("#admin-spaces").innerHTML = `<p class="banner error">${esc(e.message)}</p>`));
   };
 
   /* People and limits, first admin: Google and OpenID Connect. */
@@ -2878,6 +2882,168 @@
 
     render();
   };
+
+  /* Shared spaces: the switcher in the header and the banner's "Switch to My things", on every page. */
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-space]");
+    if (!b || b.closest("#spaces")) return;
+    busy(b, async () => {
+      await api("POST", "/api/spaces/switch", { id: b.dataset.space || null });
+      // The page you're on may not exist in the other space: go home, unless it's one of your own pages.
+      const own = /^\/(settings|spaces|admin|help)(\/|$)/.test(location.pathname);
+      if (own) location.reload(); else location.href = "/";
+    });
+  });
+  document.addEventListener("click", (e) => {
+    const pick = $("#space-pick");
+    if (pick && pick.open && !pick.contains(e.target)) pick.open = false;
+  });
+
+  Pages.spaces = function () {
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const size = (b) => (b < 1024 * 1024 ? "under 1 MB" : b < 1024 ** 3 ? `${Math.round(b / 1024 ** 2)} MB` : `${(b / 1024 ** 3).toFixed(1)} GB`);
+    const gb = (mb) => (mb ? `${+(mb / 1024).toFixed(1)} GB` : "no limit");
+    const box = $("#spaces"), form = $("#new-space");
+    const roles = { owner: "Owner", editor: "Editor", reviewer: "Reviewer" };
+
+    function card(sp, current) {
+      const owner = sp.role === "owner";
+      return `<section class="card narrow space-card" data-id="${esc(sp.id)}" data-name="${esc(sp.name)}">
+        <h2>${esc(sp.name)} ${sp.id === current ? '<span class="tag ok">chosen</span>' : ""}</h2>
+        <p class="muted small">You're ${sp.role === "owner" ? "the owner" : sp.role === "editor" ? "an editor" : "a reviewer"}.
+          Photos: ${size(sp.used)} of ${gb(sp.quota_mb)} (the admin sets the limit).</p>
+        <p class="row">${sp.id === current ? "" : `<button type="button" class="btn small primary" data-act="use">Open this space</button>`}
+          ${owner ? `<button type="button" class="btn small" data-act="rename">Rename</button>` : ""}
+          ${owner ? `<button type="button" class="btn small danger" data-act="delete">Delete the space</button>`
+                  : `<button type="button" class="btn small" data-act="leave">Leave</button>`}</p>
+        <h3>People</h3>
+        <ul class="space-members">${sp.members.map((m) => `
+          <li data-uid="${esc(m.id)}" data-who="${esc(m.name)}"><span><span><b>${esc(m.name)}</b>${m.you ? " (you)" : ""}</span>
+            ${m.email ? `<span class="muted small">${esc(m.email)}</span>` : ""}</span>
+            ${owner && !m.you ? `<select data-act="role" aria-label="${esc(m.name)}'s role">${Object.entries(roles).map(([k, v]) =>
+                `<option value="${k}" ${k === m.role ? "selected" : ""}>${k === "owner" ? "Owner (hand over)" : v}</option>`).join("")}</select>
+              <button type="button" class="btn mini" data-act="remove">Remove</button>`
+              : `<span class="tag">${esc(m.role_label)}</span>`}</li>`).join("")}</ul>
+        ${owner ? `<form class="row add-member" autocomplete="off">
+          <label>Add someone by email <input name="email" type="email" required maxlength="254" placeholder="they sign in with this"></label>
+          <label>As <select name="role"><option value="editor">Editor</option><option value="reviewer">Reviewer</option></select></label>
+          <button class="btn small">Add</button></form>` : ""}
+      </section>`;
+    }
+
+    async function load() {
+      const { data } = await api("GET", "/api/spaces");
+      if (!data.spaces.length) {
+        box.innerHTML = '<p class="muted narrow">You\'re not in any spaces yet. Make one below, or ask someone to add you to theirs.</p>';
+        return;
+      }
+      const full = await Promise.all(data.spaces.map((s) => api("GET", `/api/spaces/${s.id}`).then((r) => r.data)));
+      box.innerHTML = full.map((sp) => card(sp, data.current)).join("");
+    }
+
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      const c = b.closest(".space-card"), id = c.dataset.id, name = c.dataset.name;
+      busy(b, async () => {
+        const act = b.dataset.act;
+        if (act === "use") {
+          await api("POST", "/api/spaces/switch", { id });
+          location.href = "/";
+          return;
+        }
+        if (act === "rename") {
+          const v = prompt("A new name for the space:", name);
+          if (!v || !v.trim()) return;
+          await api("PUT", `/api/spaces/${id}`, { name: v.trim() });
+        } else if (act === "delete") {
+          const v = prompt(`This deletes ${name} for everyone: its calendars, cards and photos. It can't be undone.\n\nType the space's name to delete it:`);
+          if (v === null) return;
+          await api("DELETE", `/api/spaces/${id}`, { name: v });
+          toast(`${name} deleted.`);
+        } else if (act === "leave") {
+          if (!confirm(`Leave ${name}? The photos you added stay in it.`)) return;
+          const me = $("li", c) && [...$$("li", c)].find((li) => li.textContent.includes("(you)"));
+          await api("DELETE", `/api/spaces/${id}/members/${me.dataset.uid}`);
+          toast(`You've left ${name}.`);
+        } else if (act === "remove") {
+          const li = b.closest("li");
+          if (!confirm(`Take ${li.dataset.who} out of ${name}? The photos they added stay.`)) return;
+          await api("DELETE", `/api/spaces/${id}/members/${li.dataset.uid}`);
+        }
+        await load();
+      });
+    });
+    box.addEventListener("change", (e) => {
+      const sel = e.target.closest("select[data-act=role]");
+      if (!sel) return;
+      const li = sel.closest("li"), c = sel.closest(".space-card");
+      if (sel.value === "owner" && !confirm(`Make ${li.dataset.who} the owner of ${c.dataset.name}? You'll become an editor.`)) {
+        load();
+        return;
+      }
+      busy(sel, async () => {
+        await api("PUT", `/api/spaces/${c.dataset.id}/members/${li.dataset.uid}`, { role: sel.value });
+        toast("Saved.");
+        await load();
+      });
+    });
+    box.addEventListener("submit", (e) => {
+      const f = e.target.closest("form.add-member");
+      if (!f) return;
+      e.preventDefault();
+      const c = f.closest(".space-card");
+      busy($("button", f), async () => {
+        await api("POST", `/api/spaces/${c.dataset.id}/members`, { email: f.email.value.trim(), role: f.role.value });
+        toast("Added. They'll see the space at the top of their pages.");
+        await load();
+      });
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy($("button", form), async () => {
+        await api("POST", "/api/spaces", { name: form.name.value.trim() });
+        location.reload();     // the new space is chosen: the header shows it
+      });
+    });
+    load().catch((err) => (box.innerHTML = `<p class="banner error">${esc(err.message)}</p>`));
+  };
+
+  /* People and limits: the spaces everyone has made, and their storage. */
+  async function adminSpaces(esc, gb, used) {
+    const box = $("#admin-spaces");
+    if (!box) return;
+    const { data } = await api("GET", "/api/admin/spaces");
+    $("#space-default").value = +(data.default_quota_mb / 1024).toFixed(1);
+    box.innerHTML = data.spaces.length ? `<ul class="adm-users">${data.spaces.map((s) => `
+      <li data-id="${esc(s.id)}" data-name="${esc(s.name)}"><div class="who"><b>${esc(s.name)}</b>
+        <span class="muted small">owner ${esc(s.owner)} · ${s.members} ${s.members === 1 ? "person" : "people"}</span></div>
+        <div class="muted small">${used(s.used)} of ${gb(s.quota_mb)} used${s.custom_quota ? " (its own limit)" : ""}</div>
+        <div class="acts"><button class="btn mini" data-sp="quota">Storage</button>
+          <button class="btn mini danger" data-sp="delete">Delete</button></div></li>`).join("")}</ul>`
+      : '<p class="muted">Nobody has made a space yet.</p>';
+  }
+  function adminSpacesEvents(esc, gb, used) {
+    const box = $("#admin-spaces");
+    if (!box) return;
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sp]");
+      if (!b) return;
+      const li = b.closest("li"), id = li.dataset.id, name = li.dataset.name;
+      busy(b, async () => {
+        if (b.dataset.sp === "quota") {
+          const v = prompt(`Photo storage for ${name}, in GB (0 for no limit; leave empty for the default):`);
+          if (v === null || (v.trim() !== "" && isNaN(+v))) return;
+          await api("PUT", `/api/admin/spaces/${id}`, { quota_mb: v.trim() === "" ? -1 : Math.round(+v * 1024) });
+        } else {
+          if (!confirm(`Delete the space ${name} for everyone in it, with its calendars, cards and photos? This can't be undone.`)) return;
+          await api("DELETE", `/api/admin/spaces/${id}`);
+          toast(`${name} deleted.`);
+        }
+        await adminSpaces(esc, gb, used);
+      });
+    });
+  }
 
   window.Pages = Pages;
 })();

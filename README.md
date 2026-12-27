@@ -289,6 +289,16 @@ Everyone has their own calendars, cards, birthdays, settings and uploaded photos
 - how long people stay signed in, and how long invite links last;
 - a **support link**, such as your Buy Me a Coffee page (or set `SUPPORT_URL`). It's shown in the footer, on the sign-in page, and to invited people on Settings. Local installs never show it.
 
+### Shared spaces
+
+A **space** is for making calendars and cards together, with a family or a group of friends. Anyone signed in can make one at **Spaces** (from the switcher next to the name at the top of every page), and add people who already sign in here by their email address. Everyone in a space sees the same calendars, cards and photos; **My things** stays only yours.
+
+- **Roles:** the **owner** adds and removes people, finalises calendars and deletes things. **Editors** add photos and change calendars and cards. **Reviewers** look and export, and change nothing. The owner can hand the space over to someone else.
+- **Photos:** a space keeps its own uploaded photos, with its own storage limit: 5 GB unless you change it on **People and limits** (for every space, or for one). Each photo remembers who added it. If someone leaves, their photos stay; if their account is deleted, their photos are removed from every space.
+- **AI pictures** in a space go on the bill of whoever makes them: their own key, or their allowance.
+- **Settings** are always your own, whichever space you're in.
+- A space whose owner deletes their account goes to another member. A space with nobody else in it is deleted with them.
+
 ### Sign in with Google or OpenID Connect
 
 On **People and limits → Sign in with Google and others**, Paper Folk shows the **redirect URI** to give your provider. Only the first admin sees this card.

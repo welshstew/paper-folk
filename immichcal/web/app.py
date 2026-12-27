@@ -380,9 +380,14 @@ def create_app(service: Service | None = None) -> FastAPI:
     # Public mode (PAPER_FOLK_MODE=public): sign-in, and a Service per person. Local: just svc.
     from .accounts import install as install_accounts
     root = svc
-    svc = install_accounts(app, root, lambda paths, env, shared, rules: Service(
-        paths, env, font_css=root.font_css, preview_font_css=root.preview_font_css,
-        timeout=root.timeout, shared=shared, rules=rules), environ=root.settings.env)
+    from .spaces import SpaceService
+
+    def make(paths, env, shared, rules, space_id=None):
+        cls, extra = (SpaceService, {"space_id": space_id}) if space_id else (Service, {})
+        return cls(paths, env, font_css=root.font_css, preview_font_css=root.preview_font_css,
+                   timeout=root.timeout, shared=shared, rules=rules, **extra)
+
+    svc = install_accounts(app, root, make, environ=root.settings.env)
 
     def err(status, message, code):
         return JSONResponse({"error": message, "code": code}, status_code=status)

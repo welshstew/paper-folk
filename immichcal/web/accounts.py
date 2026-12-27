@@ -26,6 +26,8 @@ from .auth import COOKIE, AuthStore, check_public_url, mode
 from .oidc import PROVIDERS, OIDC, STATE_COOKIE, OIDCError
 from .ai_usage import AIMeter
 from .config import Paths, write_json
+from . import spaces as sp_mod
+from .spaces import SPACE_COOKIE, SpaceStore, _person, _space, personal_path, refusal
 
 log = logging.getLogger("paperfolk.auth")
 
@@ -69,6 +71,8 @@ class Services:
         self.root, self.auth, self.make = root, auth, make
         self.lock = threading.Lock()
         self.by_user = {}       # id -> (Service, environ dict)
+        self.by_space = {}      # space id -> (Service, environ dict)
+        self.spaces = SpaceStore(auth.dir)
 
     def rules(self):
         p = self.auth.policy()
@@ -95,6 +99,58 @@ class Services:
         env["UPLOAD_QUOTA_MB"] = str(u.get("quota_mb", 0))     # the admin may have changed it
         svc.ai_limit = self.ai_limit(u)
         return svc
+
+    # -- shared spaces (spaces.py) ------------------------------------------ #
+    def space_rules(self):
+        return {**self.rules(), "sources": ["uploads"]}     # a space keeps its own photos
+
+    def space_quota(self, sp):
+        q = sp.get("quota_mb")
+        return int(q) if q is not None else int(self.auth.policy().get("space_quota_mb", sp_mod.DEFAULT_SPACE_QUOTA_MB))
+
+    def for_space(self, sid, sp):
+        with self.lock:
+            got = self.by_space.get(sid)
+            if got is None:
+                config, output = sp_mod.space_dirs(self.root.paths, sid)
+                fresh = not os.path.exists(os.path.join(config, "settings.json"))
+                env = {}
+                svc = self.make(Paths(config, output), env, self.root, self.space_rules, space_id=sid)
+                if fresh:
+                    write_json(svc.paths.settings, {"source": "uploads"}, mode=0o600)
+                got = self.by_space[sid] = (svc, env)
+            svc, env = got
+        env["UPLOAD_QUOTA_MB"] = str(self.space_quota(sp))
+        return svc
+
+    def space_used(self, sid):
+        root = os.path.join(sp_mod.space_dirs(self.root.paths, sid)[0], "uploads", "photos")
+        try:
+            return sum(e.stat().st_size for e in os.scandir(root) if e.is_file())
+        except FileNotFoundError:
+            return 0
+
+    def forget_space(self, sid, delete_data=False):
+        with self.lock:
+            self.by_space.pop(sid, None)
+        if delete_data:
+            sp_mod.remove_dirs(sp_mod.space_dirs(self.root.paths, sid))
+
+    def leave_all_spaces(self, uid):
+        """Their account is going: out of every space, and the photos they added go too."""
+        member, gone = self.spaces.forget_user(uid)
+        for sid in gone:
+            self.forget_space(sid, delete_data=True)
+        for sid in member:
+            if sid in gone:
+                continue
+            sp = self.spaces.get(sid)
+            if sp is None:
+                continue
+            try:
+                self.for_space(sid, sp).remove_uploads_by(uid)
+            except Exception:  # noqa: BLE001 - the account goes regardless; log it
+                log.exception("Couldn't remove %s's photos from space %s", uid, sid)
 
     def ai_limit(self, u):
         if u.get("root"):
@@ -223,6 +279,7 @@ def safe_next(n):
 
 class PolicyIn(BaseModel):
     default_quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
+    space_quota_mb: int | None = Field(None, ge=0, le=1024 * 1024)
     ai_for_users: bool | None = None
     own_ai_keys: bool | None = None
     ai_monthly_limit: int | None = Field(None, ge=0, le=100000)
@@ -288,13 +345,26 @@ def install(app, root, make, environ=None):
             if path.startswith("/api/"):
                 return JSONResponse({"error": "Only the admin can do that.", "code": "forbidden"}, 403)
             return RedirectResponse("/", status_code=303)
-        s_tok = _service.set(services.for_user(uid, u))
-        u_tok = _user.set({"id": uid, "name": u["name"], "email": u["email"], "role": u["role"], "root": is_root})
+        person = services.for_user(uid, u)
+        svc, space = person, None
+        sid = request.cookies.get(SPACE_COOKIE)
+        if sid:
+            sp, role = services.spaces.role(sid, uid)
+            if sp is not None:
+                space = {"id": sid, "name": sp["name"], "role": role, "role_label": sp_mod.ROLE_LABELS[role]}
+                if not personal_path(path):
+                    why = refusal(role, request.method, path)
+                    if why:
+                        return JSONResponse({"error": why, "code": "forbidden"}, 403)
+                    svc = services.for_space(sid, sp)
+        tokens = [(_service, _service.set(svc)), (_person, _person.set(person)), (_space, _space.set(space)),
+                  (_user, _user.set({"id": uid, "name": u["name"], "email": u["email"], "role": u["role"],
+                                     "root": is_root}))]
         try:
             return await call_next(request)
         finally:
-            _service.reset(s_tok)
-            _user.reset(u_tok)
+            for var, tok in reversed(tokens):
+                var.reset(tok)
 
     # -- signing in ------------------------------------------------------------ #
     @app.post("/api/auth/login")
@@ -445,6 +515,7 @@ def install(app, root, make, environ=None):
             raise ValueError("The first admin's account can't be deleted: it holds this Paper Folk's own data")
         if body.email.strip().lower() != me["email"]:
             raise ValueError("Type your email address to confirm")
+        services.leave_all_spaces(me["id"])
         auth.delete_user(me["id"])
         services.forget(me["id"], delete_data=True)
         log.info("%s deleted their own account", me["id"])
@@ -498,6 +569,10 @@ def install(app, root, make, environ=None):
     def admin_delete(uid: str, data: bool = True):
         if uid == current_user()["id"]:
             raise ValueError("You can't delete your own account here")
+        if data:
+            services.leave_all_spaces(uid)
+        else:
+            services.spaces.forget_user(uid)
         auth.delete_user(uid)
         services.forget(uid, delete_data=data)
         return {"ok": True}
@@ -509,6 +584,8 @@ def install(app, root, make, environ=None):
     @app.put("/api/admin/policy")
     def admin_save_policy(body: PolicyIn):
         return auth.save_policy(body.model_dump(exclude_unset=True))
+
+    sp_mod.install(app, auth, services, current_user)
 
     @app.exception_handler(PermissionError)
     async def _perm(_r: Request, e: PermissionError):

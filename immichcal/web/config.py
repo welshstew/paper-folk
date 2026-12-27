@@ -89,6 +89,8 @@ class SettingsStore:
         # {"sources": [kinds], "ai": bool, "check_url": fn(url) raising PermissionError}.
         self.shared = shared
         self.rules = rules
+        # In a shared space the AI set-up is the acting person's: ai_from() returns their Service.
+        self.ai_from = None
 
     def _own(self):
         return read_json(self.paths.settings, {})
@@ -205,6 +207,8 @@ class SettingsStore:
     # -- AI image providers ---------------------------------------------- #
     def ai_config(self, name):
         """Effective config for one AI provider (env var key wins over the saved one)."""
+        if self.ai_from is not None:
+            return self.ai_from().settings.ai_config(name)
         from ..ai.providers import CATALOGUE
         meta = CATALOGUE[name]
         if self.shared is not None:
@@ -229,6 +233,8 @@ class SettingsStore:
                 "key_from_env": bool(env_key), "url_from_env": bool(env_url)}
 
     def ai_public(self):
+        if self.ai_from is not None:
+            return self.ai_from().settings.ai_public()
         from ..ai.providers import CATALOGUE
         out = {}
         for name, meta in CATALOGUE.items():
@@ -250,11 +256,15 @@ class SettingsStore:
 
     def own_ai(self, name):
         """A person's own key for a cloud provider, on a public server: {} if none."""
+        if self.ai_from is not None:
+            return self.ai_from().settings.own_ai(name)
         if self.shared is None:
             return {}
         return ((self._own().get("ai") or {}).get(name)) or {}
 
     def own_keys_allowed(self):
+        if self.ai_from is not None:
+            return self.ai_from().settings.own_keys_allowed()
         return self.shared is not None and bool(self.rules().get("own_keys"))
 
     def save_own_ai(self, name, api_key=None, model=None, enabled=None, remove=False):

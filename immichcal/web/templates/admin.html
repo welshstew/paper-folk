@@ -5,7 +5,7 @@
 <p class="crumbs"><a href="/settings">Settings</a></p>
 <h1>People and limits</h1>
 <p class="muted narrow">Everyone you invite has their own calendars, cards, birthdays and photos; nobody sees
-  anyone else's. You set up the AI providers and ComfyUI for everyone.</p>
+  anyone else's, unless they share a space. You set up the AI providers and ComfyUI for everyone.</p>
 
 <section class="card">
   <h2>People</h2>
@@ -34,10 +34,19 @@
 {% endif %}
 
 <section class="card">
+  <h2>Spaces</h2>
+  <p class="muted narrow">People make spaces to work on calendars and cards together. Each space has its own photo
+    storage, apart from each person's.</p>
+  <div id="admin-spaces" aria-live="polite"><p class="muted">Loading…</p></div>
+</section>
+
+<section class="card">
   <h2>What people may use</h2>
   <form id="policy" class="adm-policy" autocomplete="off">
     <label>Photo storage for each new person (GB) <small>0 means no limit. Change one person's in the list above.</small>
       <input name="default_quota_gb" type="number" min="0" step="0.5" required></label>
+    <label>Photo storage for each new space (GB) <small>0 means no limit. Change one space's in Spaces above.</small>
+      <input id="space-default" name="space_quota_gb" type="number" min="0" step="0.5" required></label>
     <label class="check"><input type="checkbox" name="own_ai_keys"> People may use their own AI keys
       <small>For Gemini, OpenAI, FLUX and Grok: each person adds a key on their Settings, with instructions, and pays
         for their own pictures. These don't count towards the allowance below.</small></label>
