@@ -1,18 +1,21 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
-- **Shared spaces** (public mode): make calendars and cards together with your family or friends. Make a space at **Spaces** (from the new switcher at the top of every page) and add people who sign in here. Everyone in it sees the same calendars, cards and photos, and **My things** stays your own.
-  - Owners manage the people, finalise calendars and delete things. Editors add photos and make changes. Reviewers look and export.
-  - A space has its own photo storage (5 GB by default; the admin sets it on **People and limits**, where every space is listed), and each photo remembers who added it.
-  - AI pictures in a space use the key or allowance of whoever makes them.
-  - Leaving keeps the photos you added; deleting your account removes them and hands your spaces on.
-  - **Add from my photos** on a space's Photos page: choose photos from your own library (Immich, PhotoPrism, uploads and the rest), by person, album or favourite. They're copied into the space at full size, with the names of the people in them and their birthdays, matched by name to the space's people. Photos show who added them, with an **Added by me** filter. Editors delete their own photos; the owner can delete any.
-  - Reviewing together: comments on each calendar month and each card, hearts on photos ("keep this one"), and **I'm happy with March** sign-offs from every member ("2 of 3 happy"; a changed month needs signing off again). The owner's sign-off approves the month, and the owner sees who still has months to sign off. Buttons a reviewer (or a non-owner) can't use are hidden.
-  - **What's new** in each space, with a count since your last look and a dot on the switcher for your other spaces. Open pages update themselves (comments in place, a reload when someone else changes what you're looking at, or a Reload bar if you're busy), and an edit to something someone else just changed is refused with who changed it, instead of overwriting their work.
-- **OpenRouter as an AI provider** (Settings → AI image providers → **OpenRouter**, or `OPENROUTER_API_KEY`): one key and one bill for image models from Google (Nano Banana), OpenAI, Black Forest Labs (FLUX), ByteDance (Seedream 5.5), Qwen (Qwen Image 3) and xAI. On a public Paper Folk people can use their own OpenRouter key too, with step-by-step instructions. **Test** shows what's left on the key's credit limit, and running out of credit gives a plain message.
-- **Newer AI models:** Black Forest Labs uses **FLUX 3.1 Image** by default (FLUX 3 Image and the cheaper FLUX 3 Klein are in the list; Kontext still works), and the edit keeps the photo's size and shape. Gemini lists **Nano Banana 3**; OpenAI lists GPT Image 2.5 Flare.
-- **VPS guide** ([`deploy/vps`](deploy/vps/README.md)): Paper Folk in public mode on a small rented server, such as a Hostinger KVM 2, with Docker Compose. Caddy handles HTTPS, and restic makes an encrypted nightly backup to Backblaze B2 or Cloudflare R2 (7 daily, 4 weekly and 12 monthly snapshots). The guide covers securing the server, restoring, updating, and running other projects on the same server.
+**Upgrading from 1.6.1:** nothing to do. A home install stays as it was: no sign-in, and everything works as before. Public mode is new, and only on when you set `PAPER_FOLK_MODE=public`; to run Paper Folk for family and friends on the internet, follow the [VPS guide](deploy/vps/README.md).
+
+### Photos without a photo server
+
+- **No photo server needed: upload photos to Paper Folk** (Settings → Photo source → **Upload to Paper Folk**). A new **Photos** page lets you add people with their birthdays and upload photos from a phone or computer. Then tap each face in a photo to say who it is, so calendars and cards centre on the right face. Photos are kept in `/config/uploads`, up to 2 GB by default (`UPLOAD_QUOTA_MB`). Every calendar, card and poster works with them.
+
+### On phones
+
+- **Works on phones.** On a narrow screen the menu becomes a tab bar at the bottom, and pages fit the width instead of scrolling sideways. Text boxes no longer make an iPhone zoom in, and buttons are bigger on touch screens. The month review shows photos two to a row, a deck shows each suit in rows of five, and Trump Cards categories become one small form each. Wide tables scroll inside their box. In every move-and-zoom editor, pinch with two fingers to zoom.
+- **Add to Home Screen**: on an iPhone or Android phone, Safari's or Chrome's **Add to Home Screen** gives Paper Folk its own icon, and it opens full screen like an app.
+- **Swipe between months** in the month review: swipe left for the next month, right for the previous one.
+
+### AI pictures
+
 - **ComfyUI as an AI provider** (Settings → AI image providers → **ComfyUI**): runs the AI jobs on your own ComfyUI server, so photos stay at home and images are free. Paper Folk sends the photo, runs a workflow and fetches the result through ComfyUI's own API; nothing is installed on the server, and photos only go to its temp folder. Also `COMFYUI_URL`.
 - **Built-in workflows** for photo edits: **FLUX.2 klein 4B** (the default, Apache 2.0) and **Qwen-Image 2.1**. Every built-in idea and card style works with both.
 - **Settings → ComfyUI workflows**: choose the workflow for each job, see which model files your server is missing (with download links and the folder for each), and pick a file you already have under another name, or move a text encoder between the graphics card and the CPU.
@@ -22,17 +25,33 @@
 - **Fill to fit**: Double calendars list photos that lose a third or more to the crop (AI page and Export page). **Fill to fit** extends them to their space's shape with ComfyUI (FLUX.2 klein or Qwen-Image), then puts the photo itself back over the middle, so only the new edges are made up.
 - **AI art for card backs**: playing cards, Trump Cards and Pairs can have a back made from a description (ideas included), the same either way up, with ComfyUI and Z-Image-Turbo. Only the description is sent.
 - New [ComfyUI guide](docs/comfyui.md), with notes for AMD cards tested on an RX 6750 XT.
-- **Works on phones.** On a narrow screen the menu becomes a tab bar at the bottom, and pages fit the width instead of scrolling sideways. Text boxes no longer make an iPhone zoom in, and buttons are bigger on touch screens. The month review shows photos two to a row, a deck shows each suit in rows of five, and Trump Cards categories become one small form each. Wide tables scroll inside their box. In every move-and-zoom editor, pinch with two fingers to zoom.
-- **Your own AI keys** (public mode, on by default): each person can add their own Gemini, OpenAI, FLUX or Grok key on Settings. The steps for getting one are shown for each service, with links, and with how to cap what it costs. Pictures made with your own key are on your own bill and don't count towards the monthly allowance. Sharing the admin's AI providers is now off by default. Local AI and ComfyUI stay the admin's only.
-- **A Buy Me a Coffee link** in public mode (People and limits, or `SUPPORT_URL`): shown in the footer, on the sign-in page, and on invited people's Settings. Never shown on a local install.
-- **A monthly allowance of AI pictures** for each person in public mode: 50 by default, set on **People and limits** for everyone or for one person. Each picture made counts, and failed ones don't. People see how many they have left on Settings. The first admin has no limit.
-- **Your data** (Settings, public mode): download everything Paper Folk keeps for you as a zip, or delete your account and all of it.
-- **Sign in with Google, or any OpenID Connect provider** (Authentik, Authelia, Keycloak, Pocket ID, Microsoft and others), in public mode. Set it up on **People and limits**, which shows the redirect URI to give the provider. Only people you've invited can sign in: with the email you invited, or from their invite link. Passwords still work.
+- **OpenRouter as an AI provider** (Settings → AI image providers → **OpenRouter**, or `OPENROUTER_API_KEY`): one key and one bill for image models from Google (Nano Banana), OpenAI, Black Forest Labs (FLUX), ByteDance (Seedream 5.5), Qwen (Qwen Image 3) and xAI. On a public Paper Folk people can use their own OpenRouter key too, with step-by-step instructions. **Test** shows what's left on the key's credit limit, and running out of credit gives a plain message.
+- **Newer AI models:** Black Forest Labs uses **FLUX 3.1 Image** by default (FLUX 3 Image and the cheaper FLUX 3 Klein are in the list; Kontext still works), and the edit keeps the photo's size and shape. Gemini lists **Nano Banana 3**; OpenAI lists GPT Image 2.5 Flare.
+
+### Public mode: Paper Folk on the internet, with sign-in
+
 - **Public mode, with sign-in** (`PAPER_FOLK_MODE=public`, for a VPS or anywhere on the internet). The admin invites people by link, and everyone has their own calendars, cards, birthdays, settings and photos. **Settings → People and limits** sets each person's photo storage, and whether people may use AI pictures. It also sets which photo sources they may choose, and which local addresses they may connect to. The default, `local`, is unchanged: no sign-in, full access.
-- **No photo server needed: upload photos to Paper Folk** (Settings → Photo source → **Upload to Paper Folk**). A new **Photos** page lets you add people with their birthdays and upload photos from a phone or computer. Then tap each face in a photo to say who it is, so calendars and cards centre on the right face. Photos are kept in `/config/uploads`, up to 2 GB by default (`UPLOAD_QUOTA_MB`). Every calendar, card and poster works with them.
-- **Fixed:** with a folder of photos as the source, **Home** always sent you to Settings, because a folder has no key.
-- **Add to Home Screen**: on an iPhone or Android phone, Safari's or Chrome's **Add to Home Screen** gives Paper Folk its own icon, and it opens full screen like an app.
-- **Swipe between months** in the month review: swipe left for the next month, right for the previous one.
+- **Sign in with Google, or any OpenID Connect provider** (Authentik, Authelia, Keycloak, Pocket ID, Microsoft and others), in public mode. Set it up on **People and limits**, which shows the redirect URI to give the provider. Only people you've invited can sign in: with the email you invited, or from their invite link. Passwords still work.
+- **A monthly allowance of AI pictures** for each person in public mode: 50 by default, set on **People and limits** for everyone or for one person. Each picture made counts, and failed ones don't. People see how many they have left on Settings. The first admin has no limit.
+- **Your own AI keys** (public mode, on by default): each person can add their own Gemini, OpenAI, FLUX or Grok key on Settings. The steps for getting one are shown for each service, with links, and with how to cap what it costs. Pictures made with your own key are on your own bill and don't count towards the monthly allowance. Sharing the admin's AI providers is now off by default. Local AI and ComfyUI stay the admin's only.
+- **Your data** (Settings, public mode): download everything Paper Folk keeps for you as a zip, or delete your account and all of it.
+- **A Buy Me a Coffee link** in public mode (People and limits, or `SUPPORT_URL`): shown in the footer, on the sign-in page, and on invited people's Settings. Never shown on a local install.
+- **VPS guide** ([`deploy/vps`](deploy/vps/README.md)): Paper Folk in public mode on a small rented server, such as a Hostinger KVM 2, with Docker Compose. Caddy handles HTTPS, and restic makes an encrypted nightly backup to Backblaze B2 or Cloudflare R2 (7 daily, 4 weekly and 12 monthly snapshots). The guide covers securing the server, restoring, updating, and running other projects on the same server.
+
+### Shared spaces (public mode)
+
+- **Shared spaces** (public mode): make calendars and cards together with your family or friends. Make a space at **Spaces** (from the new switcher at the top of every page) and add people who sign in here. Everyone in it sees the same calendars, cards and photos, and **My things** stays your own.
+  - Owners manage the people, finalise calendars and delete things. Editors add photos and make changes. Reviewers look and export.
+  - A space has its own photo storage (5 GB by default; the admin sets it on **People and limits**, where every space is listed), and each photo remembers who added it.
+  - AI pictures in a space use the key or allowance of whoever makes them.
+  - Leaving keeps the photos you added; deleting your account removes them and hands your spaces on.
+  - **Add from my photos** on a space's Photos page: choose photos from your own library (Immich, PhotoPrism, uploads and the rest), by person, album or favourite. They're copied into the space at full size, with the names of the people in them and their birthdays, matched by name to the space's people. Photos show who added them, with an **Added by me** filter. Editors delete their own photos; the owner can delete any.
+  - Reviewing together: comments on each calendar month and each card, hearts on photos ("keep this one"), and **I'm happy with March** sign-offs from every member ("2 of 3 happy"; a changed month needs signing off again). The owner's sign-off approves the month, and the owner sees who still has months to sign off. Buttons a reviewer (or a non-owner) can't use are hidden.
+  - **What's new** in each space, with a count since your last look and a dot on the switcher for your other spaces. Open pages update themselves (comments in place, a reload when someone else changes what you're looking at, or a Reload bar if you're busy), and an edit to something someone else just changed is refused with who changed it, instead of overwriting their work.
+
+### Fixed
+
+- With a folder of photos as the source, **Home** always sent you to Settings, because a folder has no key.
 
 ## 1.6.1
 
