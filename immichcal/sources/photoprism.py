@@ -20,6 +20,7 @@ import urllib.parse
 import urllib.request
 
 from .base import AuthError, NotSupported, Source, SourceError, UnreachableError
+from .. import netguard
 
 PAGE = 500          # photos per request
 PREVIEW = "fit_1920"
@@ -86,7 +87,7 @@ class PhotoPrism(Source):
             headers["Authorization"] = f"Bearer {self.key}"
         req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx) as r:
+            with netguard.open_url(req, timeout=self.timeout, context=self.ctx) as r:
                 return r.read(), r.headers
         except urllib.error.HTTPError as e:
             detail = e.read().decode(errors="replace")[:300]

@@ -351,7 +351,7 @@ class Uploads(Source):
             return ph
 
     def remove_photos_by(self, uid):
-        """Remove every photo someone added (their account was deleted). Returns how many."""
+        """Remove every photo someone added (their account was deleted). Returns their ids."""
         with self.lock:
             ids = [pid for pid, ph in self._load()["photos"].items() if ph.get("added_by") == uid]
         for pid in ids:
@@ -359,7 +359,7 @@ class Uploads(Source):
                 self.remove_photo(pid)
             except KeyError:
                 pass
-        return len(ids)
+        return ids
 
     def remove_photo(self, asset_id):
         with self.lock:

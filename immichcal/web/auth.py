@@ -106,6 +106,16 @@ def hash_password(password):
                                                h=base64.b64encode(h).decode())
 
 
+_DUMMY = []
+
+
+def _dummy_hash():
+    """A real scrypt hash of nothing anyone knows, made once."""
+    if not _DUMMY:
+        _DUMMY.append(hash_password(secrets.token_urlsafe(16)))
+    return _DUMMY[0]
+
+
 def check_password(password, stored):
     try:
         kind, n, r, p, salt, want = (stored or "").split("$")
@@ -364,9 +374,10 @@ class AuthStore:
         if self._throttled(f"ip:{ip}", f"email:{e}"):
             raise PermissionError("Too many tries. Wait 15 minutes and try again.")
         uid, u = self.by_email(e)
-        ok = bool(u and u.get("password") and not u.get("disabled") and check_password(password or "", u["password"]))
-        if not u:
-            check_password(password or "", hash_password("not a real password"))   # same time either way
+        # Exactly one scrypt check whatever the account (none, not claimed yet, disabled),
+        # so the time taken doesn't tell anyone which emails have accounts.
+        stored = (u or {}).get("password") or _dummy_hash()
+        ok = check_password(password or "", stored) and bool(u and u.get("password") and not u.get("disabled"))
         if not ok:
             for k in (f"ip:{ip}", f"email:{e}"):
                 self._fails.setdefault(k, []).append(time.time())

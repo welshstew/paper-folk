@@ -859,7 +859,8 @@ body[data-space-role="reviewer"] :is(#generate, #fresh, #options, #reshuffle, #r
   #deck-ai, #new-group, #import, #sources, #copy, .strip .acts, .cd-face, .cd-back, .cd-photos, .cd-ai,
   [data-add-group], [data-deck-all], [data-group-select], [data-dismiss], [data-dismiss-all],
   .approve-row a[href$="/ai"]) { display: none !important; }
-body[data-space-role]:not([data-space-role="owner"]) :is(#finalize, #delete, #delete-deck) { display: none !important; }
+body[data-space-role]:not([data-space-role="owner"]) :is(#finalize, #delete, #delete-deck, #delete-person,
+  [data-group-delete]) { display: none !important; }
 
 /* ---- Live spaces: What's new, badges, "someone changed this" (activity.py) ---- */
 .new-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pin); margin-left: 6px; }

@@ -196,7 +196,10 @@ class UploadsMixin:
 
     def remove_uploads_by(self, uid):
         """A shared space: remove the photos someone added (their account was deleted)."""
-        return self._uploads().remove_photos_by(uid)
+        ids = self._uploads().remove_photos_by(uid)
+        for pid in ids:
+            self.cache.forget(pid)
+        return len(ids)
 
     def delete_upload(self, asset_id):
         _svc().check_id(asset_id, "photo")
@@ -205,4 +208,5 @@ class UploadsMixin:
             if ph.get("added_by") != _me():
                 raise PermissionError("You can delete the photos you added. The space's owner can delete any.")
         self._uploads().remove_photo(asset_id)
+        self.cache.forget(asset_id)   # or its thumbs and previews would still be served
         return {"ok": True}

@@ -15,6 +15,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from .birthdays import MAX_BYTES, read_ics, read_vcard
+from . import netguard
 
 DAV, CARD = "DAV:", "urn:ietf:params:xml:ns:carddav"
 MAX_FETCH = 20 * 1024 * 1024
@@ -67,9 +68,8 @@ def request(method, url, user=None, password=None, body=None, depth=None, insecu
         if depth is not None:
             headers["Depth"] = str(depth)
         req = urllib.request.Request(url, data=body.encode() if body else None, headers=headers, method=method)
-        opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), _NoRedirect)
         try:
-            with opener.open(req, timeout=timeout) as r:
+            with netguard.open_url(req, timeout=timeout, context=ctx, redirects=False) as r:
                 data = r.read(MAX_FETCH + 1)
                 if len(data) > MAX_FETCH:
                     raise FetchError("The server sent too much (20 MB at most)")
@@ -77,6 +77,10 @@ def request(method, url, user=None, password=None, body=None, depth=None, insecu
         except urllib.error.HTTPError as e:
             if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
                 url = _check_url(urllib.parse.urljoin(url, e.headers["Location"]))
+                try:
+                    netguard.check_host(urllib.parse.urlsplit(url).hostname)
+                except netguard.Blocked as blocked:
+                    raise FetchError(str(blocked.reason)) from None
                 if e.code == 303:
                     method, body = "GET", None
                 continue

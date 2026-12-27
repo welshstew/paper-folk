@@ -44,6 +44,16 @@ MAX_COMMENT = 1000
 MAX_COMMENTS = 500   # per target
 
 
+_locks: dict[str, threading.RLock] = {}
+_locks_lock = threading.Lock()
+
+
+def _lock(path):
+    """One lock per review.json, shared by every request (each makes its own ReviewStore)."""
+    with _locks_lock:
+        return _locks.setdefault(path, threading.RLock())
+
+
 def check_target(target):
     if not TARGET_RE.match(target or ""):
         raise KeyError("Nothing to review there")
@@ -55,7 +65,7 @@ class ReviewStore:
 
     def __init__(self, config_dir):
         self.path = os.path.join(config_dir, "review.json")
-        self.lock = threading.RLock()
+        self.lock = _lock(self.path)
 
     def load(self):
         d = read_json(self.path, None) or {}

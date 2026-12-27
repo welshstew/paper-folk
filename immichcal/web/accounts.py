@@ -29,6 +29,7 @@ from .config import Paths, write_json
 from . import spaces as sp_mod
 from .review import ReviewStore
 from . import activity as act
+from .. import netguard
 from .spaces import SPACE_COOKIE, SpaceStore, _person, _space, personal_path, refusal
 
 log = logging.getLogger("paperfolk.auth")
@@ -187,13 +188,16 @@ class Services:
 
 
 SECRET_WORDS = ("key", "password", "secret", "token")
-SKIP_DIRS = {"cache", "auth", "users"}      # never in anyone's download
+# Never in anyone's download: other people's folders, and shared spaces (not one person's).
+SKIP_DIRS = {"cache", "auth", "users", "spaces"}
 
 
-def _redacted(obj):
-    """Settings without keys and passwords: a download may be passed on."""
+def _redacted(obj, secret=False):
+    """Settings without keys and passwords: a download may be passed on. A birthday
+    calendar's address is its password (anyone with it can read the calendar), so it goes too."""
     if isinstance(obj, dict):
-        return {k: ("" if any(w in k.lower() for w in SECRET_WORDS) and isinstance(v, str) else _redacted(v))
+        return {k: ("" if (secret or any(w in k.lower() for w in SECRET_WORDS)) and isinstance(v, str)
+                    else _redacted(v, secret or k == "ics"))
                 for k, v in obj.items()}
     if isinstance(obj, list):
         return [_redacted(v) for v in obj]
@@ -282,7 +286,14 @@ class SignInProviderIn(BaseModel):
 def safe_next(n):
     """Only a path on this site: never send someone on to another one after signing in."""
     n = n or "/"
-    return n if n.startswith("/") and not n.startswith(("//", "/\\")) else "/"
+    # Browsers drop tabs and newlines in a URL and read "\" as "/", so "/\t/evil.example"
+    # would go off-site: refuse any whitespace or control character, and any backslash.
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 or ch == "\\" for ch in n):
+        return "/"
+    parts = urllib.parse.urlsplit(n)
+    if parts.scheme or parts.netloc or not n.startswith("/") or n.startswith("//"):
+        return "/"
+    return n
 
 
 class PolicyIn(BaseModel):
@@ -368,6 +379,10 @@ def install(app, root, make, environ=None):
         tokens = [(_service, _service.set(svc)), (_person, _person.set(person)), (_space, _space.set(space)),
                   (_user, _user.set({"id": uid, "name": u["name"], "email": u["email"], "role": u["role"],
                                      "root": is_root}))]
+        if not is_root or svc is not person:
+            # Addresses people typed in (their photo server, contacts, calendars) must not
+            # reach the server's own network, whatever they redirect or resolve to.
+            tokens.append((netguard._allowed, netguard.restrict(auth.policy()["allowed_hosts"])))
         try:
             if svc is person:
                 return await call_next(request)
@@ -575,8 +590,15 @@ def install(app, root, make, environ=None):
         uid, token = auth.add_user(body.name or "", body.email or "", body.role or "user", body.quota_mb)
         return {"user": auth.public_user(uid, auth.user(uid)), "invite_url": invite_url(request, token)}
 
+    def not_the_first_admin(uid):
+        """Other admins can't change, re-invite or delete the first admin's account: a new
+        invite link would let them set its password and take it over."""
+        if (auth.user(uid) or {}).get("root") and not current_user().get("root"):
+            raise PermissionError("Only the first admin can change the first admin's account.")
+
     @app.put("/api/admin/users/{uid}")
     def admin_update(uid: str, body: UserIn):
+        not_the_first_admin(uid)
         if uid == current_user()["id"] and (body.disabled or (body.role and body.role != "admin")):
             raise ValueError("You can't switch off your own admin account")
         u = auth.update_user(uid, name=body.name, role=body.role, quota_mb=body.quota_mb, disabled=body.disabled,
@@ -588,10 +610,12 @@ def install(app, root, make, environ=None):
     @app.post("/api/admin/users/{uid}/invite")
     def admin_reinvite(uid: str, request: Request):
         """A new link to set a password: for an invite that ran out, or a forgotten password."""
+        not_the_first_admin(uid)
         return {"invite_url": invite_url(request, auth.reinvite(uid))}
 
     @app.delete("/api/admin/users/{uid}")
     def admin_delete(uid: str, data: bool = True):
+        not_the_first_admin(uid)
         if uid == current_user()["id"]:
             raise ValueError("You can't delete your own account here")
         if data:

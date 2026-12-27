@@ -39,6 +39,23 @@ class ImageCache:
             f.write(blob)
         os.replace(tmp, os.path.join(d, f"{key}.{ext}"))
 
+    def forget(self, ident):
+        """Remove every cached copy of one photo (thumbs, previews, print sizes, AI versions
+        keyed by it): for a photo that was deleted, so it isn't served or kept any longer."""
+        stem = self.key(ident)
+        if not stem or not os.path.isdir(self.root):
+            return 0
+        gone = 0
+        for dirpath, _dirs, files in os.walk(self.root):
+            for name in files:
+                if name.startswith((stem + ".", stem + "-", stem + "_")):
+                    try:
+                        os.remove(os.path.join(dirpath, name))
+                        gone += 1
+                    except FileNotFoundError:
+                        pass
+        return gone
+
     def get(self, kind, key, fetch):
         """Return (blob, ctype), calling fetch() and storing the result on a miss."""
         hit = self.lookup(kind, key)
